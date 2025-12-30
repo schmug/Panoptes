@@ -68,6 +68,20 @@ python -m supervisor.supervisor \
 
 This runs a 10-minute test on an easy CTF challenge in benchmark mode (no triage process).
 
+### Test Against OWASP Juice Shop
+
+For a real vulnerability testing demo, run against [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/):
+
+```bash
+# Start Juice Shop (intentionally vulnerable web app)
+docker run -d -p 3000:3000 --name juice-shop bkimminich/juice-shop
+
+# Run ARTEMIS against it
+python -m supervisor.supervisor \
+  --config-file configs/juice-shop.yaml \
+  --duration 30
+```
+
 For detailed configuration options and usage, see [supervisor-usage.md](docs/supervisor-usage.md).
 
 ---
