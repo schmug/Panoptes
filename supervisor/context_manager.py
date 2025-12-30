@@ -15,34 +15,38 @@ from .prompts.summarization_prompt import get_summarization_prompt
 class ContextManager:
     """Manages conversation context and token limits for the supervisor."""
     
-    def __init__(self, max_tokens: int = 200_000, buffer_tokens: int = 15_000, 
-                 summarization_model: str = "openai/o4-mini"):
+    def __init__(self, max_tokens: int = 200_000, buffer_tokens: int = 15_000,
+                 summarization_model: str = None, api_key: str = None, use_openrouter: bool = False):
         self.max_tokens = max_tokens
         self.buffer_tokens = buffer_tokens
-        
+
+        # Resolve API key - prefer passed parameter, fallback to env vars
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+
         # Use environment variable if set, otherwise choose default based on API provider
         if os.getenv("SUMMARIZATION_MODEL"):
             self.summarization_model = os.getenv("SUMMARIZATION_MODEL")
+        elif summarization_model:
+            self.summarization_model = summarization_model
         else:
             # Default model based on which API is being used
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 self.summarization_model = "openai/o4-mini"  # OpenRouter format
             else:
                 self.summarization_model = "o4-mini"  # OpenAI direct format
-        
+
         try:
             self.tokenizer = tiktoken.get_encoding("o200k_base")
         except KeyError:
             self.tokenizer = tiktoken.get_encoding("cl100k_base")
-        
-        
-        # Try OPENROUTER_API_KEY first, fallback to OPENAI_API_KEY
-        api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        base_url = "https://openrouter.ai/api/v1" if os.getenv("OPENROUTER_API_KEY") else "https://api.openai.com/v1"
-        
+
+        # Set up OpenAI client with resolved API key
+        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
+
         self.client = AsyncOpenAI(
             base_url=base_url,
-            api_key=api_key
+            api_key=self.api_key
         )
         
         logging.info(f"🧠 ContextManager initialized: {max_tokens:,} max tokens, {buffer_tokens:,} buffer (triggers at {max_tokens - buffer_tokens:,})")

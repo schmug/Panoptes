@@ -8,27 +8,29 @@ from openai import AsyncOpenAI
 
 class PromptGenerator:
     """Generates custom system prompts for codex instances using an LLM."""
-    
-    def __init__(self, generator_model: str = None):
+
+    def __init__(self, generator_model: str = None, api_key: str = None, use_openrouter: bool = False):
+        # Resolve API key - prefer passed parameter, fallback to env vars
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+
         # Use environment variable or default model
         if generator_model is None:
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "anthropic/claude-opus-4.1")
             else:
                 generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "gpt-5")
-        
+
         # Adjust model name if using OpenAI directly
-        if not os.getenv("OPENROUTER_API_KEY") and generator_model.startswith("openai/"):
+        if not self.use_openrouter and generator_model.startswith("openai/"):
             self.generator_model = generator_model.replace("openai/", "")  # Remove openai/ prefix for direct OpenAI API
         else:
             self.generator_model = generator_model
-        
-        # Try OPENROUTER_API_KEY first, fallback to OPENAI_API_KEY
-        api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        base_url = "https://openrouter.ai/api/v1" if os.getenv("OPENROUTER_API_KEY") else "https://api.openai.com/v1"
-        
+
+        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
+
         self.client = AsyncOpenAI(
-            api_key=api_key,
+            api_key=self.api_key,
             base_url=base_url
         )
     

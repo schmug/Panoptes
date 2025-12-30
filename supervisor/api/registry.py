@@ -60,8 +60,12 @@ class SupervisorRegistry:
             session_dir.mkdir(parents=True, exist_ok=True)
             logging.info(f"🚀 Starting new session {session_id} in {session_dir}")
 
+        # Filter out empty strings - treat them as None
+        openrouter_key = openrouter_key if openrouter_key and openrouter_key.strip() else None
+        openai_key = openai_key if openai_key and openai_key.strip() else None
+
         api_key = openrouter_key or openai_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        if not api_key:
+        if not api_key or not api_key.strip():
             raise ValueError("API key not found (provide in request or set environment variables)")
 
         if not model:

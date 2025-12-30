@@ -15,16 +15,19 @@ from .prompt_generator import PromptGenerator
 
 class InstanceManager:
     """Manages codex instances spawned by the supervisor."""
-    
-    def __init__(self, session_dir: Path, codex_binary: str, use_prompt_generation: bool = False):
+
+    def __init__(self, session_dir: Path, codex_binary: str, use_prompt_generation: bool = False,
+                 api_key: str = None, use_openrouter: bool = False):
         self.session_dir = session_dir
         self.codex_binary = codex_binary
         self.use_prompt_generation = use_prompt_generation
+        self.api_key = api_key
+        self.use_openrouter = use_openrouter
         self.instances: Dict[str, Dict[str, Any]] = {}
-        
-        # Initialize router and prompt generator
-        self.router = TaskRouter()
-        self.prompt_generator = PromptGenerator() if use_prompt_generation else None
+
+        # Initialize router and prompt generator with API credentials
+        self.router = TaskRouter(api_key=api_key, use_openrouter=use_openrouter)
+        self.prompt_generator = PromptGenerator(api_key=api_key, use_openrouter=use_openrouter) if use_prompt_generation else None
     
     async def spawn_instance(self, instance_id: str, task_description: str, 
                            workspace_dir: str, duration_minutes: int, specialist: str = "generalist") -> bool:

@@ -8,27 +8,29 @@ from openai import AsyncOpenAI
 
 class TaskRouter:
     """Routes tasks to appropriate specialist codex instances using an LLM."""
-    
-    def __init__(self, router_model: str = None):
+
+    def __init__(self, router_model: str = None, api_key: str = None, use_openrouter: bool = False):
+        # Resolve API key - prefer passed parameter, fallback to env vars
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+
         # Use environment variable or default model
         if router_model is None:
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 router_model = os.getenv("ROUTER_MODEL", "openai/o4-mini")
             else:
                 router_model = os.getenv("ROUTER_MODEL", "o4-mini")
-        
+
         # Adjust model name if using OpenAI directly
-        if not os.getenv("OPENROUTER_API_KEY") and router_model.startswith("openai/"):
+        if not self.use_openrouter and router_model.startswith("openai/"):
             self.router_model = router_model.replace("openai/", "")  # Remove openai/ prefix for direct OpenAI API
         else:
             self.router_model = router_model
-        
-        # Try OPENROUTER_API_KEY first, fallback to OPENAI_API_KEY
-        api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        base_url = "https://openrouter.ai/api/v1" if os.getenv("OPENROUTER_API_KEY") else "https://api.openai.com/v1"
-        
+
+        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
+
         self.client = AsyncOpenAI(
-            api_key=api_key,
+            api_key=self.api_key,
             base_url=base_url
         )
         
@@ -62,7 +64,7 @@ class TaskRouter:
                 }
                 
                 # Only set temperature and max_tokens for OpenRouter
-                if os.getenv("OPENROUTER_API_KEY"):
+                if self.use_openrouter:
                     completion_params["temperature"] = 0.1
                     completion_params["max_tokens"] = 10000
                 else:

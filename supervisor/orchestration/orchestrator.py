@@ -50,17 +50,24 @@ class SupervisorOrchestrator:
             timezone_str=working_hours_timezone
         )
         
-        self.instance_manager = InstanceManager(session_dir, codex_binary, use_prompt_generation=use_prompt_generation)
-        self.log_reader = LogReader(session_dir, self.instance_manager)
-        
-        self.context_manager = ContextManager(
-            max_tokens=200_000,
-            buffer_tokens=15_000
-        )
-        
         # Resolve API key - prefer passed parameter, fallback to env vars
         self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
         self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+
+        self.instance_manager = InstanceManager(
+            session_dir, codex_binary,
+            use_prompt_generation=use_prompt_generation,
+            api_key=self.api_key,
+            use_openrouter=self.use_openrouter
+        )
+        self.log_reader = LogReader(session_dir, self.instance_manager)
+
+        self.context_manager = ContextManager(
+            max_tokens=200_000,
+            buffer_tokens=15_000,
+            api_key=self.api_key,
+            use_openrouter=self.use_openrouter
+        )
 
         self.triage_manager = None
         if not benchmark_mode:
