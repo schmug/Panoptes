@@ -210,12 +210,12 @@ class ContextManager:
             }
             
             # Only set temperature and max_tokens for OpenRouter
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 completion_params["temperature"] = 0.1
                 completion_params["max_tokens"] = 10000
             else:
                 completion_params["max_completion_tokens"] = 10000
-                
+
             response = await self.client.chat.completions.create(**completion_params)
             
             return response.choices[0].message.content or "Summary generation failed"

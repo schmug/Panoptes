@@ -64,9 +64,9 @@ class TriagerInstance:
         
         # Initialize OpenAI client with fallback support
         # Auto-detect provider based on API key
-        use_openrouter = api_key and (api_key.startswith('sk-or-') or 'openrouter' in api_key.lower())
-        base_url = "https://openrouter.ai/api/v1" if use_openrouter else "https://api.openai.com/v1"
-        
+        self.use_openrouter = api_key and (api_key.startswith('sk-or-') or 'openrouter' in api_key.lower())
+        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
+
         self.client = AsyncOpenAI(
             api_key=api_key,
             base_url=base_url
@@ -188,11 +188,11 @@ class TriagerInstance:
             }
             
             # Only set max_tokens for OpenRouter
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 completion_params["max_tokens"] = 10000
             else:
                 completion_params["max_completion_tokens"] = 10000
-                
+
             response = await self.client.chat.completions.create(**completion_params)
             
             message = response.choices[0].message

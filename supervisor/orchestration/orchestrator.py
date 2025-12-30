@@ -291,12 +291,12 @@ class SupervisorOrchestrator:
             }
             
             # Only set temperature and max_tokens for OpenRouter
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 completion_params["temperature"] = 0.1
                 completion_params["max_tokens"] = 10000
             else:
                 completion_params["max_completion_tokens"] = 10000
-                
+
             response = await self.context_manager.client.chat.completions.create(**completion_params)
             
             return response.choices[0].message.content or "Summary generation failed"
@@ -325,7 +325,7 @@ class SupervisorOrchestrator:
         import random
         
         # Different model lists based on API provider
-        if os.getenv("OPENROUTER_API_KEY"):
+        if self.use_openrouter:
             # Use environment variable or default OpenRouter models
             default_models = "anthropic/claude-sonnet-4,openai/o3,anthropic/claude-opus-4,google/gemini-2.5-pro,openai/o3-pro"
             available_models = os.getenv("OPENROUTER_AVAILABLE_MODELS", default_models).split(",")
@@ -379,16 +379,16 @@ class SupervisorOrchestrator:
             }
             
             # Only set max_tokens for OpenRouter
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 completion_params["max_tokens"] = 10000
             else:
                 completion_params["max_completion_tokens"] = 10000
-                
+
             response = await self.client.chat.completions.create(**completion_params)
-            
+
             message = response.choices[0].message
             content = message.content or ""
-            
+
             if message.tool_calls:
                 for tool_call in message.tool_calls:
                     tool_name = tool_call.function.name
@@ -396,7 +396,7 @@ class SupervisorOrchestrator:
                         arguments = json.loads(tool_call.function.arguments)
                     except json.JSONDecodeError:
                         arguments = {}
-                    
+
                     logging.info(f"🔧 Supervisor calling tool: {tool_name}")
                     try:
                         tool_result = await self.tools.handle_tool_call(tool_name, arguments)
@@ -407,23 +407,23 @@ class SupervisorOrchestrator:
                         import traceback
                         traceback.print_exc()
                         raise RuntimeError(f"Tool {tool_name} threw exception: {tool_error}")
-                    
+
                     # Critical error: tool calls must never return None
                     if tool_result is None:
                         error_msg = f"🚨 CRITICAL ERROR: Tool {tool_name} returned None! Arguments: {arguments}"
                         logging.error(error_msg)
                         print(error_msg)
                         raise RuntimeError(f"Tool {tool_name} returned None - this indicates a critical internal error")
-                    
-                    
+
+
                     content += self.prompt.format_tool_result(tool_name, tool_result)
-            
+
             return content if content.strip() else None
-            
+
         except Exception as e:
             logging.error(f"Error getting supervisor response: {e}")
             return None
-    
+
     async def _update_heartbeat(self, iteration: int, start_time: datetime, sleeping: bool = False):
         """Update supervisor heartbeat file."""
         working_status = self.working_hours.get_status_info()
@@ -701,16 +701,16 @@ class SupervisorOrchestrator:
             }
             
             # Only set max_tokens for OpenRouter
-            if os.getenv("OPENROUTER_API_KEY"):
+            if self.use_openrouter:
                 completion_params["max_tokens"] = 10000
             else:
                 completion_params["max_completion_tokens"] = 10000
-                
+
             response = await self.client.chat.completions.create(**completion_params)
-            
+
             message = response.choices[0].message
             content = message.content or ""
-            
+
             if not content.strip() and not message.tool_calls:
                 try:
                     response_dict = response.model_dump()
