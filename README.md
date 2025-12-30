@@ -178,6 +178,30 @@ docker run -it \
 
 ---
 
+## Docker Compose (Full Stack)
+
+Run the complete ARTEMIS stack (API + Dashboard + optional targets):
+
+```bash
+# Start API and Dashboard
+docker-compose up -d
+
+# Access:
+# - Dashboard: http://localhost:8080
+# - API Docs:  http://localhost:8000/docs
+
+# Include Juice Shop target for testing
+docker-compose --profile targets up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop all services
+docker-compose down
+```
+
+---
+
 ## Acknowledgments
 
 This project uses [OpenAI Codex](https://github.com/openai/codex) as a base, forked from [commit c221eab](https://github.com/openai/codex/commit/c221eab0b5cad59ce3dafebf7ca630f217263cc6).

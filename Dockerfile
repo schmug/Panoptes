@@ -28,3 +28,7 @@ RUN uv sync
 
 ENV VIRTUAL_ENV=/app/trinity/ARTEMIS/.venv
 ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+
+EXPOSE 8000
+
+CMD ["uvicorn", "supervisor.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

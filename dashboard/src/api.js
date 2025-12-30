@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:8001';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export async function listSessions() {
   const res = await fetch(`${API_BASE}/sessions`);
