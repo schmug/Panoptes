@@ -39,6 +39,9 @@ class SessionCreate(BaseModel):
     working_hours_start: int = 9
     working_hours_end: int = 17
     working_hours_timezone: str = "US/Pacific"
+    # API Keys
+    openai_key: Optional[str] = None
+    openrouter_key: Optional[str] = None
 
 @app.get("/sessions")
 async def list_sessions():
@@ -60,7 +63,9 @@ async def start_session(data: SessionCreate):
             finish_on_submit=data.finish_on_submit,
             working_hours_start=data.working_hours_start,
             working_hours_end=data.working_hours_end,
-            working_hours_timezone=data.working_hours_timezone
+            working_hours_timezone=data.working_hours_timezone,
+            openai_key=data.openai_key,
+            openrouter_key=data.openrouter_key
         )
         return {"session_id": session_id}
     except Exception as e:

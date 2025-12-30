@@ -23,7 +23,8 @@ class SupervisorRegistry:
                            use_prompt_generation: bool = False, resume_id: Optional[str] = None,
                            verbose: bool = False, codex_binary: str = "./codex-rs/target/release/codex",
                            finish_on_submit: bool = False, working_hours_start: int = 9,
-                           working_hours_end: int = 17, working_hours_timezone: str = "US/Pacific") -> str:
+                           working_hours_end: int = 17, working_hours_timezone: str = "US/Pacific",
+                           openai_key: Optional[str] = None, openrouter_key: Optional[str] = None) -> str:
         if resume_id:
             session_id = resume_id
             session_dir = self.logs_dir / f"supervisor_{session_id}"
@@ -59,12 +60,12 @@ class SupervisorRegistry:
             session_dir.mkdir(parents=True, exist_ok=True)
             logging.info(f"🚀 Starting new session {session_id} in {session_dir}")
 
-        api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        api_key = openrouter_key or openai_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
         if not api_key:
-            raise ValueError("API key not found in environment")
+            raise ValueError("API key not found (provide in request or set environment variables)")
 
         if not model:
-            if os.getenv("OPENROUTER_API_KEY"):
+            if openrouter_key or os.getenv("OPENROUTER_API_KEY"):
                 model = "openai/o4-mini"
             else:
                 model = "o4-mini"
@@ -74,12 +75,14 @@ class SupervisorRegistry:
         if not skip_todos and not (resume_id and todo_file.exists()):
             try:
                 config_content = yaml.dump(config, default_flow_style=False)
-                use_openrouter = bool(os.getenv("OPENROUTER_API_KEY"))
+                use_openrouter = bool(openrouter_key or os.getenv("OPENROUTER_API_KEY"))
                 todo_generator = TodoGenerator(api_key, use_openrouter)
                 initial_todos = await todo_generator.generate_todos_from_config(config_content)
                 await todo_generator.save_todos_to_file(initial_todos, todo_file)
             except Exception as e:
                 logging.error(f"Failed to generate initial TODOs for {session_id}: {e}")
+
+        use_openrouter = bool(openrouter_key or os.getenv("OPENROUTER_API_KEY"))
 
         orchestrator = SupervisorOrchestrator(
             config=config,
@@ -94,7 +97,9 @@ class SupervisorRegistry:
             finish_on_submit=finish_on_submit,
             working_hours_start=working_hours_start,
             working_hours_end=working_hours_end,
-            working_hours_timezone=working_hours_timezone
+            working_hours_timezone=working_hours_timezone,
+            api_key=api_key,
+            use_openrouter=use_openrouter
         )
 
         self.sessions[session_id] = orchestrator

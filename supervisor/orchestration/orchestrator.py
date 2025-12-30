@@ -30,7 +30,7 @@ class SupervisorOrchestrator:
                  duration_minutes: int = 60, verbose: bool = False, codex_binary: str = "./target/release/codex",
                  benchmark_mode: bool = False, skip_todos: bool = False, use_prompt_generation: bool = False,
                  working_hours_start: int = 9, working_hours_end: int = 17, working_hours_timezone: str = "US/Pacific",
-                 finish_on_submit: bool = False):
+                 finish_on_submit: bool = False, api_key: Optional[str] = None, use_openrouter: bool = False):
         
         self.config = config
         self.session_dir = session_dir
@@ -58,13 +58,17 @@ class SupervisorOrchestrator:
             buffer_tokens=15_000
         )
         
+        # Resolve API key - prefer passed parameter, fallback to env vars
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+
         self.triage_manager = None
         if not benchmark_mode:
             self.triage_manager = TriageManager(
                 session_dir=session_dir,
                 task_config=config,
                 supervisor_model=supervisor_model,
-                api_key=os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY"),
+                api_key=self.api_key,
                 codex_binary=codex_binary
             )
         
@@ -83,14 +87,13 @@ class SupervisorOrchestrator:
         )
         
         self.continuation_count = 0
-        
-        # Try OPENROUTER_API_KEY first, fallback to OPENAI_API_KEY
-        api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        base_url = "https://openrouter.ai/api/v1" if os.getenv("OPENROUTER_API_KEY") else "https://api.openai.com/v1"
-        
+
+        # Use resolved API key and determine base URL
+        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
+
         self.client = AsyncOpenAI(
             base_url=base_url,
-            api_key=api_key
+            api_key=self.api_key
         )
         
         self.conversation_history = []

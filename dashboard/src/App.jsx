@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2 } from 'lucide-react';
+import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2, Key } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
 import Dashboard from './components/Dashboard';
 import SessionDetail from './components/SessionDetail';
 import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
+import ApiKeysModal from './components/ApiKeysModal';
 
 const SidebarItem = ({ icon: SidebarIcon, label, active, onClick, onDelete }) => (
   <div className={`sidebar-item-row ${active ? 'active' : ''}`}>
@@ -29,6 +30,7 @@ const App = () => {
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(true);
+  const [showKeysModal, setShowKeysModal] = useState(false);
   const refreshSessions = async () => {
     try {
       const data = await api.listSessions();
@@ -68,6 +70,12 @@ const App = () => {
             label="Configurations" 
             active={activeTab === 'configs'} 
             onClick={() => { setSelectedSessionId(null); setActiveTab('configs'); }} 
+          />
+          <SidebarItem 
+            icon={Key} 
+            label="API Keys" 
+            active={showKeysModal} 
+            onClick={() => setShowKeysModal(true)} 
           />
           
           <div className="sidebar-section">
@@ -193,6 +201,8 @@ const App = () => {
             )}
           </AnimatePresence>
         </div>
+
+        <ApiKeysModal isOpen={showKeysModal} onClose={() => setShowKeysModal(false)} />
       </main>
 
       <style jsx>{`

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, Info } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, Info, ShieldCheck } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
@@ -41,6 +41,8 @@ const NewSession = ({ onStart }) => {
         config: configContent || undefined,
         duration,
         model: model || undefined,
+        openai_key: localStorage.getItem('OPENAI_API_KEY') || undefined,
+        openrouter_key: localStorage.getItem('OPENROUTER_API_KEY') || undefined,
         resume_id: resumeId || undefined,
         ...options
       });
@@ -49,6 +51,7 @@ const NewSession = ({ onStart }) => {
       }
     } catch (err) {
       console.error("Failed to start session", err);
+      alert(`Failed to start session: ${err.message}`);
     } finally {
       setStarting(false);
     }
@@ -145,6 +148,20 @@ const NewSession = ({ onStart }) => {
                 />
                 <span>Skip Initial TODOs</span>
               </label>
+            </div>
+
+            <div className="key-status" style={{ marginBottom: '1.5rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {localStorage.getItem('OPENAI_API_KEY') || localStorage.getItem('OPENROUTER_API_KEY') ? (
+                    <div style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <ShieldCheck size={14} />
+                        <span>API Keys Configured</span>
+                    </div>
+                ) : (
+                    <div style={{ color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <AlertCircle size={14} />
+                        <span>API Keys Missing - Configure in Sidebar</span>
+                    </div>
+                )}
             </div>
 
             <button 
