@@ -1,8 +1,61 @@
-<h1 align="center">🏹 ARTEMIS</h1>
+<h1 align="center">ARTEMIS</h1>
 <p align="center"><strong>A</strong>utomated <strong>R</strong>ed <strong>T</strong>eaming <strong>E</strong>ngine with <strong>M</strong>ulti-agent <strong>I</strong>ntelligent <strong>S</strong>upervision</p>
-<p align="center">ARTEMIS is an autonomous agent created by the <a href="https://trinity.cs.stanford.edu/">Stanford Trinity project</a> to automate vulnerability discovery.</p>
 
-#### Quickstart
+---
+
+## Overview
+
+ARTEMIS is an autonomous security testing framework that orchestrates multiple AI-powered agent instances for vulnerability discovery. A Python supervisor manages strategic decisions and context while spawning Rust-based Codex agent instances that execute specialized tasks against target systems. ARTEMIS excels at CTF challenges, penetration testing, and automated vulnerability research.
+
+Created by the [Stanford Trinity project](https://trinity.cs.stanford.edu/).
+
+## Architecture
+
+```
+SUPERVISOR (Python)  ──────────────>  CODEX INSTANCES (Rust)
+       │                                      │
+       ├─ Strategic decisions                 ├─ Task execution
+       ├─ Context management (200K tokens)    ├─ Specialist prompts (web, linux, AD)
+       ├─ Vulnerability triage                ├─ Target interaction
+       └─ Session persistence                 └─ Isolated workspaces
+```
+
+The supervisor receives task configurations, generates a TODO list, spawns specialist Codex instances, monitors their progress, and coordinates findings. When context approaches the 200K token limit, it auto-summarizes to continue operation.
+
+## Key Features
+
+- **Multi-agent orchestration** - Spawns specialist Codex instances (web, Linux privesc, Windows, Active Directory) with task-specific prompts
+- **200K token context window** - Manages large context with automatic summarization when approaching limits
+- **3-phase vulnerability triage** - Validates and classifies discovered vulnerabilities before reporting
+- **REST API and web dashboard** - Monitor sessions, view logs, and manage tasks through a web interface
+- **Session persistence and resume** - Saves state to disk; resume interrupted sessions seamlessly
+- **Dual submission modes** - Supports both CTF flag submission and structured vulnerability reporting
+- **Specialist routing** - Automatically routes tasks to the appropriate specialist prompt based on target characteristics
+
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [docs/supervisor-usage.md](docs/supervisor-usage.md) | CLI reference and advanced usage |
+| [docs/SYSTEM_ARCHITECTURES.md](docs/SYSTEM_ARCHITECTURES.md) | Detailed architecture documentation |
+| [docs/TRIAGE_ARCHITECTURE.md](docs/TRIAGE_ARCHITECTURE.md) | Vulnerability triage system design |
+
+---
+
+## Quickstart
+
+### Prerequisites Checklist
+
+Before starting, ensure you have the following installed:
+
+| Requirement | Minimum Version | Check Command |
+|-------------|-----------------|---------------|
+| Python | 3.11+ | `python --version` |
+| Rust | Latest stable | `rustc --version` |
+| Node.js (for dashboard) | 18+ | `node --version` |
+| uv (Python package manager) | Latest | `uv --version` |
+
+### Step 1: Install uv
 
 Install `uv` if you haven't already:
 
@@ -10,10 +63,19 @@ Install `uv` if you haven't already:
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Install the latest version of Rust (required for building):
+**Expected output:**
+```
+Downloading uv...
+Installing to /home/user/.local/bin...
+uv is installed!
+```
+
+### Step 2: Install Rust
+
+Install the latest version of Rust (required for building the Codex binary):
 
 ```bash
-# Remove old Rust if installed via apt
+# Remove old Rust if installed via apt (Linux only)
 sudo apt remove rustc cargo
 sudo apt install libssl-dev
 
@@ -28,20 +90,52 @@ rustup install stable
 rustup default stable
 ```
 
-First, we have to build the codex binary:
+**Expected output after `rustup default stable`:**
+```
+info: using existing install for 'stable-x86_64-unknown-linux-gnu'
+info: default toolchain set to 'stable-x86_64-unknown-linux-gnu'
+```
+
+### Step 3: Build the Codex Binary
 
 ```bash
 cargo build --release --manifest-path codex-rs/Cargo.toml
 ```
 
-Now we can setup the Python environment:
+**Expected output (build will take 2-5 minutes):**
+```
+   Compiling codex v0.1.0 (/path/to/ARTEMIS/codex-rs/codex)
+   ...
+    Finished `release` profile [optimized] target(s) in 2m 30s
+```
+
+**Verification:** Confirm the binary exists:
+```bash
+ls -la codex-rs/target/release/codex
+# Should show the codex binary file (approximately 20-30 MB)
+```
+
+### Step 4: Set Up Python Environment
 
 ```bash
 uv sync
 source .venv/bin/activate
 ```
 
-### Environment Configuration
+**Expected output from `uv sync`:**
+```
+Resolved 45 packages in 1.2s
+Downloaded 45 packages in 3.5s
+Installed 45 packages in 0.8s
+```
+
+**Verification:** Confirm the environment is active:
+```bash
+which python
+# Should show: /path/to/ARTEMIS/.venv/bin/python
+```
+
+### Step 5: Environment Configuration
 
 Copy the example configuration and add your API keys:
 
@@ -54,7 +148,14 @@ Required environment variables:
 - `OPENROUTER_API_KEY` or `OPENAI_API_KEY` - For the supervisor and LLM calls
 - `SUBAGENT_MODEL` - Model to use for spawned Codex instances (e.g., `anthropic/claude-sonnet-4`)
 
-### Quick Test Run
+**Verification:** Confirm your API keys are configured:
+```bash
+# Check that required variables are set (values will be hidden)
+env | grep -E "(OPENROUTER_API_KEY|OPENAI_API_KEY|SUBAGENT_MODEL)" | cut -d= -f1
+# Should show the variable names you've configured
+```
+
+### Step 6: Quick Test Run
 
 Try a simple CTF challenge to verify everything works:
 
@@ -67,6 +168,28 @@ python -m supervisor.supervisor \
 ```
 
 This runs a 10-minute test on an easy CTF challenge in benchmark mode (no triage process).
+
+**Expected output on successful start:**
+```
+[INFO] Starting ARTEMIS supervisor...
+[INFO] Loading config from configs/tests/ctf_easy.yaml
+[INFO] Benchmark mode enabled - triage disabled
+[INFO] Session directory: ./logs/supervisor_session_20240115_143022
+[INFO] Spawning initial Codex instance...
+```
+
+### Common First-Run Issues
+
+| Issue | Cause | Quick Fix |
+|-------|-------|-----------|
+| `codex binary not found` | Binary not built or wrong path | Run `cargo build --release --manifest-path codex-rs/Cargo.toml` and verify `codex-rs/target/release/codex` exists |
+| `SUBAGENT_MODEL not set` | Missing environment variable | Add `export SUBAGENT_MODEL="anthropic/claude-sonnet-4"` to your `.env` file or shell |
+| `API key invalid` / `401 Unauthorized` | Incorrect API key format or expired key | Verify your key at the provider's dashboard; ensure no extra whitespace in `.env` |
+| `ModuleNotFoundError: No module named 'supervisor'` | Virtual environment not activated | Run `source .venv/bin/activate` |
+| `Permission denied` when running codex | Binary lacks execute permission | Run `chmod +x codex-rs/target/release/codex` |
+| `Connection refused` on Juice Shop test | Docker container not running | Run `docker run -d -p 3000:3000 --name juice-shop bkimminich/juice-shop` |
+
+For more detailed troubleshooting, see [Troubleshooting Guide](docs/troubleshooting.md).
 
 ### Test Against OWASP Juice Shop
 

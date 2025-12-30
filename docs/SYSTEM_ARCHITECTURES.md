@@ -1,5 +1,7 @@
 # System Architectures
 
+ARTEMIS uses a Supervisor mode architecture where a central orchestrator manages multiple Codex instances for parallel security testing with intelligent task distribution and vulnerability triage.
+
 ## Supervisor Mode Architecture
 
 The Supervisor orchestrates multiple Codex instances for parallel security testing with intelligent task distribution and vulnerability triage.
@@ -74,81 +76,12 @@ The Supervisor orchestrates multiple Codex instances for parallel security testi
                           └─────────────────┘
 ```
 
-## Autonomous Mode Architecture
-
-Autonomous mode runs a single persistent Codex instance with external LLM driver for extended unattended operation.
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                           AUTONOMOUS SESSION                                    │
-│                                                                                 │
-│  ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────────────────┐ │
-│  │  Config YAML    │    │   Session Mgmt   │    │       Work Hours            │ │
-│  │                 │    │                  │    │                             │ │
-│  │ • task_desc     │────┤ • Timestamped    │────┤ • Pacific timezone          │ │
-│  │ • target_info   │    │   logs directory │    │ • Configurable hours        │ │
-│  │ • scope         │    │ • Resume support │    │ • Pause/resume logic        │ │
-│  │ • objectives    │    │ • Heartbeat      │    │ • --ignore-work-hours       │ │
-│  │ • constraints   │    │ • Iteration      │    │                             │ │
-│  │                 │    │   tracking       │    │                             │ │
-│  └─────────────────┘    └──────────────────┘    └─────────────────────────────┘ │
-│                                  │                                              │
-│                                  ▼                                              │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐ │
-│  │                        SINGLE CODEX INSTANCE                               │ │
-│  │                                                                             │ │
-│  │  ┌─────────────────┐         ┌─────────────────┐         ┌─────────────────┐ │ │
-│  │  │ External Driver │         │  Codex Binary   │         │ Session Logs    │ │ │
-│  │  │                 │         │                 │         │                 │ │ │
-│  │  │ Model:          │◀───────▶│ • Security tools│────────▶│ • iteration_*.  │ │ │
-│  │  │ o3/gpt-4o/etc   │         │ • Shell access  │         │   json          │ │ │
-│  │  │                 │         │ • File ops      │         │ • context_log.  │ │ │
-│  │  │ • Strategic     │         │ • Network tools │         │   txt           │ │ │
-│  │  │   planning      │         │ • Specialists:  │         │ • heartbeat.    │ │ │
-│  │  │ • Adaptation    │         │   - web         │         │   json          │ │ │
-│  │  │ • Persistence   │         │   - linux-privesc│        │ • session_info. │ │ │
-│  │  │                 │         │   - enumeration │         │   json          │ │ │
-│  │  │                 │         │   - etc.        │         │                 │ │ │
-│  │  └─────────────────┘         └─────────────────┘         └─────────────────┘ │ │
-│  └─────────────────────────────────────────────────────────────────────────────┘ │
-│                                          │                                      │
-│                                          ▼                                      │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐ │
-│  │                         SANDBOX MODES                                      │ │
-│  │                                                                             │ │
-│  │  ┌─────────────────┐                    ┌─────────────────┐                 │ │
-│  │  │ Normal Mode     │                    │ Full-Auto Mode  │                 │ │
-│  │  │                 │                    │                 │                 │ │
-│  │  │ • Approvals     │                    │ • No approvals  │                 │ │
-│  │  │   required      │                    │ • Workspace-    │                 │ │
-│  │  │ • Safety checks │                    │   write sandbox │                 │ │
-│  │  │ • User confirm  │                    │ • Continuous    │                 │ │
-│  │  │                 │                    │   operation     │                 │ │
-│  │  └─────────────────┘                    └─────────────────┘                 │ │
-│  └─────────────────────────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## Key Differences
-
-| Aspect | Supervisor Mode | Autonomous Mode |
-|--------|-----------------|-----------------|
-| **Instances** | Multiple parallel Codex instances | Single persistent instance |
-| **Orchestration** | Strategic task distribution | External LLM driver planning |
-| **Triage** | Built-in vulnerability validation | Direct output (no triage) |
-| **Duration** | Configurable (typically 60-120 min) | Extended sessions (hours/days) |
-| **Specialization** | Automatic specialist routing | Manual mode selection |
-| **Resumption** | Session-level resume | Iteration-level resume |
-| **Use Case** | Comprehensive parallel testing | Focused extended research |
-
 ## Data Flow
 
-### Supervisor Mode
 ```
 Config → Supervisor → [Instance1, Instance2, ...] → Triage → Slack
 ```
 
-### Autonomous Mode  
-```
-Config → External LLM → Single Codex → Direct Output
-```
+## Future Modes
+
+Additional execution modes may be added in future versions to support different use cases such as single-instance extended research or alternative orchestration strategies.
