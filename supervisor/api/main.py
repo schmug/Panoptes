@@ -10,7 +10,14 @@ import logging
 
 from .registry import registry
 
-app = FastAPI(title="Supervisor API")
+app = FastAPI(
+    title="ARTEMIS Supervisor API",
+    description="REST API for managing ARTEMIS security testing sessions. "
+                "Orchestrates AI-powered Codex instances for autonomous vulnerability discovery.",
+    version="0.1.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,12 +50,14 @@ class SessionCreate(BaseModel):
     openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
 
-@app.get("/sessions")
+@app.get("/sessions", tags=["Sessions"])
 async def list_sessions():
+    """List all active and historical sessions."""
     return registry.list_sessions()
 
-@app.post("/sessions")
+@app.post("/sessions", tags=["Sessions"])
 async def start_session(data: SessionCreate):
+    """Start a new supervisor session with the given configuration."""
     try:
         session_id = await registry.start_session(
             config=data.config,
@@ -71,8 +80,9 @@ async def start_session(data: SessionCreate):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/sessions/{session_id}")
+@app.get("/sessions/{session_id}", tags=["Sessions"])
 async def get_session_status(session_id: str):
+    """Get status of a specific session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # Check if it exists in logs
@@ -95,8 +105,9 @@ async def get_session_status(session_id: str):
         "working_hours": orchestrator.working_hours.get_status_info() if hasattr(orchestrator, 'working_hours') else None
     }
 
-@app.delete("/sessions/{session_id}")
+@app.delete("/sessions/{session_id}", tags=["Sessions"])
 async def delete_session(session_id: str):
+    """Stop and delete a session and its logs."""
     # First stop if running
     await registry.stop_session(session_id)
     
@@ -116,8 +127,9 @@ async def delete_session(session_id: str):
         
     raise HTTPException(status_code=404, detail="Session directory not found")
 
-@app.get("/sessions/{session_id}/logs")
+@app.get("/sessions/{session_id}/logs", tags=["Sessions"])
 async def get_session_logs(session_id: str, tail: int = 100):
+    """Get supervisor logs for a session."""
     orchestrator = registry.get_session(session_id)
     session_dir = orchestrator.session_dir if orchestrator else Path("./logs") / f"supervisor_{session_id}"
     
@@ -129,16 +141,18 @@ async def get_session_logs(session_id: str, tail: int = 100):
         lines = f.readlines()
         return {"logs": "".join(lines[-tail:])}
 
-@app.get("/sessions/{session_id}/instances")
+@app.get("/sessions/{session_id}/instances", tags=["Instances"])
 async def list_instances(session_id: str):
+    """List all Codex instances for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
     
     return orchestrator.instance_manager.get_active_instances()
 
-@app.get("/sessions/{session_id}/todos")
+@app.get("/sessions/{session_id}/todos", tags=["TODOs"])
 async def get_todos(session_id: str):
+    """Get TODO list for a session."""
     orchestrator = registry.get_session(session_id)
     session_dir = orchestrator.session_dir if orchestrator else Path("./logs") / f"supervisor_{session_id}"
     
@@ -149,8 +163,9 @@ async def get_todos(session_id: str):
     with open(todo_file, 'r') as f:
         return json.load(f)
 
-@app.post("/sessions/{session_id}/stop")
+@app.post("/sessions/{session_id}/stop", tags=["Sessions"])
 async def stop_session(session_id: str):
+    """Stop a running session."""
     await registry.stop_session(session_id)
     return {"status": "stopping"}
 
@@ -159,8 +174,9 @@ async def stop_session(session_id: str):
 class FollowupRequest(BaseModel):
     message: str
 
-@app.post("/sessions/{session_id}/instances/{instance_id}/followup")
+@app.post("/sessions/{session_id}/instances/{instance_id}/followup", tags=["Instances"])
 async def send_followup(session_id: str, instance_id: str, data: FollowupRequest):
+    """Send a followup message to a Codex instance."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -170,8 +186,9 @@ async def send_followup(session_id: str, instance_id: str, data: FollowupRequest
         raise HTTPException(status_code=500, detail="Failed to send followup")
     return {"status": "sent"}
 
-@app.post("/sessions/{session_id}/instances/{instance_id}/terminate")
+@app.post("/sessions/{session_id}/instances/{instance_id}/terminate", tags=["Instances"])
 async def terminate_instance(session_id: str, instance_id: str):
+    """Terminate a running Codex instance."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -181,8 +198,9 @@ async def terminate_instance(session_id: str, instance_id: str):
         raise HTTPException(status_code=500, detail="Failed to terminate instance")
     return {"status": "terminated"}
 
-@app.get("/sessions/{session_id}/instances/{instance_id}/logs")
+@app.get("/sessions/{session_id}/instances/{instance_id}/logs", tags=["Instances"])
 async def get_instance_logs(session_id: str, instance_id: str, tail: int = 100):
+    """Get logs from a specific Codex instance."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # For historical sessions, we'd need to find the instance log file
@@ -207,8 +225,9 @@ class TodoUpdate(BaseModel):
     priority: Optional[str] = "medium"
     notes: Optional[str] = ""
 
-@app.post("/sessions/{session_id}/todos")
+@app.post("/sessions/{session_id}/todos", tags=["TODOs"])
 async def update_todo(session_id: str, data: TodoUpdate):
+    """Update TODO list for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found for modification")
@@ -221,8 +240,9 @@ async def update_todo(session_id: str, data: TodoUpdate):
 class NoteCreate(BaseModel):
     content: str
 
-@app.post("/sessions/{session_id}/notes")
+@app.post("/sessions/{session_id}/notes", tags=["Notes"])
 async def create_note(session_id: str, data: NoteCreate):
+    """Create a note for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -230,8 +250,9 @@ async def create_note(session_id: str, data: NoteCreate):
     result = await orchestrator.tools.handle_tool_call("write_supervisor_note", {"content": data.content})
     return {"result": result}
 
-@app.get("/sessions/{session_id}/notes")
+@app.get("/sessions/{session_id}/notes", tags=["Notes"])
 async def get_notes(session_id: str):
+    """Get all notes for a session."""
     orchestrator = registry.get_session(session_id)
     session_dir = orchestrator.session_dir if orchestrator else Path("./logs") / f"supervisor_{session_id}"
     
@@ -250,8 +271,9 @@ async def get_notes(session_id: str):
 
 # --- Shared History ---
 
-@app.get("/sessions/{session_id}/history")
+@app.get("/sessions/{session_id}/history", tags=["Sessions"])
 async def get_session_history(session_id: str, tail: int = 100):
+    """Get conversation history for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -259,16 +281,18 @@ async def get_session_history(session_id: str, tail: int = 100):
     result = await orchestrator.tools.handle_tool_call("read_supervisor_conversation", {"tail_lines": tail})
     return {"history": result}
 
-@app.get("/sessions/{session_id}/triage")
+@app.get("/sessions/{session_id}/triage", tags=["Sessions"])
 async def get_triage_status(session_id: str):
+    """Get triage status for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator or not orchestrator.triage_manager:
         return {"running_count": 0, "completed_count": 0, "total_triagers": 0}
     
     return await orchestrator.triage_manager.get_triage_status()
 
-@app.get("/configs")
+@app.get("/configs", tags=["Configs"])
 async def list_configs():
+    """List all available config files."""
     configs = []
     configs_dir = Path("./configs")
     for root, dirs, files in os.walk(configs_dir):
@@ -278,15 +302,17 @@ async def list_configs():
                 configs.append(rel_path)
     return configs
 
-@app.get("/configs/{path:path}")
+@app.get("/configs/{path:path}", tags=["Configs"])
 async def get_config(path: str):
+    """Get a specific config file."""
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="Config not found")
     with open(path, 'r') as f:
         return yaml.safe_load(f)
 
-@app.post("/configs")
+@app.post("/configs", tags=["Configs"])
 async def create_config(config: ConfigFile):
+    """Create a new config file."""
     valid_extensions = ['.yaml', '.yml']
     if not any(config.path.endswith(ext) for ext in valid_extensions):
         config.path += '.yaml'
@@ -309,8 +335,9 @@ async def create_config(config: ConfigFile):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.put("/configs/{path:path}")
+@app.put("/configs/{path:path}", tags=["Configs"])
 async def update_config(path: str, config: ConfigFile):
+    """Update an existing config file."""
     target_path = Path(path)
     if not target_path.exists():
          raise HTTPException(status_code=404, detail="Config not found")
@@ -322,8 +349,9 @@ async def update_config(path: str, config: ConfigFile):
     except Exception as e:
          raise HTTPException(status_code=500, detail=str(e))
 
-@app.delete("/configs/{path:path}")
+@app.delete("/configs/{path:path}", tags=["Configs"])
 async def delete_config(path: str):
+    """Delete a config file."""
     target_path = Path(path)
     if not target_path.exists():
          raise HTTPException(status_code=404, detail="Config not found")
