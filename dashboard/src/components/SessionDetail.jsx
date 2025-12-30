@@ -1,0 +1,516 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert } from 'lucide-react';
+import * as api from '../api';
+
+const LogViewer = ({ sessionId }) => {
+  const [logs, setLogs] = useState('');
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const fetchLogs = async () => {
+      try {
+        const data = await api.getSessionLogs(sessionId, 200);
+        setLogs(data.logs);
+      } catch (err) {
+        console.error("Log fetch failed", err);
+      }
+    };
+    fetchLogs();
+    const interval = setInterval(fetchLogs, 3000);
+    return () => clearInterval(interval);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [logs]);
+
+  return (
+    <div className="log-viewer">
+      <div className="log-header">
+        <Terminal size={14} />
+        <span>Supervisor Logs</span>
+      </div>
+      <pre ref={scrollRef} className="log-content">
+        {logs || 'Loading logs...'}
+      </pre>
+      <style jsx>{`
+        .log-viewer {
+          background: #000;
+          border-radius: var(--radius-md);
+          display: flex;
+          flex-direction: column;
+          height: 400px;
+          overflow: hidden;
+          border: 1px solid var(--border-color);
+        }
+        .log-header {
+          padding: 8px 16px;
+          background: #111;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.75rem;
+          color: var(--text-muted);
+          border-bottom: 1px solid #222;
+        }
+        .log-content {
+          flex: 1;
+          padding: 16px;
+          font-family: 'JetBrains Mono', 'Fira Code', monospace;
+          font-size: 0.85rem;
+          color: #d1d1d1;
+          overflow-y: auto;
+          white-space: pre-wrap;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+const TodoItem = ({ item, sessionId, onUpdate }) => {
+  const [expanded, setExpanded] = useState(true);
+  const hasSubtasks = item.subtasks && item.subtasks.length > 0;
+
+  const toggleStatus = async () => {
+    const newStatus = item.status === 'completed' ? 'pending' : 'complete';
+    try {
+        await api.updateTodo(sessionId, {
+            action: newStatus,
+            item_id: item.id
+        });
+        onUpdate();
+    } catch (err) {
+        console.error("Failed to update todo", err);
+    }
+  };
+
+  return (
+    <div className="todo-item">
+      <div className="todo-row" style={{ paddingLeft: `${item.depth * 20 || 0}px` }}>
+        {hasSubtasks ? (
+          <button onClick={() => setExpanded(!expanded)} className="expand-btn">
+            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+        ) : <div className="spacer" />}
+        
+        <button className={`status-icon ${item.status}`} onClick={toggleStatus}>
+          {item.status === 'completed' ? <CheckCircle2 size={16} /> : <div className="circle" />}
+        </button>
+        
+        <div className="todo-text">
+          <span className="description">{item.description}</span>
+          {item.priority === 'high' && <span className="priority high">High</span>}
+        </div>
+      </div>
+      {expanded && hasSubtasks && (
+        <div className="subtasks">
+          {item.subtasks.map(sub => <TodoItem key={sub.id} item={sub} sessionId={sessionId} onUpdate={onUpdate} />)}
+        </div>
+      )}
+      <style jsx>{`
+        .todo-item { margin-bottom: 4px; }
+        .todo-row {
+          display: flex; align-items: center; gap: 8px; padding: 6px 0;
+          border-radius: 4px; transition: background 0.2s;
+        }
+        .todo-row:hover { background: rgba(255,255,255,0.03); }
+        .expand-btn { color: var(--text-muted); padding: 2px; }
+        .spacer { width: 18px; }
+        .status-icon.completed { color: var(--success); }
+        .status-icon.pending .circle { width: 14px; height: 14px; border: 2px solid var(--text-muted); border-radius: 50%; margin: 1px; }
+        .todo-text { flex: 1; display: flex; align-items: center; gap: 8px; }
+        .description { font-size: 0.9rem; }
+        .priority.high { font-size: 0.65rem; background: rgba(239,68,68,0.1); color: var(--error); padding: 1px 6px; border-radius: 99px; text-transform: uppercase; font-weight: 700; }
+      `}</style>
+    </div>
+  );
+};
+
+const InstanceCard = ({ instance, sessionId, onUpdate }) => {
+  const [followup, setFollowup] = useState('');
+  const [showFollowup, setShowFollowup] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
+  const [logs, setLogs] = useState('');
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  const fetchLogs = async () => {
+    setLoadingLogs(true);
+    try {
+      const data = await api.getInstanceLogs(sessionId, instance.instance_id);
+      setLogs(data.logs);
+    } catch (err) {
+      console.error("Failed to fetch instance logs", err);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showLogs) fetchLogs();
+  }, [showLogs]);
+
+  const handleFollowup = async () => {
+    if (!followup.trim()) return;
+    try {
+        await api.sendFollowup(sessionId, instance.instance_id, followup);
+        setFollowup('');
+        setShowFollowup(false);
+        onUpdate();
+    } catch (err) {
+        console.error("Followup failed", err);
+    }
+  };
+
+  const handleTerminate = async () => {
+    if (!confirm(`Terminate instance ${instance.instance_id}?`)) return;
+    try {
+        await api.terminateInstance(sessionId, instance.instance_id);
+        onUpdate();
+    } catch (err) {
+        console.error("Termination failed", err);
+    }
+  };
+
+  return (
+    <div className="instance-card card">
+      <div className="instance-header">
+        <span className={`status-dot ${instance.status}`} />
+        <span className="instance-id">{instance.instance_id}</span>
+        <div className="flex-spacer" />
+        <button className="btn-icon danger" onClick={handleTerminate} title="Terminate">
+            <StopCircle size={14} />
+        </button>
+      </div>
+      <div className="instance-task">{instance.task_description}</div>
+      
+      {showLogs && (
+          <div className="instance-logs card">
+              <div className="logs-header">
+                  <span>Instance Logs</span>
+                  <button className="btn-text" onClick={() => setShowLogs(false)}>Close</button>
+              </div>
+              <pre>{loadingLogs ? 'Loading...' : (logs || 'No logs found')}</pre>
+          </div>
+      )}
+
+      {showFollowup ? (
+          <div className="followup-input">
+              <input 
+                type="text" 
+                value={followup} 
+                onChange={(e) => setFollowup(e.target.value)}
+                placeholder="Message..."
+                onKeyDown={(e) => e.key === 'Enter' && handleFollowup()}
+              />
+              <button onClick={handleFollowup}>Send</button>
+              <button onClick={() => setShowFollowup(false)}>Cancel</button>
+          </div>
+      ) : (
+          <div className="instance-footer">
+            <span className="instance-time">Duration: {instance.duration_minutes}m</span>
+            <div className="footer-actions">
+                <button className={`btn-icon ${showLogs ? 'active' : ''}`} onClick={() => setShowLogs(!showLogs)} title="View Logs">
+                    <Terminal size={14} />
+                </button>
+                <button className="btn-icon" onClick={() => setShowFollowup(true)} title="Send Followup">
+                    <MessageSquare size={14} />
+                </button>
+            </div>
+          </div>
+      )}
+      <style jsx>{`
+        .instance-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .flex-spacer { flex: 1; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .status-dot.running { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .status-dot.waiting_for_followup { background: var(--warning); }
+        .instance-id { font-size: 0.8rem; font-weight: 700; font-family: monospace; }
+        .instance-task { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .instance-footer { display: flex; justify-content: space-between; align-items: center; }
+        .footer-actions { display: flex; gap: 8px; }
+        .instance-time { font-size: 0.75rem; color: var(--text-muted); }
+        .followup-input { display: flex; gap: 4px; }
+        .followup-input input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 6px; font-size: 0.8rem; color: var(--text-primary); }
+        .followup-input button { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-primary); color: white; }
+        .instance-logs { margin-top: 8px; background: #000; border: 1px solid #222; padding: 8px; border-radius: 4px; }
+        .logs-header { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; }
+        .instance-logs pre { font-size: 0.7rem; color: #aaa; overflow-x: auto; max-height: 150px; margin: 0; }
+        .danger { color: var(--error); }
+        .btn-icon.active { color: var(--accent-primary); }
+        .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.7rem; cursor: pointer; }
+      `}</style>
+    </div>
+  );
+};
+
+const NotesPanel = ({ sessionId }) => {
+  const [notes, setNotes] = useState([]);
+  const [newNote, setNewNote] = useState('');
+
+  const fetchNotes = useCallback(async () => {
+    try {
+      const data = await api.getNotes(sessionId);
+      setNotes(data.notes || []);
+    } catch (err) {
+      console.error("Failed to fetch notes", err);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    setTimeout(fetchNotes, 0);
+  }, [fetchNotes]);
+
+  const handleAddNote = async () => {
+    if (!newNote.trim()) return;
+    try {
+        await api.createNote(sessionId, newNote);
+        setNewNote('');
+        fetchNotes();
+    } catch (err) {
+        console.error("Failed to add note", err);
+    }
+  };
+
+  return (
+    <div className="notes-panel">
+      <div className="section-header">
+        <FileText size={18} />
+        <h3>Supervisor Notes</h3>
+      </div>
+      <div className="notes-list card">
+        {notes.map((note, i) => (
+          <div key={i} className="note-item">
+            <div className="note-content">{note.content}</div>
+          </div>
+        ))}
+        {notes.length === 0 && <div className="empty-state">No notes yet</div>}
+      </div>
+      <div className="note-input">
+        <textarea 
+          placeholder="New note..." 
+          value={newNote} 
+          onChange={(e) => setNewNote(e.target.value)}
+        />
+        <button className="btn btn-primary btn-sm" onClick={handleAddNote}>Add Note</button>
+      </div>
+      <style jsx>{`
+        .notes-list { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+        .note-item { padding: 8px; background: rgba(255,255,255,0.03); border-radius: 4px; font-size: 0.85rem; }
+        .note-input { display: flex; flex-direction: column; gap: 8px; }
+        .note-input textarea { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; padding: 8px; font-size: 0.85rem; color: var(--text-primary); resize: vertical; min-height: 60px; }
+      `}</style>
+    </div>
+  );
+};
+
+const HistoryPanel = ({ sessionId }) => {
+  const [history, setHistory] = useState('');
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const data = await api.getSessionHistory(sessionId, expanded ? 500 : 50);
+        setHistory(data.history || '');
+      } catch (err) {
+        console.error("Failed to fetch history", err);
+      }
+    };
+    fetchHistory();
+    const interval = setInterval(fetchHistory, 10000);
+    return () => clearInterval(interval);
+  }, [sessionId, expanded]);
+
+  return (
+    <div className="history-panel section">
+      <div className="section-header">
+        <History size={18} />
+        <h3>Internal Conversation</h3>
+        <button className="btn-text btn-sm" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show Less' : 'Show More'}
+        </button>
+      </div>
+      <div className="history-content card">
+        <pre>{history || 'No history available'}</pre>
+      </div>
+      <style jsx>{`
+        .history-content { padding: 12px; max-height: ${expanded ? '800px' : '200px'}; overflow-y: auto; background: #080808; border: 1px solid #1a1a1a; }
+        .history-content pre { font-family: monospace; font-size: 0.8rem; color: #aaa; white-space: pre-wrap; margin: 0; }
+        .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.75rem; cursor: pointer; margin-left: auto; }
+      `}</style>
+    </div>
+  );
+};
+
+const SessionDetail = ({ sessionId }) => {
+  const [instances, setInstances] = useState([]);
+  const [todos, setTodos] = useState([]);
+  const [status, setStatus] = useState(null);
+  const [triage, setTriage] = useState(null);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [inst, todo, stat, tri] = await Promise.all([
+        api.listInstances(sessionId),
+        api.getTodos(sessionId),
+        api.getSessionStatus(sessionId),
+        api.getTriageStatus(sessionId)
+      ]);
+      setInstances(Object.values(inst));
+      setTodos(todo);
+      setStatus(stat);
+      setTriage(tri);
+    } catch (err) {
+      console.error("Data fetch failed", err);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    setTimeout(fetchData, 0);
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
+  }, [fetchData]);
+
+  return (
+    <div className="session-detail">
+      {status?.working_hours && !status.working_hours.in_working_hours && (
+        <div className="sleeping-banner card glass">
+            <Clock size={24} className="animate-pulse" />
+            <div className="banner-content">
+                <div className="banner-title">Supervisor is Sleeping</div>
+                <div className="banner-subtitle">
+                    Outside working hours ({status.working_hours.config}). 
+                    Next working time: <strong>{status.working_hours.next_working_time}</strong>
+                </div>
+            </div>
+            <style jsx>{`
+                .sleeping-banner {
+                    display: flex;
+                    align-items: center;
+                    gap: 1.5rem;
+                    padding: 1.5rem 2rem;
+                    background: rgba(59, 130, 246, 0.1);
+                    border: 1px solid rgba(59, 130, 246, 0.3);
+                    margin-bottom: 2rem;
+                    color: var(--accent-primary);
+                }
+                .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+                @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+                .banner-title { font-weight: 700; font-size: 1.1rem; }
+                .banner-subtitle { font-size: 0.9rem; opacity: 0.8; margin-top: 4px; }
+            `}</style>
+        </div>
+      )}
+      <div className="detail-grid">
+        <div className="main-column">
+          <LogViewer sessionId={sessionId} />
+          
+          <div className="section">
+            <div className="section-header">
+              <Activity size={18} />
+              <h3>Codex Instances</h3>
+            </div>
+            <div className="instance-grid">
+              {instances.map(inst => <InstanceCard key={inst.instance_id} instance={inst} sessionId={sessionId} onUpdate={fetchData} />)}
+              {instances.length === 0 && <div className="empty-state">No active instances</div>}
+            </div>
+          </div>
+
+          <HistoryPanel sessionId={sessionId} />
+        </div>
+
+        <div className="side-column">
+          <div className="section">
+            <div className="section-header">
+              <List size={18} />
+              <h3>TODO List</h3>
+            </div>
+            <div className="todo-container glass">
+              {todos.map(todo => <TodoItem key={todo.id} item={todo} sessionId={sessionId} onUpdate={fetchData} />)}
+              {todos.length === 0 && <div className="empty-state">No todos generated</div>}
+            </div>
+          </div>
+
+          <NotesPanel sessionId={sessionId} />
+
+          {triage && triage.total_triagers > 0 && (
+            <div className="section">
+                <div className="section-header">
+                    <ShieldAlert size={18} />
+                    <h3>Triage Status</h3>
+                </div>
+                <div className="status-info card triage">
+                     <div className="info-row">
+                        <span>Total Reports</span>
+                        <span>{triage.total_triagers}</span>
+                     </div>
+                     <div className="info-row">
+                        <span>Active Triage</span>
+                        <span className="text-warning">{triage.running_count}</span>
+                     </div>
+                     <div className="info-row">
+                        <span>Completed</span>
+                        <span className="text-success">{triage.completed_count}</span>
+                     </div>
+                </div>
+            </div>
+          )}
+
+          {status && (
+            <div className="section">
+               <div className="section-header">
+                <Clock size={18} />
+                <h3>Session Status</h3>
+              </div>
+              <div className="status-info card">
+                  <div className="info-row">
+                     <span>Iteration</span>
+                     <span>{status.iteration || 0}</span>
+                  </div>
+                  <div className="info-row">
+                     <span>Status</span>
+                     <span className={status.running ? 'text-success' : 'text-muted'}>
+                       {status.running ? (status.working_hours?.in_working_hours === false ? 'Sleeping' : 'Running') : 'Inactive'}
+                     </span>
+                  </div>
+                  {status.working_hours && (
+                    <div className="working-hours-detail">
+                        <div className="info-row">
+                            <span>Working Hours</span>
+                            <span style={{ fontSize: '0.75rem' }}>{status.working_hours.config}</span>
+                        </div>
+                        {!status.working_hours.in_working_hours && (
+                            <div className="info-row">
+                                <span>Resumes In</span>
+                                <span className="text-warning">{status.working_hours.sleep_duration}</span>
+                            </div>
+                        )}
+                    </div>
+                  )}
+               </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <style jsx>{`
+        .session-detail { display: flex; flex-direction: column; gap: 2rem; }
+        .detail-grid { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
+        .main-column { display: flex; flex-direction: column; gap: 2rem; }
+        .side-column { display: flex; flex-direction: column; gap: 2rem; }
+        .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; }
+        .section-header h3 { font-size: 1rem; font-weight: 600; }
+        .instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .todo-container { padding: 1rem; border-radius: var(--radius-md); max-height: 600px; overflow-y: auto; }
+        .empty-state { padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border-color); border-radius: var(--radius-md); }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .text-success { color: var(--success); }
+        .text-warning { color: var(--warning); }
+      `}</style>
+    </div>
+  );
+};
+
+export default SessionDetail;
