@@ -706,6 +706,12 @@ class TriageTools:
             return "❌ Error: severity is required for finished_phase_3"
         if cvss_score is None:
             return "❌ Error: cvss_score is required for finished_phase_3"
+        if (
+            not isinstance(cvss_score, (int, float))
+            or cvss_score < 0.0
+            or cvss_score > 10.0
+        ):
+            return f"❌ Invalid CVSS score: {cvss_score} (must be 0.0-10.0)"
         if not reasoning:
             return "❌ Error: reasoning is required for finished_phase_3"
 
