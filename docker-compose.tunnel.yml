@@ -1,0 +1,39 @@
+# Cloudflare Tunnel configuration for secure remote access
+# Usage: docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+#
+# Prerequisites:
+#   1. Create a Cloudflare Tunnel in Zero Trust dashboard
+#   2. Set CLOUDFLARE_TUNNEL_TOKEN in .env file
+#   3. Configure public hostnames in Cloudflare dashboard
+#
+# See docs/cloudflare-tunnel.md for detailed setup instructions
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: artemis-cloudflared
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      api:
+        condition: service_healthy
+      dashboard:
+        condition: service_started
+    networks:
+      - artemis-network
+
+  # Override api to join the tunnel network
+  api:
+    networks:
+      - artemis-network
+
+  # Override dashboard to join the tunnel network
+  dashboard:
+    networks:
+      - artemis-network
+
+networks:
+  artemis-network:
+    driver: bridge

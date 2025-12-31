@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert } from 'lucide-react';
 import * as api from '../api';
+import FindingsPanel from './FindingsPanel';
 
 const LogViewer = ({ sessionId }) => {
   const [logs, setLogs] = useState('');
@@ -270,7 +271,9 @@ const NotesPanel = ({ sessionId }) => {
   }, [sessionId]);
 
   useEffect(() => {
-    setTimeout(fetchNotes, 0);
+    // Use void to explicitly handle the promise without awaiting
+    // fetchNotes already has its own error handling via try/catch
+    void fetchNotes();
   }, [fetchNotes]);
 
   const handleAddNote = async () => {
@@ -386,7 +389,9 @@ const SessionDetail = ({ sessionId }) => {
 
   useEffect(() => {
     isMountedRef.current = true;
-    setTimeout(fetchData, 0);
+    // Use void to explicitly handle the promise without awaiting
+    // fetchData already has its own error handling via try/catch
+    void fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => {
       isMountedRef.current = false;
@@ -455,6 +460,8 @@ const SessionDetail = ({ sessionId }) => {
           </div>
 
           <NotesPanel sessionId={sessionId} />
+
+          <FindingsPanel sessionId={sessionId} />
 
           {triage && triage.total_triagers > 0 && (
             <div className="section">
