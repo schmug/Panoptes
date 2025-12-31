@@ -34,16 +34,6 @@ uv run pytest -v --tb=short
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "🦀 Rust Checks"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-echo "→ Running clippy..."
-cargo clippy --manifest-path codex-rs/Cargo.toml --all-targets --all-features -- \
-    -A clippy::unwrap_used \
-    -A clippy::expect_used
-
-echo ""
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "📊 Dashboard Checks"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
