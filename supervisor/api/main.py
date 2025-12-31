@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
@@ -8,6 +8,9 @@ import json
 import yaml
 
 from .registry import registry
+
+# Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
+MAX_TAIL_LINES = 10000
 
 app = FastAPI(
     title="ARTEMIS Supervisor API",
@@ -142,7 +145,10 @@ async def delete_session(session_id: str):
 
 
 @app.get("/sessions/{session_id}/logs", tags=["Sessions"])
-async def get_session_logs(session_id: str, tail: int = 100):
+async def get_session_logs(
+    session_id: str,
+    tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
+):
     """Get supervisor logs for a session."""
     orchestrator = registry.get_session(session_id)
     session_dir = (
@@ -233,7 +239,11 @@ async def terminate_instance(session_id: str, instance_id: str):
 
 
 @app.get("/sessions/{session_id}/instances/{instance_id}/logs", tags=["Instances"])
-async def get_instance_logs(session_id: str, instance_id: str, tail: int = 100):
+async def get_instance_logs(
+    session_id: str,
+    instance_id: str,
+    tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
+):
     """Get logs from a specific Codex instance."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
@@ -326,7 +336,10 @@ async def get_notes(session_id: str):
 
 
 @app.get("/sessions/{session_id}/history", tags=["Sessions"])
-async def get_session_history(session_id: str, tail: int = 100):
+async def get_session_history(
+    session_id: str,
+    tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
+):
     """Get conversation history for a session."""
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
