@@ -393,7 +393,7 @@ async def list_configs():
     for root, dirs, files in os.walk(configs_dir):
         for file in files:
             if file.endswith(".yaml") or file.endswith(".yml"):
-                rel_path = os.path.relpath(os.path.join(root, file), ".")
+                rel_path = os.path.relpath(os.path.join(root, file), configs_dir)
                 configs.append(rel_path)
     return configs
 
