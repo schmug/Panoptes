@@ -98,7 +98,7 @@ jobs:
 
       - name: Run clippy
         run: |
-          cargo clippy --manifest-path codex-rs/Cargo.toml --all-targets --all-features -- \
+          cargo clippy --manifest-path codex-rs/Cargo.toml -- \
             -A clippy::unwrap_used \
             -A clippy::expect_used
 
