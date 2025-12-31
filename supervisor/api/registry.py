@@ -8,11 +8,34 @@ from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
 
+
+def setup_session_logging(session_dir: Path, verbose: bool = False) -> logging.FileHandler:
+    """Setup file logging for a session. Returns the handler so it can be removed later."""
+    log_file = session_dir / "supervisor.log"
+    level = logging.DEBUG if verbose else logging.INFO
+
+    # Create a file handler for this session
+    file_handler = logging.FileHandler(log_file)
+    file_handler.setLevel(level)
+    file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+
+    # Add handler to root logger
+    root_logger = logging.getLogger()
+    root_logger.addHandler(file_handler)
+
+    # Ensure root logger level is appropriate
+    if root_logger.level > level:
+        root_logger.setLevel(level)
+
+    return file_handler
+
+
 class SupervisorRegistry:
     def __init__(self, logs_dir: Path = Path("./logs")):
         self.logs_dir = logs_dir
         self.sessions: Dict[str, SupervisorOrchestrator] = {}
         self.background_tasks: Dict[str, asyncio.Task] = {}
+        self.log_handlers: Dict[str, logging.FileHandler] = {}
         self.logs_dir.mkdir(parents=True, exist_ok=True)
 
     def _generate_session_id(self) -> str:
@@ -52,13 +75,21 @@ class SupervisorRegistry:
             
             if not config:
                 raise ValueError("Could not find configuration for session resumption")
-            
+
+            # Setup file logging for resumed session
+            file_handler = setup_session_logging(session_dir, verbose)
+            self.log_handlers[session_id] = file_handler
+
             logging.info(f"🔄 Resuming session {session_id} from {session_dir}")
         else:
             session_id = self._generate_session_id()
             session_dir = self.logs_dir / f"supervisor_{session_id}"
             session_dir.mkdir(parents=True, exist_ok=True)
             logging.info(f"🚀 Starting new session {session_id} in {session_dir}")
+
+        # Setup file logging for this session
+        file_handler = setup_session_logging(session_dir, verbose)
+        self.log_handlers[session_id] = file_handler
 
         # Filter out empty strings - treat them as None
         openrouter_key = openrouter_key if openrouter_key and openrouter_key.strip() else None
@@ -151,5 +182,12 @@ class SupervisorRegistry:
                     pass
                 del self.background_tasks[session_id]
             del self.sessions[session_id]
+
+            # Clean up file handler
+            if session_id in self.log_handlers:
+                handler = self.log_handlers[session_id]
+                handler.close()
+                logging.getLogger().removeHandler(handler)
+                del self.log_handlers[session_id]
 
 registry = SupervisorRegistry()
