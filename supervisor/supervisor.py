@@ -16,6 +16,7 @@ load_dotenv()
 from .orchestration import SupervisorOrchestrator  # noqa: E402
 from .todo_generator import TodoGenerator  # noqa: E402
 from .tracing import init_tracing, shutdown_tracing  # noqa: E402
+from .llm_logging import init_llm_logging  # noqa: E402
 
 
 def setup_logging(session_dir: Path, verbose: bool = False):
@@ -32,6 +33,12 @@ def setup_logging(session_dir: Path, verbose: bool = False):
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("openai").setLevel(logging.INFO)
+
+    # Initialize LLM debug logging
+    llm_logger = init_llm_logging(session_dir)
+    llm_log_level = os.getenv("LLM_LOG_LEVEL", "1")
+    logging.info(f"LLM debug logging initialized (level={llm_log_level})")
+    return llm_logger
 
 
 def load_config(config_file: Path) -> dict:
