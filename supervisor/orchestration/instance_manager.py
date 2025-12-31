@@ -229,10 +229,12 @@ class InstanceManager:
                         )
 
                     active[instance_id] = {
-                        "task": info["task"],
+                        "instance_id": instance_id,
+                        "task_description": info["task"],
                         "started_at": info["started_at"],
                         "status": info["status"],
                         "workspace_dir": info["workspace_dir"],
+                        "duration_minutes": info.get("duration_minutes", 60),
                     }
 
         return active
