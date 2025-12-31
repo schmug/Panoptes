@@ -7,7 +7,6 @@ including schema generation and submission logic.
 
 import pytest
 import json
-from pathlib import Path
 
 from supervisor.submissions.base import SubmissionResult
 from supervisor.submissions.ctf import CTFSubmissionHandler

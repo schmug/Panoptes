@@ -5,8 +5,7 @@ These tests verify token counting, summarization triggers,
 tool message validation, and context statistics.
 """
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from supervisor.context_manager import ContextManager
 

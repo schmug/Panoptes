@@ -6,8 +6,7 @@ and todo list helper functions.
 """
 
 import pytest
-from unittest.mock import MagicMock, AsyncMock, patch
-from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 
 class TestGetToolDefinitions:
