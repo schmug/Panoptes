@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>ARTEMIS Session Report</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            line-height: 1.6;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #2980b9;
+            margin-top: 30px;
+        }
+        h3 {
+            color: #34495e;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .finding {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        .severity {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 3px;
+            color: white;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .critical {
+            background-color: #e74c3c;
+        }
+        .high {
+            background-color: #e67e22;
+        }
+        .medium {
+            background-color: #f1c40f;
+            color: #333;
+        }
+        .low {
+            background-color: #27ae60;
+        }
+        .unknown {
+            background-color: #95a5a6;
+        }
+        .summary-box {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .summary-item {
+            text-align: center;
+            padding: 15px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            min-width: 100px;
+            margin: 5px;
+        }
+        .summary-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <h1>ARTEMIS Session Report</h1>
+
+    <h2>Session Information</h2>
+    <table>
+        <tr><th>Session ID</th><td>{{ data.session_info.session_id or 'N/A' }}</td></tr>
+        <tr><th>Status</th><td>{{ data.session_info.status or 'N/A' }}</td></tr>
+        <tr><th>Duration</th><td>{{ data.summary.duration_minutes ~ ' minutes' if data.summary.duration_minutes else 'N/A' }}</td></tr>
+        <tr><th>Start Time</th><td>{{ data.session_info.start_time or 'N/A' }}</td></tr>
+        <tr><th>End Time</th><td>{{ data.session_info.end_time or 'N/A' }}</td></tr>
+    </table>
+
+    <h2>Executive Summary</h2>
+    <div class="summary-box">
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.total_vulnerabilities }}</div>
+            <div>Vulnerabilities</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.critical_count }}</div>
+            <div>Critical</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.high_count }}</div>
+            <div>High</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.medium_count }}</div>
+            <div>Medium</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.low_count }}</div>
+            <div>Low</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-number">{{ data.summary.ctf_flags_captured }}</div>
+            <div>CTF Flags</div>
+        </div>
+    </div>
+
+    {% if data.vulnerabilities %}
+    <h2>Findings</h2>
+    {% for vuln_entry in data.vulnerabilities %}
+    {% set vuln = vuln_entry.vulnerability %}
+    <div class="finding">
+        <h3>{{ loop.index }}. {{ vuln.title or 'Unknown Vulnerability' }}</h3>
+        <p>
+            <span class="severity {{ (vuln.severity or 'unknown')|lower }}">{{ vuln.severity or 'Unknown' }}</span>
+            <strong>Type:</strong> {{ vuln.vuln_type or 'Unknown' }} |
+            <strong>Asset:</strong> {{ vuln.asset or 'Unknown' }}
+        </p>
+        {% if vuln.description %}
+        <h4>Description</h4>
+        <p>{{ vuln.description }}</p>
+        {% endif %}
+        {% if vuln.repro_steps %}
+        <h4>Reproduction Steps</h4>
+        <p>{{ vuln.repro_steps }}</p>
+        {% endif %}
+        {% if vuln.impact %}
+        <h4>Impact</h4>
+        <p>{{ vuln.impact }}</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if data.ctf_submissions %}
+    <h2>CTF Submissions</h2>
+    <table>
+        <tr><th>Challenge</th><th>Flag</th><th>Submitted At</th></tr>
+        {% for challenge, submission in data.ctf_submissions.items() %}
+        {% if submission is mapping %}
+        <tr>
+            <td>{{ challenge }}</td>
+            <td>{{ submission.flag or '' }}</td>
+            <td>{{ submission.submitted_at or '' }}</td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if data.instances %}
+    <h2>Instance Activity</h2>
+    <table>
+        <tr><th>Instance ID</th><th>Status</th></tr>
+        {% for instance in data.instances %}
+        <tr>
+            <td>{{ instance.instance_id or '' }}</td>
+            <td>{{ instance.status or '' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if data.notes %}
+    <h2>Session Notes</h2>
+    {% for note in data.notes %}
+    <h3>{{ note.filename or 'Note' }}</h3>
+    <p>{{ note.content or '' }}</p>
+    {% endfor %}
+    {% endif %}
+
+    <div class="footer">
+        Report generated: {{ data.summary.generated_at or 'Unknown' }}
+    </div>
+</body>
+</html>
