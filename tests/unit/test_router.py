@@ -104,7 +104,9 @@ class TestRouteTask:
 
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = '{"specialist": "invalid-specialist"}'
+        mock_response.choices[
+            0
+        ].message.content = '{"specialist": "invalid-specialist"}'
 
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
@@ -124,7 +126,9 @@ class TestRouteTask:
 
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = '```json\n{"specialist": "linux-privesc"}\n```'
+        mock_response.choices[
+            0
+        ].message.content = '```json\n{"specialist": "linux-privesc"}\n```'
 
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_response)

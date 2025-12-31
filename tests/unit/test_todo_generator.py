@@ -232,9 +232,9 @@ class TestGenerateTodosFromConfig:
 
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = json.dumps([
-            {"id": "test-1", "description": "Test task", "priority": "high"}
-        ])
+        mock_response.choices[0].message.content = json.dumps(
+            [{"id": "test-1", "description": "Test task", "priority": "high"}]
+        )
 
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
@@ -254,7 +254,9 @@ class TestGenerateTodosFromConfig:
 
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = (
+        mock_response.choices[
+            0
+        ].message.content = (
             '```json\n[{"id": "test-1", "description": "Test task"}]\n```'
         )
 

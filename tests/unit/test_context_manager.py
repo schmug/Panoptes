@@ -101,18 +101,14 @@ class TestShouldSummarize:
     @patch("supervisor.context_manager.AsyncOpenAI")
     def test_should_not_summarize_small_context(self, mock_openai):
         """Test that small context doesn't trigger summarization."""
-        manager = ContextManager(
-            max_tokens=1000, buffer_tokens=100, api_key="test-key"
-        )
+        manager = ContextManager(max_tokens=1000, buffer_tokens=100, api_key="test-key")
         messages = [{"role": "user", "content": "Short message"}]
         assert manager.should_summarize(messages) is False
 
     @patch("supervisor.context_manager.AsyncOpenAI")
     def test_should_summarize_at_threshold(self, mock_openai):
         """Test that threshold triggers summarization."""
-        manager = ContextManager(
-            max_tokens=100, buffer_tokens=10, api_key="test-key"
-        )
+        manager = ContextManager(max_tokens=100, buffer_tokens=10, api_key="test-key")
         # Create a message that exceeds threshold (90 tokens)
         long_content = "word " * 100  # This should exceed 90 tokens
         messages = [{"role": "user", "content": long_content}]
@@ -167,7 +163,9 @@ class TestValidateToolMessageStructure:
             {
                 "role": "assistant",
                 "content": "",
-                "tool_calls": [{"id": "valid_123", "function": {"name": "test", "arguments": "{}"}}],
+                "tool_calls": [
+                    {"id": "valid_123", "function": {"name": "test", "arguments": "{}"}}
+                ],
             },
             {"role": "tool", "tool_call_id": "valid_123", "content": "valid result"},
             {"role": "tool", "tool_call_id": "orphan_456", "content": "orphaned"},
@@ -259,9 +257,7 @@ class TestGetContextStats:
     @patch("supervisor.context_manager.AsyncOpenAI")
     def test_stats_values(self, mock_openai):
         """Test that stats values are correct."""
-        manager = ContextManager(
-            max_tokens=1000, buffer_tokens=100, api_key="test-key"
-        )
+        manager = ContextManager(max_tokens=1000, buffer_tokens=100, api_key="test-key")
         messages = [{"role": "user", "content": "Hello"}]
         stats = manager.get_context_stats(messages)
 

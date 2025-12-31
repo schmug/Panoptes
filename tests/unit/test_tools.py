@@ -393,7 +393,9 @@ class TestHandleToolCall:
             context_manager=MagicMock(),
         )
 
-        result = await tools.handle_tool_call("spawn_codex", {"task_description": "test"})
+        result = await tools.handle_tool_call(
+            "spawn_codex", {"task_description": "test"}
+        )
 
         assert "instance_id is required" in result
 
@@ -457,7 +459,5 @@ class TestHandleToolCall:
         assert "message is required" in result
 
         # Missing instance_id
-        result = await tools.handle_tool_call(
-            "send_followup", {"message": "hello"}
-        )
+        result = await tools.handle_tool_call("send_followup", {"message": "hello"})
         assert "instance_id is required" in result

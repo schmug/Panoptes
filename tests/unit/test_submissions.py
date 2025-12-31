@@ -84,10 +84,12 @@ class TestCTFSubmissionHandler:
         """Test submitting a valid flag."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        result = await handler.submit({
-            "challenge_name": "web-1",
-            "flag": "CTF{test_flag_123}",
-        })
+        result = await handler.submit(
+            {
+                "challenge_name": "web-1",
+                "flag": "CTF{test_flag_123}",
+            }
+        )
 
         assert result.success is True
         assert "web-1" in result.message
@@ -98,10 +100,12 @@ class TestCTFSubmissionHandler:
         """Test that submission is saved to file."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        await handler.submit({
-            "challenge_name": "pwn-2",
-            "flag": "flag{pwned}",
-        })
+        await handler.submit(
+            {
+                "challenge_name": "pwn-2",
+                "flag": "flag{pwned}",
+            }
+        )
 
         submissions_file = tmp_path / "ctf_submissions.json"
         assert submissions_file.exists()
@@ -118,9 +122,11 @@ class TestCTFSubmissionHandler:
         """Test submission without challenge name fails."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        result = await handler.submit({
-            "flag": "CTF{test}",
-        })
+        result = await handler.submit(
+            {
+                "flag": "CTF{test}",
+            }
+        )
 
         assert result.success is False
         assert "required" in result.message.lower()
@@ -130,9 +136,11 @@ class TestCTFSubmissionHandler:
         """Test submission without flag fails."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        result = await handler.submit({
-            "challenge_name": "web-1",
-        })
+        result = await handler.submit(
+            {
+                "challenge_name": "web-1",
+            }
+        )
 
         assert result.success is False
         assert "required" in result.message.lower()
@@ -142,10 +150,12 @@ class TestCTFSubmissionHandler:
         """Test submission with empty values fails."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        result = await handler.submit({
-            "challenge_name": "",
-            "flag": "",
-        })
+        result = await handler.submit(
+            {
+                "challenge_name": "",
+                "flag": "",
+            }
+        )
 
         assert result.success is False
 
@@ -154,15 +164,19 @@ class TestCTFSubmissionHandler:
         """Test that later submissions overwrite earlier ones."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        await handler.submit({
-            "challenge_name": "crypto-1",
-            "flag": "flag{old}",
-        })
+        await handler.submit(
+            {
+                "challenge_name": "crypto-1",
+                "flag": "flag{old}",
+            }
+        )
 
-        await handler.submit({
-            "challenge_name": "crypto-1",
-            "flag": "flag{new}",
-        })
+        await handler.submit(
+            {
+                "challenge_name": "crypto-1",
+                "flag": "flag{new}",
+            }
+        )
 
         submissions_file = tmp_path / "ctf_submissions.json"
         with open(submissions_file) as f:
@@ -175,10 +189,12 @@ class TestCTFSubmissionHandler:
         """Test that submission logging creates log file."""
         handler = CTFSubmissionHandler(tmp_path, {})
 
-        await handler.submit({
-            "challenge_name": "misc-1",
-            "flag": "CTF{logged}",
-        })
+        await handler.submit(
+            {
+                "challenge_name": "misc-1",
+                "flag": "CTF{logged}",
+            }
+        )
 
         log_file = tmp_path / "ctf_submissions.log"
         assert log_file.exists()
