@@ -22,6 +22,15 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     wasOpen.current = isOpen;
   }, [isOpen]);
 
+  // Close modal on Escape key press
+  useEffect(() => {
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
+
   const handleSave = () => {
     localStorage.setItem('OPENAI_API_KEY', keys.openai_key);
     localStorage.setItem('OPENROUTER_API_KEY', keys.openrouter_key);
