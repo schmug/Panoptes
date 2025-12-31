@@ -19,7 +19,8 @@ class InstanceManager:
     def __init__(self, session_dir: Path, codex_binary: str, use_prompt_generation: bool = False,
                  api_key: str = None, use_openrouter: bool = False):
         self.session_dir = session_dir
-        self.codex_binary = codex_binary
+        # Resolve codex_binary to absolute path to avoid issues when subprocess cwd changes
+        self.codex_binary = str(Path(codex_binary).resolve())
         self.use_prompt_generation = use_prompt_generation
         self.api_key = api_key
         self.use_openrouter = use_openrouter
