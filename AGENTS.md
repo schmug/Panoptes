@@ -2,7 +2,7 @@
 
 This file provides guidance to AI coding agents working with this repository.
 
-> **⚠️ BEFORE PUSHING**: Always run `./scripts/check.sh` to validate changes locally. This catches CI failures fast.
+> **⚠️ FIRST TIME SETUP**: Run `./scripts/setup-hooks.sh` to install git hooks that auto-run checks before push.
 
 ## Project Overview
 
