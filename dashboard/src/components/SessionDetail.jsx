@@ -135,7 +135,7 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   const [logs, setLogs] = useState('');
   const [loadingLogs, setLoadingLogs] = useState(false);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     setLoadingLogs(true);
     try {
       const data = await api.getInstanceLogs(sessionId, instance.instance_id);
@@ -145,11 +145,11 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
     } finally {
       setLoadingLogs(false);
     }
-  };
+  }, [sessionId, instance.instance_id]);
 
   useEffect(() => {
     if (showLogs) fetchLogs();
-  }, [showLogs]);
+  }, [showLogs, fetchLogs]);
 
   const handleFollowup = async () => {
     if (!followup.trim()) return;
