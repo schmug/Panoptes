@@ -1,3 +1,9 @@
+---
+name: worker
+description: Spawn a Claude worker in an isolated git worktree for parallel development. Use when you need to work on a task in isolation without affecting current work.
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep
+---
+
 # Worker Skill
 
 Spawn a Claude worker in an isolated git worktree.

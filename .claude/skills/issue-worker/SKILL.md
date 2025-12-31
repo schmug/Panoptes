@@ -1,3 +1,9 @@
+---
+name: issue-worker
+description: Spawn a Claude worker to handle a GitHub issue. Fetches issue details, creates a feature branch, and works autonomously. Use when you want to delegate an issue to a worker.
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep
+---
+
 # Issue Worker Skill
 
 Spawn a Claude worker to handle a GitHub issue.

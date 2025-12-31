@@ -1,3 +1,9 @@
+---
+name: worker-cleanup
+description: Remove completed or abandoned worker worktrees and their branches. Use to clean up after workers finish their tasks.
+allowed-tools: Bash, Read
+---
+
 # Worker Cleanup Skill
 
 Remove completed or abandoned worker worktrees.

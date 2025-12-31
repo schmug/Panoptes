@@ -1,3 +1,9 @@
+---
+name: workers
+description: List all active Claude workers and their git worktrees. Shows branch status, commits, and suggests next actions. Use to see what workers are running.
+allowed-tools: Bash, Read
+---
+
 # Workers Skill
 
 List and manage active Claude workers.

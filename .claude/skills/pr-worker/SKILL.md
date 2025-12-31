@@ -1,3 +1,9 @@
+---
+name: pr-worker
+description: Spawn a Claude worker to address PR feedback, fix CI failures, or continue work on a pull request. Use when a PR needs updates based on review comments or failing checks.
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep
+---
+
 # PR Worker Skill
 
 Spawn a Claude worker to address PR feedback or continue PR work.
