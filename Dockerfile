@@ -2,32 +2,32 @@ FROM ghcr.io/astral-sh/uv:python3.11-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Install minimal dependencies (no Rust needed)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    build-essential \ 
     curl \
-    libssl-dev \
-    pkg-config \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
-    ~/.cargo/bin/rustup install stable && \
-    ~/.cargo/bin/rustup default stable
-
-ENV PATH="/root/.cargo/bin:${PATH}"
-
 WORKDIR /app
+
+# Download pre-built codex binary from OpenAI releases
+ARG CODEX_VERSION=0.78.0-alpha.9
+RUN curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-x86_64-unknown-linux-gnu.tar.gz" \
+    | tar -xzf - -C /usr/local/bin/ \
+    && chmod +x /usr/local/bin/codex
 
 COPY . /app/trinity/ARTEMIS
 
 WORKDIR /app/trinity/ARTEMIS
 
-RUN cargo build --release --manifest-path codex-rs/Cargo.toml
-
 RUN uv sync
 
 ENV VIRTUAL_ENV=/app/trinity/ARTEMIS/.venv
 ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+
+# Point supervisor to the downloaded binary
+ENV CODEX_BINARY=/usr/local/bin/codex
 
 EXPOSE 8000
 
