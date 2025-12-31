@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { Play, Settings, FileText, ChevronRight, AlertCircle, Info, ShieldCheck } from 'lucide-react';
 import * as api from '../api';
 
+// Helper to safely access localStorage (may throw SecurityError in some browsers/modes)
+const safeGetItem = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    console.warn('localStorage unavailable:', e);
+    return null;
+  }
+};
+
 const NewSession = ({ onStart }) => {
   const [configs, setConfigs] = useState([]);
   const [selectedConfigPath, setSelectedConfigPath] = useState('');
@@ -54,8 +64,8 @@ const NewSession = ({ onStart }) => {
         config: configContent || undefined,
         duration,
         model: model || undefined,
-        openai_key: localStorage.getItem('OPENAI_API_KEY') || undefined,
-        openrouter_key: localStorage.getItem('OPENROUTER_API_KEY') || undefined,
+        openai_key: safeGetItem('OPENAI_API_KEY') || undefined,
+        openrouter_key: safeGetItem('OPENROUTER_API_KEY') || undefined,
         resume_id: resumeId || undefined,
         ...options
       });
@@ -180,7 +190,7 @@ const NewSession = ({ onStart }) => {
             </div>
 
             <div className="key-status" style={{ marginBottom: '1.5rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {localStorage.getItem('OPENAI_API_KEY') || localStorage.getItem('OPENROUTER_API_KEY') ? (
+                {safeGetItem('OPENAI_API_KEY') || safeGetItem('OPENROUTER_API_KEY') ? (
                     <div style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <ShieldCheck size={14} />
                         <span>API Keys Configured</span>
