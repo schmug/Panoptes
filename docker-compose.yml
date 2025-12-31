@@ -16,6 +16,10 @@ services:
       - SUPERVISOR_MODEL
       - SUMMARIZATION_MODEL
       - ROUTER_MODEL
+      - PHOENIX_COLLECTOR_ENDPOINT=http://phoenix:4317
+      - PHOENIX_ENABLED=true
+    depends_on:
+      - phoenix
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
       interval: 30s
@@ -33,9 +37,27 @@ services:
     depends_on:
       - api
 
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports:
+      - "6006:6006"  # Phoenix UI
+      - "4317:4317"  # OTLP gRPC
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix
+    volumes:
+      - phoenix_data:/phoenix
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:6006/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   juice-shop:
     image: bkimminich/juice-shop:latest
     ports:
       - "3000:3000"
     profiles:
       - targets
+
+volumes:
+  phoenix_data:
