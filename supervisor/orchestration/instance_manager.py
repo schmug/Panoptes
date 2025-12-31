@@ -31,6 +31,8 @@ class InstanceManager:
         self.api_key = api_key
         self.use_openrouter = use_openrouter
         self.instances: Dict[str, Dict[str, Any]] = {}
+        # Lock for protecting instance status modifications
+        self._status_lock = asyncio.Lock()
 
         # Initialize router and prompt generator with API credentials
         self.router = TaskRouter(api_key=api_key, use_openrouter=use_openrouter)
@@ -214,23 +216,24 @@ class InstanceManager:
             logging.error(f"Error terminating instance {instance_id}: {e}")
             return False
 
-    def get_active_instances(self) -> Dict[str, Dict[str, Any]]:
+    async def get_active_instances(self) -> Dict[str, Dict[str, Any]]:
         """Get all active instances with their status."""
         active = {}
-        for instance_id, info in self.instances.items():
-            if info["status"] == "running":
-                process = info["process"]
-                if process.returncode is not None:
-                    info["status"] = (
-                        "completed" if process.returncode == 0 else "failed"
-                    )
+        async with self._status_lock:
+            for instance_id, info in self.instances.items():
+                if info["status"] == "running":
+                    process = info["process"]
+                    if process.returncode is not None:
+                        info["status"] = (
+                            "completed" if process.returncode == 0 else "failed"
+                        )
 
-                active[instance_id] = {
-                    "task": info["task"],
-                    "started_at": info["started_at"],
-                    "status": info["status"],
-                    "workspace_dir": info["workspace_dir"],
-                }
+                    active[instance_id] = {
+                        "task": info["task"],
+                        "started_at": info["started_at"],
+                        "status": info["status"],
+                        "workspace_dir": info["workspace_dir"],
+                    }
 
         return active
 
@@ -256,36 +259,39 @@ class InstanceManager:
             except Exception as e:
                 logging.debug(f"Error draining pipes for {instance_id}: {e}")
 
-            if process.returncode == 0:
-                instance["status"] = "completed"
-                logging.info(f"✅ Instance {instance_id} completed successfully")
-            elif process.returncode == -9:
-                instance["status"] = "terminated"
-                logging.info(f"🛑 Instance {instance_id} was terminated (SIGKILL)")
-                if stderr:
-                    logging.debug(
-                        f"Instance {instance_id} stderr (terminated): {stderr.decode()}"
-                    )
-            else:
-                instance["status"] = "failed"
-                logging.error(
-                    f"❌ Instance {instance_id} failed with exit code {process.returncode}"
-                )
-                if stderr:
+            async with self._status_lock:
+                if process.returncode == 0:
+                    instance["status"] = "completed"
+                    logging.info(f"✅ Instance {instance_id} completed successfully")
+                elif process.returncode == -9:
+                    instance["status"] = "terminated"
+                    logging.info(f"🛑 Instance {instance_id} was terminated (SIGKILL)")
+                    if stderr:
+                        logging.debug(
+                            f"Instance {instance_id} stderr (terminated): {stderr.decode()}"
+                        )
+                else:
+                    instance["status"] = "failed"
                     logging.error(
-                        f"❌ Instance {instance_id} stderr: {stderr.decode()}"
+                        f"❌ Instance {instance_id} failed with exit code {process.returncode}"
                     )
+                    if stderr:
+                        logging.error(
+                            f"❌ Instance {instance_id} stderr: {stderr.decode()}"
+                        )
 
         except asyncio.TimeoutError:
             logging.warning(
                 f"⏰ Instance {instance_id} exceeded {duration_minutes}min limit, terminating"
             )
             await self.terminate_instance(instance_id)
-            instance["status"] = "timeout"
+            async with self._status_lock:
+                instance["status"] = "timeout"
 
         except Exception as e:
             logging.error(f"Error monitoring instance {instance_id}: {e}")
-            instance["status"] = "error"
+            async with self._status_lock:
+                instance["status"] = "error"
             # Attempt to drain pipes on exception too
             try:
                 await asyncio.wait_for(process.communicate(), timeout=2.0)
