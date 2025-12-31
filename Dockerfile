@@ -15,6 +15,7 @@ WORKDIR /app
 ARG CODEX_VERSION=0.78.0-alpha.9
 RUN curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-x86_64-unknown-linux-gnu.tar.gz" \
     | tar -xzf - -C /usr/local/bin/ \
+    && mv /usr/local/bin/codex-x86_64-unknown-linux-gnu /usr/local/bin/codex \
     && chmod +x /usr/local/bin/codex
 
 COPY . /app/trinity/ARTEMIS
