@@ -170,10 +170,37 @@ async def get_session_logs(
 async def list_instances(session_id: str):
     """List all Codex instances for a session."""
     orchestrator = registry.get_session(session_id)
-    if not orchestrator:
-        raise HTTPException(status_code=404, detail="Active session not found")
+    if orchestrator:
+        return await orchestrator.instance_manager.get_active_instances()
 
-    return await orchestrator.instance_manager.get_active_instances()
+    # For historical/offline sessions, try to read from heartbeat file
+    session_dir = Path("./logs") / f"supervisor_{session_id}"
+    if not session_dir.exists():
+        # Try alternative naming convention
+        session_dir = Path("./logs") / f"supervisor_session_{session_id}"
+
+    if session_dir.exists():
+        heartbeat_file = session_dir / "supervisor_heartbeat.json"
+        if heartbeat_file.exists():
+            try:
+                with open(heartbeat_file, "r") as f:
+                    heartbeat = json.load(f)
+                    # Return instances from heartbeat if available
+                    instances = heartbeat.get("instances", {})
+                    # Ensure each instance has instance_id field
+                    for inst_id, inst_data in instances.items():
+                        if "instance_id" not in inst_data:
+                            inst_data["instance_id"] = inst_id
+                        # Map 'task' to 'task_description' for consistency
+                        if "task" in inst_data and "task_description" not in inst_data:
+                            inst_data["task_description"] = inst_data["task"]
+                    return instances
+            except (json.JSONDecodeError, KeyError):
+                pass
+        # Return empty dict if no instance data found
+        return {}
+
+    raise HTTPException(status_code=404, detail="Session not found")
 
 
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
