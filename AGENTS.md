@@ -331,6 +331,34 @@ gh pr comment <PR_NUMBER> --body "@codex review"
 
 This triggers an automated code review. Wait for both CI and the review to pass before merging.
 
+### Monitoring PRs
+
+**Check CI status and review comments before merging:**
+
+```bash
+# Check CI status
+gh pr checks <PR_NUMBER>
+
+# View all comments (including Codex review)
+gh pr view <PR_NUMBER> --comments
+
+# Get review status and comments
+gh api repos/schmug/Panoptes/pulls/<PR_NUMBER>/reviews --jq '.[].body'
+
+# View inline review comments
+gh api repos/schmug/Panoptes/pulls/<PR_NUMBER>/comments --jq '.[] | "\(.path):\(.line) - \(.body)"'
+```
+
+**Address review feedback:**
+- If Codex or a reviewer requests changes, fix them and push
+- Respond to comments: `gh pr comment <PR_NUMBER> --body "Fixed in latest commit"`
+- For Codex: `@codex address that feedback` to have it attempt fixes
+
+**Before merging, verify:**
+1. All CI checks pass: `gh pr checks <PR_NUMBER>` shows all green
+2. Review approved or no blocking comments
+3. No unresolved conversations
+
 ## CI/CD
 
 GitHub Actions runs on every PR and push to `main`. **All checks must pass before merging.**
