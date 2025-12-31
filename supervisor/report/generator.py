@@ -5,6 +5,7 @@ Generates reports in multiple formats: CSV, PDF, and DOCX.
 """
 
 import csv
+import html
 import io
 import logging
 from pathlib import Path
@@ -404,20 +405,28 @@ class ReportGenerator:
             vulns_html = "<h2>Findings</h2>"
             for i, vuln_entry in enumerate(vulnerabilities, 1):
                 vuln = vuln_entry.get("vulnerability", {})
-                severity = vuln.get("severity", "Unknown")
+                severity = html.escape(vuln.get("severity", "Unknown"))
                 severity_class = severity.lower() if severity else "unknown"
+                title = html.escape(vuln.get("title", "Unknown Vulnerability"))
+                vuln_type = html.escape(vuln.get("vuln_type", "Unknown"))
+                asset = html.escape(vuln.get("asset", "Unknown"))
+                description = html.escape(
+                    vuln.get("description", "No description provided.")
+                )
+                repro_steps = html.escape(vuln.get("repro_steps", ""))
+                impact = html.escape(vuln.get("impact", ""))
                 vulns_html += f"""
                 <div class="finding">
-                    <h3>{i}. {vuln.get("title", "Unknown Vulnerability")}</h3>
+                    <h3>{i}. {title}</h3>
                     <p>
                         <span class="severity {severity_class}">{severity}</span>
-                        <strong>Type:</strong> {vuln.get("vuln_type", "Unknown")} |
-                        <strong>Asset:</strong> {vuln.get("asset", "Unknown")}
+                        <strong>Type:</strong> {vuln_type} |
+                        <strong>Asset:</strong> {asset}
                     </p>
                     <h4>Description</h4>
-                    <p>{vuln.get("description", "No description provided.")}</p>
-                    {"<h4>Reproduction Steps</h4><p>" + vuln["repro_steps"] + "</p>" if vuln.get("repro_steps") else ""}
-                    {"<h4>Impact</h4><p>" + vuln["impact"] + "</p>" if vuln.get("impact") else ""}
+                    <p>{description}</p>
+                    {"<h4>Reproduction Steps</h4><p>" + repro_steps + "</p>" if repro_steps else ""}
+                    {"<h4>Impact</h4><p>" + impact + "</p>" if impact else ""}
                 </div>
                 """
 
@@ -431,11 +440,16 @@ class ReportGenerator:
             """
             for challenge, submission in ctf_submissions.items():
                 if isinstance(submission, dict):
+                    challenge_escaped = html.escape(str(challenge))
+                    flag_escaped = html.escape(submission.get("flag", ""))
+                    submitted_at_escaped = html.escape(
+                        submission.get("submitted_at", "")
+                    )
                     ctf_html += f"""
                     <tr>
-                        <td>{challenge}</td>
-                        <td>{submission.get("flag", "")}</td>
-                        <td>{submission.get("submitted_at", "")}</td>
+                        <td>{challenge_escaped}</td>
+                        <td>{flag_escaped}</td>
+                        <td>{submitted_at_escaped}</td>
                     </tr>
                     """
             ctf_html += "</table>"
@@ -449,10 +463,12 @@ class ReportGenerator:
                 <tr><th>Instance ID</th><th>Status</th></tr>
             """
             for instance in instances:
+                instance_id_escaped = html.escape(instance.get("instance_id", ""))
+                status_escaped = html.escape(instance.get("status", ""))
                 instances_html += f"""
                 <tr>
-                    <td>{instance.get("instance_id", "")}</td>
-                    <td>{instance.get("status", "")}</td>
+                    <td>{instance_id_escaped}</td>
+                    <td>{status_escaped}</td>
                 </tr>
                 """
             instances_html += "</table>"
@@ -462,15 +478,26 @@ class ReportGenerator:
         if notes:
             notes_html = "<h2>Session Notes</h2>"
             for note in notes:
+                filename_escaped = html.escape(note.get("filename", "Note"))
+                content_escaped = html.escape(note.get("content", ""))
                 notes_html += f"""
-                <h3>{note.get("filename", "Note")}</h3>
-                <p>{note.get("content", "")}</p>
+                <h3>{filename_escaped}</h3>
+                <p>{content_escaped}</p>
                 """
 
         duration = summary.get("duration_minutes")
         duration_str = f"{duration} minutes" if duration else "N/A"
 
-        html = f"""
+        # Escape session info values
+        session_id_escaped = html.escape(session_info.get("session_id", "N/A"))
+        status_escaped = html.escape(session_info.get("status", "N/A"))
+        start_time = session_info.get("start_time", "N/A") or "N/A"
+        start_time_escaped = html.escape(str(start_time))
+        end_time = session_info.get("end_time", "N/A") or "N/A"
+        end_time_escaped = html.escape(str(end_time))
+        generated_at_escaped = html.escape(summary.get("generated_at", "Unknown"))
+
+        html_content = f"""
         <!DOCTYPE html>
         <html>
         <head>
@@ -576,11 +603,11 @@ class ReportGenerator:
 
             <h2>Session Information</h2>
             <table>
-                <tr><th>Session ID</th><td>{session_info.get("session_id", "N/A")}</td></tr>
-                <tr><th>Status</th><td>{session_info.get("status", "N/A")}</td></tr>
+                <tr><th>Session ID</th><td>{session_id_escaped}</td></tr>
+                <tr><th>Status</th><td>{status_escaped}</td></tr>
                 <tr><th>Duration</th><td>{duration_str}</td></tr>
-                <tr><th>Start Time</th><td>{session_info.get("start_time", "N/A") or "N/A"}</td></tr>
-                <tr><th>End Time</th><td>{session_info.get("end_time", "N/A") or "N/A"}</td></tr>
+                <tr><th>Start Time</th><td>{start_time_escaped}</td></tr>
+                <tr><th>End Time</th><td>{end_time_escaped}</td></tr>
             </table>
 
             <h2>Executive Summary</h2>
@@ -617,10 +644,10 @@ class ReportGenerator:
             {notes_html}
 
             <div class="footer">
-                Report generated: {summary.get("generated_at", "Unknown")}
+                Report generated: {generated_at_escaped}
             </div>
         </body>
         </html>
         """
 
-        return html
+        return html_content

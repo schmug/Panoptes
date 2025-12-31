@@ -537,22 +537,38 @@ async def get_sarif_output(session_id: str):
 
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
+    # Validate session_id against path traversal attacks
+    if ".." in session_id or "/" in session_id or "\\" in session_id:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+
+    logs_base = Path("./logs").resolve()
+
     orchestrator = registry.get_session(session_id)
     if orchestrator:
+        # Validate that orchestrator's session_dir is within logs_base
+        session_dir = orchestrator.session_dir.resolve()
+        if not str(session_dir).startswith(str(logs_base)):
+            raise HTTPException(status_code=400, detail="Invalid session directory")
         return orchestrator.session_dir
 
     # Check standard naming
-    session_dir = Path("./logs") / f"supervisor_{session_id}"
+    session_dir = (logs_base / f"supervisor_{session_id}").resolve()
+    if not str(session_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
     if session_dir.exists():
         return session_dir
 
     # Check alternative naming
-    alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
+    alt_dir = (logs_base / f"supervisor_session_{session_id}").resolve()
+    if not str(alt_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
     if alt_dir.exists():
         return alt_dir
 
     # Check if session_id is already a full directory name
-    full_dir = Path("./logs") / session_id
+    full_dir = (logs_base / session_id).resolve()
+    if not str(full_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
     if full_dir.exists():
         return full_dir
 
