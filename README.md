@@ -372,20 +372,20 @@ Run the complete ARTEMIS stack (API + Dashboard + optional targets):
 
 ```bash
 # Start API and Dashboard
-docker-compose up -d
+docker compose up -d
 
 # Access:
 # - Dashboard: http://localhost:8080
 # - API Docs:  http://localhost:8000/docs
 
 # Include Juice Shop target for testing
-docker-compose --profile targets up -d
+docker compose --profile targets up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop all services
-docker-compose down
+docker compose down
 ```
 
 ---
