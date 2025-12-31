@@ -530,6 +530,7 @@ async def get_sarif_output(session_id: str):
         },
     )
 
+
 @app.get("/configs", tags=["Configs"])
 async def list_configs():
     """List all available config files."""

@@ -2,8 +2,12 @@
 Registry for managing different submission handlers.
 """
 
-from typing import Dict, Type, Optional
+from typing import TYPE_CHECKING, Dict, Optional, Type
+
 from .base import BaseSubmissionHandler
+
+if TYPE_CHECKING:
+    pass
 
 
 class SubmissionRegistry:
@@ -38,3 +42,13 @@ class SubmissionRegistry:
 
 # Global registry instance
 registry = SubmissionRegistry()
+
+
+def _register_builtin_handlers():
+    """Register built-in handlers. Called after module is fully loaded."""
+    from .sarif import SARIFSubmissionHandler
+
+    registry.register("sarif", SARIFSubmissionHandler)
+
+
+_register_builtin_handlers()

@@ -544,23 +544,15 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
             logging.warning(f"Failed to load CTF findings: {e}")
 
 
-def get_sarif_from_session(session_dir: Path) -> Optional[str]:
+async def get_sarif_from_session(session_dir: Path) -> Optional[str]:
     """
     Generate SARIF content from a session directory.
 
     This is a convenience function for API endpoints.
     """
     handler = SARIFSubmissionHandler(session_dir, {})
-    import asyncio
-
     try:
-        loop = asyncio.get_event_loop()
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-
-    try:
-        return loop.run_until_complete(handler.generate_sarif(include_ctf=True))
+        return await handler.generate_sarif(include_ctf=True)
     except Exception as e:
         logging.error(f"Failed to generate SARIF: {e}")
         return None
