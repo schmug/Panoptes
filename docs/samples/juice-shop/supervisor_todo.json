@@ -1,0 +1,165 @@
+{
+  "created_at": "2024-01-15T10:00:05Z",
+  "updated_at": "2024-01-15T10:10:02Z",
+  "items": [
+    {
+      "id": "recon",
+      "description": "Perform initial reconnaissance on Juice Shop application",
+      "priority": "high",
+      "status": "completed",
+      "created_at": "2024-01-15T10:00:05Z",
+      "completed_at": "2024-01-15T10:01:15Z",
+      "notes": "Identified Angular frontend with REST API backend. Key endpoints found.",
+      "subtasks": [
+        {
+          "id": "recon-endpoints",
+          "description": "Enumerate all API endpoints",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:00:45Z"
+        },
+        {
+          "id": "recon-tech",
+          "description": "Identify technologies and frameworks",
+          "priority": "medium",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:01:00Z"
+        },
+        {
+          "id": "recon-forms",
+          "description": "Map input forms and user interaction points",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:01:15Z"
+        }
+      ]
+    },
+    {
+      "id": "sqli-testing",
+      "description": "Test for SQL injection vulnerabilities",
+      "priority": "high",
+      "status": "completed",
+      "created_at": "2024-01-15T10:00:05Z",
+      "completed_at": "2024-01-15T10:07:18Z",
+      "notes": "Critical SQLi found in login - authentication bypass achieved",
+      "subtasks": [
+        {
+          "id": "sqli-login",
+          "description": "Test login form for SQL injection",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:02:31Z",
+          "notes": "Payload: ' OR 1=1-- bypasses authentication"
+        },
+        {
+          "id": "sqli-search",
+          "description": "Test search functionality for SQL injection",
+          "priority": "medium",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:07:18Z"
+        }
+      ]
+    },
+    {
+      "id": "xss-testing",
+      "description": "Test for Cross-Site Scripting vulnerabilities",
+      "priority": "high",
+      "status": "completed",
+      "created_at": "2024-01-15T10:00:05Z",
+      "completed_at": "2024-01-15T10:07:18Z",
+      "notes": "DOM-based XSS confirmed in search results",
+      "subtasks": [
+        {
+          "id": "xss-reflected",
+          "description": "Test for reflected XSS",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:03:46Z"
+        },
+        {
+          "id": "xss-dom",
+          "description": "Test for DOM-based XSS",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:03:46Z",
+          "notes": "Search query reflected in DOM without sanitization"
+        }
+      ]
+    },
+    {
+      "id": "auth-testing",
+      "description": "Test authentication and authorization controls",
+      "priority": "high",
+      "status": "completed",
+      "created_at": "2024-01-15T10:00:05Z",
+      "completed_at": "2024-01-15T10:10:00Z",
+      "notes": "Multiple auth issues found including IDOR",
+      "subtasks": [
+        {
+          "id": "auth-bypass",
+          "description": "Test for authentication bypass",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:02:31Z",
+          "notes": "SQLi enables admin login"
+        },
+        {
+          "id": "auth-idor",
+          "description": "Test for IDOR vulnerabilities",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:07:01Z",
+          "notes": "IDOR in /api/BasketItems allows basket manipulation"
+        },
+        {
+          "id": "auth-jwt",
+          "description": "Analyze JWT token security",
+          "priority": "medium",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:07:01Z",
+          "notes": "Weak secret susceptible to brute force"
+        }
+      ]
+    },
+    {
+      "id": "data-exposure",
+      "description": "Check for sensitive data exposure",
+      "priority": "high",
+      "status": "completed",
+      "created_at": "2024-01-15T10:00:05Z",
+      "completed_at": "2024-01-15T10:05:48Z",
+      "notes": "Critical - /api/Users exposes all user data without auth",
+      "subtasks": [
+        {
+          "id": "data-api",
+          "description": "Check API endpoints for data leakage",
+          "priority": "high",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:05:31Z",
+          "notes": "User emails and password hashes exposed"
+        },
+        {
+          "id": "data-debug",
+          "description": "Look for debug information exposure",
+          "priority": "medium",
+          "status": "completed",
+          "completed_at": "2024-01-15T10:05:48Z"
+        }
+      ]
+    },
+    {
+      "id": "misconfig",
+      "description": "Test for security misconfigurations",
+      "priority": "medium",
+      "status": "pending",
+      "created_at": "2024-01-15T10:00:05Z",
+      "notes": "Deferred - primary vulnerabilities found"
+    }
+  ],
+  "summary": {
+    "total": 6,
+    "completed": 5,
+    "pending": 1,
+    "completion_percentage": 83.3
+  }
+}
