@@ -289,13 +289,24 @@ class SupervisorOrchestrator:
     async def _create_continuation_summary(self) -> str:
         """Create a summary for continuation by truncating and summarizing conversation content."""
         if len(self.conversation_history) <= 2:
+            logging.warning(
+                f"⚠️ Short conversation history ({len(self.conversation_history)} messages) - "
+                "skipping summarization for continuation"
+            )
             return "No significant conversation history to summarize."
 
-        conversation_content = self.conversation_history[
-            2:
-        ]  # Skip system + initial user
+        # Skip system + initial user messages
+        conversation_content = self.conversation_history[2:]
+
+        if not conversation_content:
+            logging.warning("⚠️ No conversation content after skipping system messages")
+            return "No conversation content available for summarization."
 
         truncated_content = await self._truncate_to_token_limit(conversation_content)
+
+        if not truncated_content:
+            logging.warning("⚠️ Truncation resulted in empty content")
+            return "Conversation content was truncated to empty."
 
         summary_content = await self._summarize_conversation_content(truncated_content)
 

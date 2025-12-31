@@ -6,7 +6,7 @@ import uuid
 import tiktoken
 from pathlib import Path
 from datetime import datetime, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Tuple
 import aiofiles
 
 
@@ -701,7 +701,7 @@ class SupervisorTools:
 
     def _find_todo_recursive(
         self, todos: List[Dict[str, Any]], item_id: str
-    ) -> tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Find a todo item recursively and return (item, parent_list)."""
         for todo in todos:
             if todo["id"] == item_id:
@@ -716,7 +716,7 @@ class SupervisorTools:
 
     def _flatten_todos_recursive(
         self, todos: List[Dict[str, Any]], depth: int = 0
-    ) -> List[tuple[Dict[str, Any], int]]:
+    ) -> List[Tuple[Dict[str, Any], int]]:
         """Flatten hierarchical todos with depth information."""
         result = []
         for todo in todos:
@@ -727,7 +727,7 @@ class SupervisorTools:
                 )
         return result
 
-    def _count_subtasks(self, todo: Dict[str, Any]) -> tuple[int, int]:
+    def _count_subtasks(self, todo: Dict[str, Any]) -> Tuple[int, int]:
         """Return (total_subtasks, completed_subtasks) for a todo."""
         if not todo.get("subtasks"):
             return 0, 0
