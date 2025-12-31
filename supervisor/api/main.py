@@ -42,7 +42,9 @@ class SessionCreate(BaseModel):
     # Parity flags
     resume_id: Optional[str] = None
     verbose: bool = False
-    codex_binary: str = "./codex-rs/target/release/codex"
+    codex_binary: str = os.environ.get(
+        "CODEX_BINARY", "./codex-rs/target/release/codex"
+    )
     finish_on_submit: bool = False
     working_hours_start: int = 9
     working_hours_end: int = 17
