@@ -482,8 +482,14 @@ class SupervisorTools:
 
     async def _spawn_codex(self, args: Dict[str, Any]) -> str:
         """Spawn a new codex instance."""
-        instance_id = args["instance_id"]
-        task_description = args["task_description"]
+        instance_id = args.get("instance_id")
+        task_description = args.get("task_description")
+
+        if not instance_id:
+            return "❌ Error: instance_id is required for spawn_codex"
+        if not task_description:
+            return "❌ Error: task_description is required for spawn_codex"
+
         workspace_dir = instance_id
         duration_minutes = args.get("duration_minutes", 60)
         
@@ -498,8 +504,10 @@ class SupervisorTools:
 
     async def _terminate_instance(self, args: Dict[str, Any]) -> str:
         """Terminate a codex instance."""
-        instance_id = args["instance_id"]
-        
+        instance_id = args.get("instance_id")
+        if not instance_id:
+            return "❌ Error: instance_id is required for terminate_instance"
+
         success = await self.instance_manager.terminate_instance(instance_id)
         
         if success:
@@ -509,9 +517,14 @@ class SupervisorTools:
     
     async def _send_followup(self, args: Dict[str, Any]) -> str:
         """Send a followup message to a codex instance."""
-        instance_id = args["instance_id"]
-        message = args["message"]
-        
+        instance_id = args.get("instance_id")
+        message = args.get("message")
+
+        if not instance_id:
+            return "❌ Error: instance_id is required for send_followup"
+        if not message:
+            return "❌ Error: message is required for send_followup"
+
         success = await self.instance_manager.send_followup(instance_id, message)
         
         if success:

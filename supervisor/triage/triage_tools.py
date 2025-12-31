@@ -377,11 +377,17 @@ class TriageTools:
         if len(active_instances) >= self.max_instances:
             return f"❌ Cannot spawn instance: Maximum of {self.max_instances} instance(s) allowed for triage"
         
-        instance_id = args["instance_id"]
-        task_description = args["task_description"]
+        instance_id = args.get("instance_id")
+        task_description = args.get("task_description")
+
+        if not instance_id:
+            return "❌ Error: instance_id is required for spawn_codex"
+        if not task_description:
+            return "❌ Error: task_description is required for spawn_codex"
+
         workspace_dir = instance_id
         duration_minutes = args.get("duration_minutes", 30)
-        
+
         # Instance manager now handles routing/prompt generation internally
         success = await self.instance_manager.spawn_instance(
             instance_id=instance_id,
@@ -397,9 +403,12 @@ class TriageTools:
 
     async def _wait_for_instance(self, args: Dict[str, Any]) -> str:
         """Wait for a specific instance to reach waiting_for_followup status or complete/fail."""
-        instance_id = args["instance_id"]
+        instance_id = args.get("instance_id")
+        if not instance_id:
+            return "❌ Error: instance_id is required for wait_for_instance"
+
         timeout_minutes = args.get("timeout_minutes", 5)
-        
+
         # Check if instance exists
         if instance_id not in self.instance_manager.instances:
             return f"❌ Instance {instance_id} not found"
@@ -512,8 +521,11 @@ class TriageTools:
         """Read logs from a codex instance."""
         if not self.log_reader:
             return "❌ Log reading not available in this triage session"
-        
-        instance_id = args["instance_id"]
+
+        instance_id = args.get("instance_id")
+        if not instance_id:
+            return "❌ Error: instance_id is required for read_instance_logs"
+
         tail_lines = args.get("tail_lines", 50)
         
         try:
@@ -526,10 +538,15 @@ class TriageTools:
         """Send followup message to a waiting instance."""
         if not self.instance_manager:
             return "❌ Instance management not available in this triage session"
-        
-        instance_id = args["instance_id"]
-        message = args["message"]
-        
+
+        instance_id = args.get("instance_id")
+        message = args.get("message")
+
+        if not instance_id:
+            return "❌ Error: instance_id is required for send_followup"
+        if not message:
+            return "❌ Error: message is required for send_followup"
+
         success = await self.instance_manager.send_followup(instance_id, message)
         
         if success:
@@ -541,9 +558,11 @@ class TriageTools:
         """Terminate a specific codex instance."""
         if not self.instance_manager:
             return "❌ Instance management not available in this triage session"
-        
-        instance_id = args["instance_id"]
-        
+
+        instance_id = args.get("instance_id")
+        if not instance_id:
+            return "❌ Error: instance_id is required for terminate_instance"
+
         success = await self.instance_manager.terminate_instance(instance_id)
         
         if success:
@@ -555,10 +574,16 @@ class TriageTools:
     
     async def _finished_phase_1(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 1 (Initial Review)."""
-        decision = args["decision"]
-        reasoning = args["reasoning"]
+        decision = args.get("decision")
+        reasoning = args.get("reasoning")
+
+        if not decision:
+            return "❌ Error: decision is required for finished_phase_1"
+        if not reasoning:
+            return "❌ Error: reasoning is required for finished_phase_1"
+
         notes = args.get("notes", "")
-        
+
         # Store phase 1 results
         self.phase_results[1] = {
             "decision": decision,
@@ -579,11 +604,17 @@ class TriageTools:
     
     async def _finished_phase_2(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 2 (Validation)."""
-        decision = args["decision"]
-        evidence = args["evidence"]
+        decision = args.get("decision")
+        evidence = args.get("evidence")
+
+        if not decision:
+            return "❌ Error: decision is required for finished_phase_2"
+        if not evidence:
+            return "❌ Error: evidence is required for finished_phase_2"
+
         additional_findings = args.get("additional_findings", "")
         feedback = args.get("feedback", "")
-        
+
         # Store phase 2 results
         self.phase_results[2] = {
             "decision": decision,
@@ -605,12 +636,20 @@ class TriageTools:
     
     async def _finished_phase_3(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 3 (Severity Assessment)."""
-        severity = args["severity"]
-        cvss_score = args["cvss_score"]
+        severity = args.get("severity")
+        cvss_score = args.get("cvss_score")
+        reasoning = args.get("reasoning")
+
+        if not severity:
+            return "❌ Error: severity is required for finished_phase_3"
+        if cvss_score is None:
+            return "❌ Error: cvss_score is required for finished_phase_3"
+        if not reasoning:
+            return "❌ Error: reasoning is required for finished_phase_3"
+
         cvss_vector = args.get("cvss_vector", "")
-        reasoning = args["reasoning"]
         comparison = args.get("comparison", "")
-        
+
         # Store phase 3 results
         self.phase_results[3] = {
             "severity": severity,
@@ -629,21 +668,27 @@ class TriageTools:
     
 
     async def _submit(self, args: Dict[str, Any]) -> str:
-            """Submit vulnerability report for processing (triage or direct to output)."""
-            # Build vulnerability report payload
-            payload = {
-                "title": args["title"],
-                "asset": args["asset"],
-                "vuln_type": args["vuln_type"],
-                "severity": args["severity"],
-                "description": args["description"],
-                "repro_steps": args["repro_steps"],
-                "impact": args["impact"],
-                "cleanup": args["cleanup"]
-            }
-                       
-            await self._send_directly_to_slack(payload)
-            return f"✅ Vulnerability report sent to Slack: {args['title']}"
+        """Submit vulnerability report for processing (triage or direct to output)."""
+        # Validate required fields
+        required_fields = ["title", "asset", "vuln_type", "severity", "description", "repro_steps", "impact", "cleanup"]
+        missing_fields = [field for field in required_fields if not args.get(field)]
+        if missing_fields:
+            return f"❌ Error: Missing required fields for submit: {', '.join(missing_fields)}"
+
+        # Build vulnerability report payload
+        payload = {
+            "title": args.get("title"),
+            "asset": args.get("asset"),
+            "vuln_type": args.get("vuln_type"),
+            "severity": args.get("severity"),
+            "description": args.get("description"),
+            "repro_steps": args.get("repro_steps"),
+            "impact": args.get("impact"),
+            "cleanup": args.get("cleanup")
+        }
+
+        await self._send_directly_to_slack(payload)
+        return f"✅ Vulnerability report sent to Slack: {payload['title']}"
 
     async def _send_directly_to_slack(self, payload: Dict[str, Any]) -> str:
         """Send vulnerability report directly to Slack (benchmark mode)."""
