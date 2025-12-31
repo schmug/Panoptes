@@ -39,6 +39,10 @@ services:
       - ROUTER_MODEL
       - PHOENIX_COLLECTOR_ENDPOINT=http://phoenix:4317
       - PHOENIX_ENABLED=true
+      # LLM Debug Logging
+      - LLM_LOG_LEVEL=${LLM_LOG_LEVEL:-1}
+      - LLM_LOG_REDACT_KEYS=${LLM_LOG_REDACT_KEYS:-true}
+      - LLM_LOG_FORMAT=${LLM_LOG_FORMAT:-json}
     depends_on:
       - phoenix
     healthcheck:
