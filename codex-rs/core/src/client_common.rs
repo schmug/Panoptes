@@ -225,7 +225,7 @@ mod tests {
         };
         let expected = format!("{BASE_INSTRUCTIONS}\n{APPLY_PATCH_TOOL_INSTRUCTIONS}");
         let model_family = find_family_for_model("gpt-4.1").expect("known model slug");
-        let full = prompt.get_full_instructions(&model_family);
+        let full = prompt.get_full_instructions(&model_family, None);
         assert_eq!(full, expected);
     }
 
