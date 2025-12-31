@@ -1,6 +1,8 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents working with this repository.
+
+> **⚠️ BEFORE PUSHING**: Always run `./scripts/check.sh` to validate changes locally. This catches CI failures fast.
 
 ## Project Overview
 
@@ -345,21 +347,14 @@ GitHub Actions runs on every PR and push to `main`. **All checks must pass befor
 
 ### Before Pushing
 
-Run these locally to catch issues early:
+**Always run the check script before pushing:**
 
 ```bash
-# Python
-uv run ruff check . --fix      # Auto-fix lint issues
-uv run ruff format .           # Auto-format
-uv run mypy supervisor/        # Type check
-uv run pytest                  # Run tests
-
-# Rust
-cargo clippy --manifest-path codex-rs/Cargo.toml
-
-# Dashboard
-cd dashboard && npm run lint && npm run build
+./scripts/check.sh        # Validate all checks pass
+./scripts/check.sh --fix  # Auto-fix issues, then validate
 ```
+
+This runs all CI checks locally (lint, format, types, tests, Rust, dashboard) and catches failures before the slow GitHub CI round-trip.
 
 ### If CI Fails
 
