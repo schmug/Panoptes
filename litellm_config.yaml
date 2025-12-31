@@ -1,0 +1,65 @@
+# LiteLLM Configuration
+# Unified LLM gateway supporting 40+ providers through OpenAI-compatible API
+# See: https://docs.litellm.ai/docs/proxy/configs
+
+model_list:
+  # OpenAI Models
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: o4-mini
+    litellm_params:
+      model: openai/o4-mini
+      api_key: os.environ/OPENAI_API_KEY
+
+  # Anthropic Models (via OpenRouter or direct)
+  - model_name: claude-sonnet-4
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: claude-opus-4
+    litellm_params:
+      model: anthropic/claude-opus-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # OpenRouter Models (provider-prefixed for clarity)
+  - model_name: openrouter/claude-sonnet-4
+    litellm_params:
+      model: openrouter/anthropic/claude-sonnet-4
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  - model_name: openrouter/gpt-4o
+    litellm_params:
+      model: openrouter/openai/gpt-4o
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  - model_name: openrouter/gemini-2.5-pro
+    litellm_params:
+      model: openrouter/google/gemini-2.5-pro-preview-06-05
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  # Azure OpenAI (optional - requires AZURE_API_KEY and AZURE_API_BASE)
+  # - model_name: azure/gpt-4o
+  #   litellm_params:
+  #     model: azure/gpt-4o
+  #     api_key: os.environ/AZURE_API_KEY
+  #     api_base: os.environ/AZURE_API_BASE
+
+# Router settings for load balancing (optional)
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 3
+  timeout: 120
+
+# General settings
+general_settings:
+  master_key: null  # Set via LITELLM_MASTER_KEY env var for auth
+  drop_params: true  # Drop unsupported params instead of failing
