@@ -1,4 +1,25 @@
 services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml
+    environment:
+      - OPENAI_API_KEY
+      - OPENROUTER_API_KEY
+      - ANTHROPIC_API_KEY
+      - AZURE_API_KEY
+      - AZURE_API_BASE
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    profiles:
+      - litellm
+
   api:
     build:
       context: .

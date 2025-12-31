@@ -11,7 +11,8 @@ This guide provides comprehensive documentation for configuring ARTEMIS, includi
 5. [Working Hours Configuration](#working-hours-configuration)
 6. [Operational Modes](#operational-modes)
 7. [Model Configuration](#model-configuration)
-8. [Session Files](#session-files)
+8. [LiteLLM Gateway](#litellm-gateway)
+9. [Session Files](#session-files)
 
 ---
 
@@ -494,6 +495,89 @@ export OPENROUTER_AVAILABLE_MODELS=anthropic/claude-sonnet-4,openai/o3,google/ge
 | Subagent | `anthropic/claude-sonnet-4` | Matches supervisor quality |
 | Summarization | `openai/o4-mini` | Cost-effective for bulk summarization |
 | TODO Generation | `anthropic/claude-opus-4.1` | High-quality task decomposition |
+
+---
+
+## LiteLLM Gateway
+
+LiteLLM provides a unified LLM gateway that supports 40+ providers through a single OpenAI-compatible API. This simplifies model configuration and enables easy provider switching.
+
+### Starting LiteLLM
+
+LiteLLM is optional and runs as a Docker profile:
+
+```bash
+# Start with LiteLLM gateway
+docker-compose --profile litellm up -d
+
+# Start without LiteLLM (default behavior)
+docker-compose up -d
+```
+
+### Configuration
+
+The LiteLLM configuration is defined in `litellm_config.yaml` at the project root:
+
+```yaml
+model_list:
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: claude-sonnet-4
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+```
+
+### Using LiteLLM with ARTEMIS
+
+When LiteLLM is running, configure your environment to use it:
+
+```bash
+# Point to LiteLLM proxy
+export OPENAI_API_BASE=http://localhost:4000
+
+# Use model names as defined in litellm_config.yaml
+export SUPERVISOR_MODEL=gpt-4o
+export SUBAGENT_MODEL=claude-sonnet-4
+```
+
+### Supported Providers
+
+LiteLLM supports these providers out of the box:
+
+| Provider | Required Environment Variable |
+|----------|------------------------------|
+| OpenAI | `OPENAI_API_KEY` |
+| Anthropic | `ANTHROPIC_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| Azure OpenAI | `AZURE_API_KEY`, `AZURE_API_BASE` |
+| Google (Vertex AI) | `GOOGLE_APPLICATION_CREDENTIALS` |
+| AWS Bedrock | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+
+See the [LiteLLM documentation](https://docs.litellm.ai/docs/) for the complete list.
+
+### Adding Custom Models
+
+Edit `litellm_config.yaml` to add additional models:
+
+```yaml
+model_list:
+  - model_name: my-custom-model
+    litellm_params:
+      model: provider/model-name
+      api_key: os.environ/PROVIDER_API_KEY
+```
+
+### Health Check
+
+Verify LiteLLM is running:
+
+```bash
+curl http://localhost:4000/health
+```
 
 ---
 
