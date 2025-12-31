@@ -579,7 +579,7 @@ class SupervisorTools:
 
     async def _list_instances(self, args: Dict[str, Any]) -> str:
         """List all active instances."""
-        instances = self.instance_manager.get_active_instances()
+        instances = await self.instance_manager.get_active_instances()
 
         if not instances:
             return "No active instances"

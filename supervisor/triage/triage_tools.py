@@ -405,7 +405,7 @@ class TriageTools:
             return "❌ Instance management not available in this triage session"
 
         # Guard: Check if max instances already spawned
-        active_instances = self.instance_manager.get_active_instances()
+        active_instances = await self.instance_manager.get_active_instances()
         if len(active_instances) >= self.max_instances:
             return f"❌ Cannot spawn instance: Maximum of {self.max_instances} instance(s) allowed for triage"
 

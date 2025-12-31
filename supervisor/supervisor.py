@@ -71,8 +71,8 @@ async def main():
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose logging")
     parser.add_argument(
         "--codex-binary",
-        default="./codex-rs/target/release/codex",
-        help="Path to codex binary",
+        default=os.environ.get("CODEX_BINARY", "./codex-rs/target/release/codex"),
+        help="Path to codex binary (or set CODEX_BINARY env var)",
     )
     parser.add_argument(
         "--benchmark-mode",

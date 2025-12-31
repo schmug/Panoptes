@@ -42,7 +42,9 @@ class SessionCreate(BaseModel):
     # Parity flags
     resume_id: Optional[str] = None
     verbose: bool = False
-    codex_binary: str = "./codex-rs/target/release/codex"
+    codex_binary: str = os.environ.get(
+        "CODEX_BINARY", "./codex-rs/target/release/codex"
+    )
     finish_on_submit: bool = False
     working_hours_start: int = 9
     working_hours_end: int = 17
@@ -165,7 +167,7 @@ async def list_instances(session_id: str):
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
 
-    return orchestrator.instance_manager.get_active_instances()
+    return await orchestrator.instance_manager.get_active_instances()
 
 
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])

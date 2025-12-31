@@ -584,7 +584,7 @@ class SupervisorOrchestrator:
             "iteration": iteration,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "conversation_history": self.conversation_history,
-            "active_instances": self.instance_manager.get_active_instances(),
+            "active_instances": await self.instance_manager.get_active_instances(),
         }
 
         try:
@@ -741,7 +741,7 @@ class SupervisorOrchestrator:
                     f"- Instance {instance_id} is waiting for followup. Last response: '{response}'. Use send_followup to continue or terminate_instance to end."
                 )
 
-        all_instances = self.instance_manager.get_active_instances()
+        all_instances = await self.instance_manager.get_active_instances()
         completed_instances = {
             instance_id: info
             for instance_id, info in all_instances.items()
