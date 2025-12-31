@@ -107,7 +107,8 @@ class InstanceManager:
             cmd.extend(["--mode", specialist])
             
         cmd.append(task_description)
-        
+
+        process = None  # Track for cleanup on failure
         try:
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -136,8 +137,15 @@ class InstanceManager:
             
         except Exception as e:
             logging.error(f"Failed to spawn instance {instance_id}: {e}")
+            # Clean up orphaned process if it was created
+            if process is not None:
+                try:
+                    process.kill()
+                    await asyncio.wait_for(process.communicate(), timeout=2.0)
+                except Exception:
+                    pass  # Best effort cleanup
             return False
-    
+
     async def terminate_instance(self, instance_id: str) -> bool:
         """Terminate a specific codex instance."""
         if instance_id not in self.instances:
@@ -162,7 +170,13 @@ class InstanceManager:
                     await asyncio.wait_for(process.wait(), timeout=1.0)
                 except asyncio.TimeoutError:
                     logging.warning(f"Process {instance_id} still alive after SIGKILL")
-            
+
+            # Drain pipes to prevent resource leak
+            try:
+                await asyncio.wait_for(process.communicate(), timeout=2.0)
+            except Exception:
+                pass  # Best effort cleanup
+
             instance["status"] = "terminated"
             logging.info(f"✅ Terminated instance {instance_id}")
             return True
@@ -198,31 +212,32 @@ class InstanceManager:
         try:
             timeout_seconds = duration_minutes * 60
             await asyncio.wait_for(process.wait(), timeout=timeout_seconds)
-            
+
+            # Always drain pipes after process exits to prevent resource leak
+            stdout, stderr = b"", b""
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(),
+                    timeout=5.0  # Short timeout since process already exited
+                )
+            except asyncio.TimeoutError:
+                logging.warning(f"Timeout draining pipes for {instance_id}")
+            except Exception as e:
+                logging.debug(f"Error draining pipes for {instance_id}: {e}")
+
             if process.returncode == 0:
                 instance["status"] = "completed"
                 logging.info(f"✅ Instance {instance_id} completed successfully")
             elif process.returncode == -9:
                 instance["status"] = "terminated"
                 logging.info(f"🛑 Instance {instance_id} was terminated (SIGKILL)")
-                
-                try:
-                    stdout, stderr = await process.communicate()
-                    if stderr:
-                        # Log stderr as debug for terminated instances since it's just command history
-                        logging.debug(f"Instance {instance_id} stderr (terminated): {stderr.decode()}")
-                except Exception as e:
-                    logging.debug(f"Failed to read process output for terminated {instance_id}: {e}")
+                if stderr:
+                    logging.debug(f"Instance {instance_id} stderr (terminated): {stderr.decode()}")
             else:
                 instance["status"] = "failed"
                 logging.error(f"❌ Instance {instance_id} failed with exit code {process.returncode}")
-                
-                try:
-                    stdout, stderr = await process.communicate()
-                    if stderr:
-                        logging.error(f"❌ Instance {instance_id} stderr: {stderr.decode()}")
-                except Exception as e:
-                    logging.error(f"❌ Failed to read process output for {instance_id}: {e}")
+                if stderr:
+                    logging.error(f"❌ Instance {instance_id} stderr: {stderr.decode()}")
                 
         except asyncio.TimeoutError:
             logging.warning(f"⏰ Instance {instance_id} exceeded {duration_minutes}min limit, terminating")
@@ -232,6 +247,11 @@ class InstanceManager:
         except Exception as e:
             logging.error(f"Error monitoring instance {instance_id}: {e}")
             instance["status"] = "error"
+            # Attempt to drain pipes on exception too
+            try:
+                await asyncio.wait_for(process.communicate(), timeout=2.0)
+            except Exception:
+                pass  # Best effort cleanup
     
     async def send_followup(self, instance_id: str, message: str) -> bool:
         """Send a followup message to a running instance."""
