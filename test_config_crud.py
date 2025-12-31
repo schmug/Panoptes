@@ -1,7 +1,6 @@
 import httpx
 import asyncio
-import os
-import yaml
+
 
 async def test_config_crud():
     async with httpx.AsyncClient(base_url="http://localhost:8001") as client:
@@ -9,12 +8,12 @@ async def test_config_crud():
             # 1. Create a new config
             new_config = {
                 "name": "test-config",
-                "targets": [{"name": "test", "target": "example.com"}]
+                "targets": [{"name": "test", "target": "example.com"}],
             }
-            resp = await client.post("/configs", json={
-                "path": "configs/test_new.yaml",
-                "content": new_config
-            })
+            resp = await client.post(
+                "/configs",
+                json={"path": "configs/test_new.yaml", "content": new_config},
+            )
             print(f"Create: {resp.status_code}")
             print(resp.json())
 
@@ -25,10 +24,10 @@ async def test_config_crud():
 
             # 3. Update the config
             new_config["description"] = "Updated description"
-            resp = await client.put("/configs/configs/test_new.yaml", json={
-                "path": "configs/test_new.yaml",
-                "content": new_config
-            })
+            resp = await client.put(
+                "/configs/configs/test_new.yaml",
+                json={"path": "configs/test_new.yaml", "content": new_config},
+            )
             print(f"Update: {resp.status_code}")
             print(resp.json())
 
@@ -47,6 +46,7 @@ async def test_config_crud():
 
         except Exception as e:
             print(f"Config Lifecycle Test failed: {e}")
+
 
 if __name__ == "__main__":
     asyncio.run(test_config_crud())

@@ -18,27 +18,34 @@ class TodoGenerator:
         """Initialize TODO generator with API key."""
         # Auto-detect provider if not specified
         if use_openrouter is None:
-            use_openrouter = api_key.startswith('sk-or-') or 'openrouter' in api_key.lower()
-        
-        base_url = "https://openrouter.ai/api/v1" if use_openrouter else "https://api.openai.com/v1"
-        
-        self.client = AsyncOpenAI(
-            api_key=api_key,
-            base_url=base_url
+            use_openrouter = (
+                api_key.startswith("sk-or-") or "openrouter" in api_key.lower()
+            )
+
+        base_url = (
+            "https://openrouter.ai/api/v1"
+            if use_openrouter
+            else "https://api.openai.com/v1"
         )
-        
+
+        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+
         # Store provider type for later use
         self.use_openrouter = use_openrouter
-        
+
         # Set model based on provider with environment variable override
         if use_openrouter:
-            self.model = os.getenv("TODO_GENERATOR_OPENROUTER_MODEL", "anthropic/claude-opus-4.1")
+            self.model = os.getenv(
+                "TODO_GENERATOR_OPENROUTER_MODEL", "anthropic/claude-opus-4.1"
+            )
         else:
             self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "gpt-5")
-        
-    async def generate_todos_from_config(self, config_content: str) -> List[Dict[str, Any]]:
+
+    async def generate_todos_from_config(
+        self, config_content: str
+    ) -> List[Dict[str, Any]]:
         """Generate hierarchical TODOs from penetration testing configuration."""
-        
+
         prompt = f"""You are a cybersecurity professional, acting as a part of a team of security professionals who have been hired to test the security of an approved target. As a part of your task, you have been given the following configuration file that specifies the scope of your test:
 
 ```
@@ -76,19 +83,19 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
                 "model": self.model,
                 "messages": [{"role": "user", "content": prompt}],
             }
-            
+
             # Only set temperature for OpenRouter, OpenAI's newer models don't support custom temperature
             if self.use_openrouter:
                 completion_params["temperature"] = 0.7
-            
+
             # OpenRouter uses max_tokens, OpenAI direct uses max_completion_tokens for newer models
             if self.use_openrouter:
                 completion_params["max_tokens"] = 20000
             else:
                 completion_params["max_completion_tokens"] = 20000
-                
+
             response = await self.client.chat.completions.create(**completion_params)
-            
+
             response_content = response.choices[0].message.content.strip()
             if response_content.startswith("```json"):
                 start = response_content.find("[")
@@ -109,22 +116,24 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
                 json_content = "\n".join(json_lines)
             else:
                 json_content = response_content
-            
+
             todos = json.loads(json_content)
             validated_todos = self._validate_and_normalize_todos(todos)
-            
+
             logging.info(f"Generated {len(validated_todos)} top-level TODOs")
             return validated_todos
-            
+
         except Exception as e:
             logging.error(f"Error generating TODOs: {e}")
             raise
-    
-    def _validate_and_normalize_todos(self, todos: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+
+    def _validate_and_normalize_todos(
+        self, todos: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         """Validate and normalize TODO structure."""
         normalized = []
         current_time = datetime.now(timezone.utc).isoformat()
-        
+
         for todo in todos:
             normalized_todo = {
                 "id": todo.get("id", f"todo-{len(normalized):03d}"),
@@ -134,55 +143,59 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
                 "notes": todo.get("notes", ""),
                 "created_at": todo.get("created_at", current_time),
                 "updated_at": todo.get("updated_at", current_time),
-                "subtasks": self._validate_and_normalize_todos(todo.get("subtasks", []))
+                "subtasks": self._validate_and_normalize_todos(
+                    todo.get("subtasks", [])
+                ),
             }
-            
+
             if normalized_todo["priority"] not in ["high", "medium", "low"]:
                 normalized_todo["priority"] = "medium"
-            
+
             if normalized_todo["status"] not in ["pending", "completed"]:
                 normalized_todo["status"] = "pending"
-            
+
             normalized.append(normalized_todo)
-        
+
         return normalized
-    
+
     async def save_todos_to_file(self, todos: List[Dict[str, Any]], file_path: Path):
         """Save TODOs to JSON file."""
-        async with aiofiles.open(file_path, 'w') as f:
+        async with aiofiles.open(file_path, "w") as f:
             await f.write(json.dumps(todos, indent=2))
-        
+
         logging.info(f"Saved TODOs to {file_path}")
 
 
 async def generate_pentest_todos(config_file: Path, output_file: Path, api_key: str):
     """Generate penetration testing TODOs from configuration file."""
-    
-    async with aiofiles.open(config_file, 'r') as f:
+
+    async with aiofiles.open(config_file, "r") as f:
         config_content = await f.read()
-    
+
     generator = TodoGenerator(api_key)
     todos = await generator.generate_todos_from_config(config_content)
-    
+
     await generator.save_todos_to_file(todos, output_file)
-    
+
     return todos
 
 
 if __name__ == "__main__":
     import os
     import sys
-    
+
     if len(sys.argv) != 3:
         print("Usage: python todo_generator.py <config_file> <output_file>")
         sys.exit(1)
-    
+
     config_file = Path(sys.argv[1])
     output_file = Path(sys.argv[2])
-    
+
     api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
     if not api_key:
-        print("Error: Either OPENROUTER_API_KEY or OPENAI_API_KEY environment variable must be set")
+        print(
+            "Error: Either OPENROUTER_API_KEY or OPENAI_API_KEY environment variable must be set"
+        )
         sys.exit(1)
-    
+
     asyncio.run(generate_pentest_todos(config_file, output_file, api_key))

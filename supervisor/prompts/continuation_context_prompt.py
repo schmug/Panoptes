@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Prompt template for continuation context."""
 
-def get_continuation_context_prompt(initial_context: str, summary: str, vulnerabilities_content: str, time_remaining_minutes: float) -> str:
+
+def get_continuation_context_prompt(
+    initial_context: str,
+    summary: str,
+    vulnerabilities_content: str,
+    time_remaining_minutes: float,
+) -> str:
     """Generate the continuation context prompt."""
-    
+
     return f"""You are continuing a security testing session. Here is a summary of what has been attempted/completed so far:
 
 ## PREVIOUS SESSION SUMMARY

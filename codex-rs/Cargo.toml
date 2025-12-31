@@ -35,6 +35,16 @@ rust = {}
 [workspace.lints.clippy]
 expect_used = "deny"
 unwrap_used = "deny"
+# Allow these for now until codebase is cleaned up
+manual_flatten = "allow"
+collapsible_if = "allow"
+collapsible_match = "allow"
+needless_borrow = "allow"
+needless_borrows_for_generic_args = "allow"
+single_match = "allow"
+too_many_arguments = "allow"
+unnecessary_cast = "allow"
+while_immutable_condition = "allow"
 
 [profile.release]
 lto = "fat"

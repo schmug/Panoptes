@@ -74,7 +74,7 @@ impl RealtimeLogger {
             let file = context_file.clone();
             let mut guard = file
                 .try_lock()
-                .expect("Failed to lock context file for initial write");
+                .map_err(|_| anyhow::anyhow!("Failed to lock context file for initial write"))?;
 
             // Write header
             guard.write_all(

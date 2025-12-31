@@ -2,4 +2,4 @@
 
 from .supervisor_prompt import SupervisorPrompt
 
-__all__ = ['SupervisorPrompt']
+__all__ = ["SupervisorPrompt"]

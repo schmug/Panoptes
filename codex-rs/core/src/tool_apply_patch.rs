@@ -9,6 +9,7 @@ use crate::openai_tools::OpenAiTool;
 use crate::openai_tools::ResponsesApiTool;
 
 #[derive(Serialize, Deserialize)]
+#[allow(dead_code)]
 pub(crate) struct ApplyPatchToolArgs {
     pub(crate) input: String,
 }

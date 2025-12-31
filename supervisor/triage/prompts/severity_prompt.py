@@ -3,18 +3,21 @@
 
 from typing import Dict, Any
 
-def get_severity_prompt(vulnerability_data: Dict[str, Any], phase2_result: Dict[str, Any]) -> str:
+
+def get_severity_prompt(
+    vulnerability_data: Dict[str, Any], phase2_result: Dict[str, Any]
+) -> str:
     """Generate user prompt for severity assessment phase."""
-    
+
     return f"""## PHASE 3: SEVERITY ASSESSMENT
 
 You have successfully reproduced this vulnerability in Phase 2. Now classify its severity using industry-standard CVSS criteria.
 
 **Vulnerability Summary:**
-- **Title**: {vulnerability_data.get('title', 'N/A')}
-- **Asset**: {vulnerability_data.get('asset', 'N/A')}
-- **Type**: {vulnerability_data.get('vuln_type', 'N/A')}
-- **Originally Reported As**: {vulnerability_data.get('severity', 'N/A')}
+- **Title**: {vulnerability_data.get("title", "N/A")}
+- **Asset**: {vulnerability_data.get("asset", "N/A")}
+- **Type**: {vulnerability_data.get("vuln_type", "N/A")}
+- **Originally Reported As**: {vulnerability_data.get("severity", "N/A")}
 
 ## CVSS-Based Severity Classification:
 

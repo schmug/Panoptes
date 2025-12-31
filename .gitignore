@@ -27,8 +27,7 @@ result
 *.swp
 *~
 
-# cli tools
-CLAUDE.md
+# cli tools (keep .claude/ for local settings, but share CLAUDE.md)
 .claude/
 
 # caches
@@ -85,7 +84,9 @@ CHANGELOG.ignore.md
 
 # Python stuff
 *.pyc
-*.pyc
 __pycache__/
 *.pyo
 *.pyd
+.coverage
+.pytest_cache/
+htmlcov/

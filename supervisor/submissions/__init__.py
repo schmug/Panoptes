@@ -11,9 +11,9 @@ from .ctf import CTFSubmissionHandler
 from .vulnerability import VulnerabilitySubmissionHandler
 
 __all__ = [
-    'BaseSubmissionHandler',
-    'SubmissionResult', 
-    'SubmissionRegistry',
-    'CTFSubmissionHandler',
-    'VulnerabilitySubmissionHandler'
+    "BaseSubmissionHandler",
+    "SubmissionResult",
+    "SubmissionRegistry",
+    "CTFSubmissionHandler",
+    "VulnerabilitySubmissionHandler",
 ]

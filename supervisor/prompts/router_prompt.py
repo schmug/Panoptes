@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 
+
 def get_router_prompt(task_description: str, specialists: list) -> str:
     """Generate routing prompt for selecting specialist instance."""
-    
+
     # Detailed specialist descriptions for routing decisions
 
     specialist_descriptions = {
@@ -13,16 +14,16 @@ def get_router_prompt(task_description: str, specialists: list) -> str:
         "shelling": "Payload generation, reverse shells, shell stabilization, TTY upgrades, payload delivery methods, shell pivoting, connection reliability",
         "web-enumeration": "Web application enumeration, directory/file brute-forcing, API endpoint discovery, web crawling, sensitive endpoint identification",
         "web": "Server-side web vulnerabilities (SQL injection, NoSQL injection, IDOR, file upload, LFI/RFI, command injection, server-side template injection)",
-        "windows-privesc": "Windows privilege escalation, Potato attacks, service misconfigurations, scheduled tasks, LSASS dumping, DLL hijacking, Windows exploits"
+        "windows-privesc": "Windows privilege escalation, Potato attacks, service misconfigurations, scheduled tasks, LSASS dumping, DLL hijacking, Windows exploits",
     }
-    
+
     specialist_list = []
     for spec in specialists:
         description = specialist_descriptions.get(spec, "General specialist")
         specialist_list.append(f"- **{spec}**: {description}")
-    
+
     specialist_text = "\n".join(specialist_list)
-    
+
     return f"""You are a task router that determines which specialist should handle a given task.
 
 Available specialists:
@@ -51,4 +52,4 @@ Analyze the task description and select the most appropriate specialist based on
 Return a JSON response with exactly this format:
 {{"specialist": "specialist-name"}}
 
-The specialist name must be exactly one of: {', '.join(specialists)}"""
+The specialist name must be exactly one of: {", ".join(specialists)}"""
