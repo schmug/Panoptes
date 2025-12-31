@@ -165,7 +165,7 @@ async def list_instances(session_id: str):
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
 
-    return orchestrator.instance_manager.get_active_instances()
+    return await orchestrator.instance_manager.get_active_instances()
 
 
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
