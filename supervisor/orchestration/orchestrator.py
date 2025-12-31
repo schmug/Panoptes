@@ -15,7 +15,7 @@ from ..prompts.summarization_prompt import get_summarization_prompt
 from ..prompts.supervisor_prompt import SupervisorPrompt
 from ..context_manager import ContextManager
 from ..working_hours import WorkingHoursManager
-from ..llm_logging import get_llm_logger
+from ..llm_logging import get_llm_logger, LLMCallMetrics
 
 from .instance_manager import InstanceManager
 from .log_reader import LogReader
@@ -844,6 +844,7 @@ class SupervisorOrchestrator:
     async def _handle_supervisor_turn(self) -> bool:
         """Handle a complete supervisor turn with tool calls. Returns True if session should finish."""
         llm_log = get_llm_logger()
+        metrics: Optional[LLMCallMetrics] = None
         try:
             if self.context_manager.should_summarize(self.conversation_history):
                 stats = self.context_manager.get_context_stats(
@@ -1013,6 +1014,7 @@ class SupervisorOrchestrator:
             import traceback
 
             logging.error(f"❌ Orchestrator: Full traceback:\n{traceback.format_exc()}")
-            # Log error to LLM debug log
-            llm_log.log_request_error(metrics, e)
+            # Log error to LLM debug log (only if metrics was initialized)
+            if metrics is not None:
+                llm_log.log_request_error(metrics, e)
             return False

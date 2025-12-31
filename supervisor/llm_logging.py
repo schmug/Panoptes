@@ -96,9 +96,7 @@ class LLMCallMetrics:
 API_KEY_PATTERNS = [
     re.compile(r"(sk-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # OpenAI keys
     re.compile(r"(sk-or-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # OpenRouter keys
-    re.compile(
-        r"([a-zA-Z0-9_-]{32,})", re.IGNORECASE
-    ),  # Generic long tokens (conservative)
+    re.compile(r"(sk-ant-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # Anthropic keys
 ]
 
 # Fields that commonly contain sensitive data
