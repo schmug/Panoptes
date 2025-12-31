@@ -27,7 +27,14 @@ class LogReader:
         workspace_name = instance_info["workspace_dir"]
 
         # The codex binary writes logs directly to the workspace directory that we pass via --log-session-dir
-        instance_log_dir = self.session_dir / "workspaces" / workspace_name
+        instance_log_dir = (self.session_dir / "workspaces" / workspace_name).resolve()
+
+        # Security: Validate path is within session directory (prevents path traversal)
+        workspaces_dir = (self.session_dir / "workspaces").resolve()
+        try:
+            instance_log_dir.relative_to(workspaces_dir)
+        except ValueError:
+            return f"❌ Invalid workspace path for instance {instance_id}"
 
         if not instance_log_dir.exists():
             return f"❌ Log directory for instance {instance_id} not found at {instance_log_dir}"
