@@ -1,27 +1,54 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
+/**
+ * Helper to check response status and throw on HTTP errors.
+ * @param {Response} res - Fetch response object
+ * @param {string} context - Description of the API call for error messages
+ * @returns {Response} The response if ok
+ * @throws {Error} If response is not ok
+ */
+async function checkResponse(res, context) {
+  if (!res.ok) {
+    let message = `${context} failed`;
+    try {
+      const data = await res.json();
+      message = data.detail || data.message || message;
+    } catch {
+      // Response wasn't JSON, use status text
+      message = `${context}: ${res.status} ${res.statusText}`;
+    }
+    throw new Error(message);
+  }
+  return res;
+}
+
 export async function listSessions() {
   const res = await fetch(`${API_BASE}/sessions`);
+  await checkResponse(res, 'List sessions');
   return res.json();
 }
 
 export async function getSessionStatus(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}`);
+  await checkResponse(res, 'Get session status');
   return res.json();
 }
 
 export async function getSessionLogs(id, tail = 100) {
   const res = await fetch(`${API_BASE}/sessions/${id}/logs?tail=${tail}`);
+  await checkResponse(res, 'Get session logs');
   return res.json();
 }
 
 export async function listInstances(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}/instances`);
+  await checkResponse(res, 'List instances');
   return res.json();
 }
 
 export async function getTodos(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}/todos`);
+  await checkResponse(res, 'Get todos');
   return res.json();
 }
 
@@ -31,6 +58,7 @@ export async function updateTodo(sessionId, todoData) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(todoData)
   });
+  await checkResponse(res, 'Update todo');
   return res.json();
 }
 
@@ -40,6 +68,7 @@ export async function sendFollowup(sessionId, instanceId, message) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message })
   });
+  await checkResponse(res, 'Send followup');
   return res.json();
 }
 
@@ -47,11 +76,13 @@ export async function terminateInstance(sessionId, instanceId) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/instances/${instanceId}/terminate`, {
     method: 'POST'
   });
+  await checkResponse(res, 'Terminate instance');
   return res.json();
 }
 
 export async function getInstanceLogs(sessionId, instanceId, tail = 100) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/instances/${instanceId}/logs?tail=${tail}`);
+  await checkResponse(res, 'Get instance logs');
   return res.json();
 }
 
@@ -61,36 +92,43 @@ export async function createNote(sessionId, content) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content })
   });
+  await checkResponse(res, 'Create note');
   return res.json();
 }
 
 export async function getNotes(sessionId) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/notes`);
+  await checkResponse(res, 'Get notes');
   return res.json();
 }
 
 export async function getSessionHistory(sessionId, tail = 100) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/history?tail=${tail}`);
+  await checkResponse(res, 'Get session history');
   return res.json();
 }
 
 export async function getTriageStatus(sessionId) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/triage`);
+  await checkResponse(res, 'Get triage status');
   return res.json();
 }
 
 export async function stopSession(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}/stop`, { method: 'POST' });
+  await checkResponse(res, 'Stop session');
   return res.json();
 }
 
 export async function listConfigs() {
   const res = await fetch(`${API_BASE}/configs`);
+  await checkResponse(res, 'List configs');
   return res.json();
 }
 
 export async function getConfig(path) {
   const res = await fetch(`${API_BASE}/configs/${path}`);
+  await checkResponse(res, 'Get config');
   return res.json();
 }
 
@@ -100,7 +138,7 @@ export async function createConfig(path, content) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path, content })
   });
-  if (!res.ok) throw new Error(await res.text());
+  await checkResponse(res, 'Create config');
   return res.json();
 }
 
@@ -110,7 +148,7 @@ export async function updateConfig(path, content) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path, content })
   });
-  if (!res.ok) throw new Error(await res.text());
+  await checkResponse(res, 'Update config');
   return res.json();
 }
 
@@ -118,7 +156,7 @@ export async function deleteConfig(path) {
   const res = await fetch(`${API_BASE}/configs/${path}`, {
     method: 'DELETE'
   });
-  if (!res.ok) throw new Error(await res.text());
+  await checkResponse(res, 'Delete config');
   return res.json();
 }
 
@@ -128,10 +166,7 @@ export async function startSession(data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || 'Failed to start session');
-  }
+  await checkResponse(res, 'Start session');
   return res.json();
 }
 
@@ -139,5 +174,6 @@ export async function deleteSession(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}`, {
     method: 'DELETE'
   });
+  await checkResponse(res, 'Delete session');
   return res.json();
 }
