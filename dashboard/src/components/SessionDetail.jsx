@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert } from 'lucide-react';
 import * as api from '../api';
+import FindingsPanel from './FindingsPanel';
 
 const LogViewer = ({ sessionId }) => {
   const [logs, setLogs] = useState('');
@@ -455,6 +456,8 @@ const SessionDetail = ({ sessionId }) => {
           </div>
 
           <NotesPanel sessionId={sessionId} />
+
+          <FindingsPanel sessionId={sessionId} />
 
           {triage && triage.total_triagers > 0 && (
             <div className="section">
