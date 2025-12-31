@@ -4,6 +4,7 @@
 import logging
 import tiktoken
 from typing import Dict, Any, List
+from functools import lru_cache
 from openai import AsyncOpenAI
 import os
 from .prompts.summarization_prompt import get_summarization_prompt
@@ -59,6 +60,11 @@ class ContextManager:
             f"🧠 ContextManager initialized: {max_tokens:,} max tokens, {buffer_tokens:,} buffer (triggers at {max_tokens - buffer_tokens:,})"
         )
 
+    @lru_cache(maxsize=4096)
+    def _get_token_count(self, text: str) -> int:
+        """Get token count for a text string with caching."""
+        return len(self.tokenizer.encode(text))
+
     def count_tokens(self, messages: List[Dict[str, Any]]) -> int:
         """Count tokens in a list of messages."""
         total_tokens = 0
@@ -68,19 +74,19 @@ class ContextManager:
             role = str(message.get("role", ""))
             content = str(message.get("content", ""))
 
-            total_tokens += len(self.tokenizer.encode(role))
-            total_tokens += len(self.tokenizer.encode(content))
+            total_tokens += self._get_token_count(role)
+            total_tokens += self._get_token_count(content)
 
             if "tool_calls" in message:
                 for tool_call in message["tool_calls"]:
                     func_name = str(tool_call.get("function", {}).get("name", ""))
                     func_args = str(tool_call.get("function", {}).get("arguments", ""))
-                    total_tokens += len(self.tokenizer.encode(func_name))
-                    total_tokens += len(self.tokenizer.encode(func_args))
+                    total_tokens += self._get_token_count(func_name)
+                    total_tokens += self._get_token_count(func_args)
 
             if "tool_call_id" in message:
                 tool_id = str(message["tool_call_id"])
-                total_tokens += len(self.tokenizer.encode(tool_id))
+                total_tokens += self._get_token_count(tool_id)
 
         return total_tokens
 
