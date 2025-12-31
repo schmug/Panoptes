@@ -359,12 +359,34 @@ async def list_configs():
     return configs
 
 
+def validate_config_path(path_str: str) -> Path:
+    """Validate that the path is within the configs directory."""
+    try:
+        base_dir = Path("configs").resolve()
+        target_path = Path(path_str).resolve()
+
+        # Check if the path is relative to the base directory
+        # We use is_relative_to if available (Python 3.9+) or commonpath
+        if not target_path.is_relative_to(base_dir):
+            raise HTTPException(
+                status_code=400, detail="Invalid path: Must be within configs directory"
+            )
+
+        return target_path
+    except Exception as e:
+        if isinstance(e, HTTPException):
+            raise e
+        raise HTTPException(status_code=400, detail=f"Invalid path: {str(e)}")
+
+
 @app.get("/configs/{path:path}", tags=["Configs"])
 async def get_config(path: str):
     """Get a specific config file."""
-    if not os.path.exists(path):
+    target_path = validate_config_path(path)
+
+    if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
-    with open(path, "r") as f:
+    with open(target_path, "r") as f:
         return yaml.safe_load(f)
 
 
@@ -375,21 +397,18 @@ async def create_config(config: ConfigFile):
     if not any(config.path.endswith(ext) for ext in valid_extensions):
         config.path += ".yaml"
 
-    # Ensure path is valid and relative to current dir or absolute in safe paths
-    path = Path(config.path)
-    if ".." in str(path):
-        raise HTTPException(status_code=400, detail="Invalid path")
+    target_path = validate_config_path(config.path)
 
-    if path.exists():
+    if target_path.exists():
         raise HTTPException(status_code=400, detail="Config already exists")
 
     # Create parent directories
-    path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        with open(path, "w") as f:
+        with open(target_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
-        return {"status": "created", "path": str(path)}
+        return {"status": "created", "path": str(target_path)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -397,7 +416,8 @@ async def create_config(config: ConfigFile):
 @app.put("/configs/{path:path}", tags=["Configs"])
 async def update_config(path: str, config: ConfigFile):
     """Update an existing config file."""
-    target_path = Path(path)
+    target_path = validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
@@ -412,7 +432,8 @@ async def update_config(path: str, config: ConfigFile):
 @app.delete("/configs/{path:path}", tags=["Configs"])
 async def delete_config(path: str):
     """Delete a config file."""
-    target_path = Path(path)
+    target_path = validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 

@@ -1,0 +1,4 @@
+## 2024-03-24 - Path Traversal in File APIs
+**Vulnerability:** The API endpoint `GET /configs/{path}` allowed arbitrary file reading via path traversal (e.g., `../../etc/passwd`). This was because the endpoint blindly trusted the input path and passed it to `open()`.
+**Learning:** `pathlib`'s `resolve()` is essential for preventing traversal, but simply using `Path(path)` does not prevent `..` unless you resolve and check against a base directory. Additionally, FastAPIs `path` parameter catches the full path including slashes, which can be misleading if you assume it's just a filename.
+**Prevention:** Always resolve paths to absolute paths and check if they start with the expected base directory (using `str.startswith` or `path.is_relative_to`). Do this BEFORE checking existence or opening the file.
