@@ -271,7 +271,9 @@ const NotesPanel = ({ sessionId }) => {
   }, [sessionId]);
 
   useEffect(() => {
-    setTimeout(fetchNotes, 0);
+    // Use void to explicitly handle the promise without awaiting
+    // fetchNotes already has its own error handling via try/catch
+    void fetchNotes();
   }, [fetchNotes]);
 
   const handleAddNote = async () => {
@@ -387,7 +389,9 @@ const SessionDetail = ({ sessionId }) => {
 
   useEffect(() => {
     isMountedRef.current = true;
-    setTimeout(fetchData, 0);
+    // Use void to explicitly handle the promise without awaiting
+    // fetchData already has its own error handling via try/catch
+    void fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => {
       isMountedRef.current = false;

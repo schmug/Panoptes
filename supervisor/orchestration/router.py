@@ -121,17 +121,25 @@ class TaskRouter:
                 )
                 specialist_name = "generalist"
 
+            # Use repr() to safely escape task description in logs
+            task_preview = repr(
+                task_description[:100] + ("..." if len(task_description) > 100 else "")
+            )
             logging.info(
-                f"🧭 Router selected specialist: {specialist_name} for task: {task_description[:100]}{'...' if len(task_description) > 100 else ''}"
+                f"🧭 Router selected specialist: {specialist_name} for task: {task_preview}"
             )
             return {"specialist": specialist_name}
 
         except Exception as e:
+            # Use repr() to safely escape task description in logs
+            task_preview = repr(
+                task_description[:100] + ("..." if len(task_description) > 100 else "")
+            )
             logging.error(
                 f"❌ TaskRouter: API call failed with exception: {type(e).__name__}: {e}"
             )
             logging.error(
-                f"❌ TaskRouter: Model: {self.router_model}, Task: '{task_description[:100]}{'...' if len(task_description) > 100 else ''}'"
+                f"❌ TaskRouter: Model: {self.router_model}, Task: {task_preview}"
             )
             import traceback
 

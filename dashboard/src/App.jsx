@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
@@ -7,6 +7,11 @@ import SessionDetail from './components/SessionDetail';
 import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
+
+// Adaptive polling: start at 5s, back off to 30s if no changes, reset on activity
+const MIN_POLL_INTERVAL = 5000;
+const MAX_POLL_INTERVAL = 30000;
+const BACKOFF_MULTIPLIER = 1.5;
 
 const SidebarItem = ({ icon: SidebarIcon, label, active, onClick, onDelete }) => {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -55,21 +60,59 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(true);
   const [showKeysModal, setShowKeysModal] = useState(false);
-  const refreshSessions = async () => {
+
+  // Adaptive polling state
+  const pollIntervalRef = useRef(MIN_POLL_INTERVAL);
+  const lastSessionsRef = useRef(null);
+  const timeoutRef = useRef(null);
+
+  const refreshSessions = useCallback(async () => {
     try {
       const data = await api.listSessions();
+
+      // Check if sessions have changed to adjust polling interval
+      const dataStr = JSON.stringify(data);
+      const lastStr = lastSessionsRef.current;
+
+      if (lastStr === dataStr) {
+        // No changes - back off polling interval
+        pollIntervalRef.current = Math.min(
+          pollIntervalRef.current * BACKOFF_MULTIPLIER,
+          MAX_POLL_INTERVAL
+        );
+      } else {
+        // Changes detected - reset to fast polling
+        pollIntervalRef.current = MIN_POLL_INTERVAL;
+        lastSessionsRef.current = dataStr;
+      }
+
       setSessions(data);
     } catch (err) {
       console.error("Failed to fetch sessions", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Schedule next poll with adaptive interval
+  const schedulePoll = useCallback(() => {
+    timeoutRef.current = setTimeout(() => {
+      refreshSessions().then(schedulePoll);
+    }, pollIntervalRef.current);
+  }, [refreshSessions]);
 
   useEffect(() => {
-    refreshSessions();
-    const interval = setInterval(refreshSessions, 5000);
-    return () => clearInterval(interval);
+    refreshSessions().then(schedulePoll);
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [refreshSessions, schedulePoll]);
+
+  // Reset to fast polling when user interacts (e.g., selects a session)
+  const resetPolling = useCallback(() => {
+    pollIntervalRef.current = MIN_POLL_INTERVAL;
   }, []);
 
   if (loading) return <div className="loading">Loading Supervisor...</div>;
@@ -83,17 +126,17 @@ const App = () => {
         </div>
         
         <nav className="sidebar-nav">
-          <SidebarItem 
-            icon={Activity} 
-            label="Overview" 
-            active={activeTab === 'dashboard' && !selectedSessionId} 
-            onClick={() => { setSelectedSessionId(null); setActiveTab('dashboard'); }} 
+          <SidebarItem
+            icon={Activity}
+            label="Overview"
+            active={activeTab === 'dashboard' && !selectedSessionId}
+            onClick={() => { setSelectedSessionId(null); setActiveTab('dashboard'); resetPolling(); }}
           />
-          <SidebarItem 
-            icon={Settings} 
-            label="Configurations" 
-            active={activeTab === 'configs'} 
-            onClick={() => { setSelectedSessionId(null); setActiveTab('configs'); }} 
+          <SidebarItem
+            icon={Settings}
+            label="Configurations"
+            active={activeTab === 'configs'}
+            onClick={() => { setSelectedSessionId(null); setActiveTab('configs'); }}
           />
           <SidebarItem 
             icon={Key} 
@@ -105,12 +148,12 @@ const App = () => {
           <div className="sidebar-section">
             <span className="section-label">Active Sessions</span>
             {sessions.filter(s => s.status === 'active').map(s => (
-              <SidebarItem 
+              <SidebarItem
                 key={s.id}
                 icon={Play}
                 label={s.id}
                 active={selectedSessionId === s.id}
-                onClick={() => { setSelectedSessionId(s.id); setActiveTab('session'); }}
+                onClick={() => { setSelectedSessionId(s.id); setActiveTab('session'); resetPolling(); }}
                 onDelete={async () => {
                   if (confirm(`Stop and DELETE all data for session ${s.id}?`)) {
                     await api.deleteSession(s.id);
@@ -118,6 +161,7 @@ const App = () => {
                         setSelectedSessionId(null);
                         setActiveTab('dashboard');
                     }
+                    resetPolling();
                     refreshSessions();
                   }
                 }}
@@ -128,12 +172,12 @@ const App = () => {
           <div className="sidebar-section">
             <span className="section-label">History</span>
             {sessions.filter(s => s.status !== 'active').map(s => (
-              <SidebarItem 
+              <SidebarItem
                 key={s.id}
                 icon={Clock}
                 label={s.id}
                 active={selectedSessionId === s.id}
-                onClick={() => { setSelectedSessionId(s.id); setActiveTab('session'); }}
+                onClick={() => { setSelectedSessionId(s.id); setActiveTab('session'); resetPolling(); }}
                 onDelete={async () => {
                   if (confirm(`Permanently DELETE all logs and data for session ${s.id}?`)) {
                     await api.deleteSession(s.id);
@@ -141,6 +185,7 @@ const App = () => {
                         setSelectedSessionId(null);
                         setActiveTab('dashboard');
                     }
+                    resetPolling();
                     refreshSessions();
                   }
                 }}
