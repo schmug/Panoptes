@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import asyncio
 import argparse
-import json
 import yaml
 import os
 import signal
@@ -13,8 +12,8 @@ import sys
 from dotenv import load_dotenv
 load_dotenv()
 
-from .orchestration import SupervisorOrchestrator
-from .todo_generator import TodoGenerator
+from .orchestration import SupervisorOrchestrator  # noqa: E402
+from .todo_generator import TodoGenerator  # noqa: E402
 
 def setup_logging(session_dir: Path, verbose: bool = False):
     """Setup logging for the supervisor."""

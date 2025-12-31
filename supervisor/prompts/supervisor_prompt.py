@@ -1,7 +1,6 @@
 """Supervisor system prompt and context management."""
 
-from datetime import datetime, timezone
-from typing import Dict, Any, Tuple
+from typing import Dict, Any
 import json
 
 class SupervisorPrompt:

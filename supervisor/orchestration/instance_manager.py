@@ -265,7 +265,7 @@ class InstanceManager:
         instance_log_dir = instance["log_dir"]
         followup_file = instance_log_dir / "followup_input.json"
         
-        logging.info(f"🔧 Followup path details:")
+        logging.info("🔧 Followup path details:")
         logging.info(f"   instance_log_dir: {instance_log_dir}")
         logging.info(f"   followup_file: {followup_file}")
         

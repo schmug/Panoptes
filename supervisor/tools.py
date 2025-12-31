@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import re
-import subprocess
 import uuid
 import tiktoken
 from pathlib import Path
@@ -1245,10 +1244,10 @@ Here is the query:
             # Extract the search results from the response
             if hasattr(response, 'output_text') and response.output_text:
                 search_results = response.output_text
-                logging.info(f"✅ Web search completed successfully")
+                logging.info("✅ Web search completed successfully")
                 return f"🔍 Web search results for '{query}':\n\n{search_results}"
             else:
-                logging.warning(f"⚠️ Web search returned empty results")
+                logging.warning("⚠️ Web search returned empty results")
                 return f"❌ Web search for '{query}' returned no results"
                 
         except Exception as e:

@@ -3,7 +3,7 @@
 
 import asyncio
 import logging
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Tuple, Optional
 import pytz
 

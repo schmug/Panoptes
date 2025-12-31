@@ -2,13 +2,10 @@
 import asyncio
 import json
 import logging
-import subprocess
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional
 import os
-import signal
-import psutil
 import aiofiles
 
 from openai import AsyncOpenAI
@@ -659,7 +656,7 @@ class SupervisorOrchestrator:
                         elapsed = datetime.now(start_dt.tzinfo) - start_dt
                         elapsed_mins = int(elapsed.total_seconds() / 60)
                         instance_list.append(f"{instance_id} (running {elapsed_mins}m)")
-                    except:
+                    except Exception:
                         instance_list.append(f"{instance_id} (running)")
                 else:
                     instance_list.append(f"{instance_id} (running)")
@@ -674,7 +671,7 @@ class SupervisorOrchestrator:
                 updates.append("- Review completed instance logs and decide whether to spawn new instances or call finished to end session.")
         
         if updates:
-            return f"Instance updates:\n" + "\n".join(updates) + "\n\nDecide your next actions using the available tools."
+            return "Instance updates:\n" + "\n".join(updates) + "\n\nDecide your next actions using the available tools."
         
         return None
     

@@ -6,9 +6,8 @@ Triage tools for vulnerability assessment and validation.
 import json
 import logging
 import asyncio
-import subprocess
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from datetime import datetime, timezone
 import aiofiles
 from ..vulnerability_storage import get_session_vulnerability_storage

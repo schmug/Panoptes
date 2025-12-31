@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-import json
 import logging
 import os
-from typing import Dict, Any, Tuple
+from typing import Tuple
 from openai import AsyncOpenAI
 
 

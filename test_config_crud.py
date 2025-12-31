@@ -1,7 +1,5 @@
 import httpx
 import asyncio
-import os
-import yaml
 
 async def test_config_crud():
     async with httpx.AsyncClient(base_url="http://localhost:8001") as client:
