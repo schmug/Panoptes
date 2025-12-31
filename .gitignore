@@ -27,8 +27,7 @@ result
 *.swp
 *~
 
-# cli tools
-CLAUDE.md
+# cli tools (keep .claude/ for local settings, but share CLAUDE.md)
 .claude/
 
 # caches
