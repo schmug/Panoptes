@@ -240,7 +240,21 @@ class TriagerInstance:
             if message.tool_calls:
                 for tool_call in message.tool_calls:
                     tool_name = tool_call.function.name
-                    arguments = json.loads(tool_call.function.arguments)
+                    try:
+                        arguments = json.loads(tool_call.function.arguments)
+                    except json.JSONDecodeError as e:
+                        logging.error(
+                            f"❌ Invalid JSON in tool arguments for {tool_name}: {e}"
+                        )
+                        # Add error result to conversation so LLM can retry
+                        self.conversation_history.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tool_call.id,
+                                "content": f"Error: Invalid JSON in arguments: {e}",
+                            }
+                        )
+                        continue
 
                     logging.info(f"🔧 Executing triage tool: {tool_name}")
 

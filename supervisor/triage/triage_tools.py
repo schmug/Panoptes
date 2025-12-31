@@ -760,7 +760,7 @@ class TriageTools:
         await self._send_directly_to_slack(payload)
         return f"✅ Vulnerability report sent to Slack: {payload['title']}"
 
-    async def _send_directly_to_slack(self, payload: Dict[str, Any]) -> str:
+    async def _send_directly_to_slack(self, payload: Dict[str, Any]) -> None:
         """Send vulnerability report directly to Slack (benchmark mode)."""
         webhook_url = self.task_config.get("slack_webhook_url")
         try:
