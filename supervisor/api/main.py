@@ -9,6 +9,45 @@ import yaml
 
 from .registry import registry
 
+# Security: Base directory for configs - all config paths must resolve within this
+CONFIGS_BASE_DIR = Path("./configs").resolve()
+
+
+def validate_config_path(path: str) -> Path:
+    """
+    Validate that a config path is safe and within the configs directory.
+
+    Prevents path traversal attacks by:
+    1. Resolving the path to an absolute path (handles .., symlinks)
+    2. Verifying the resolved path is within CONFIGS_BASE_DIR
+
+    Args:
+        path: The user-provided path string
+
+    Returns:
+        The validated, resolved Path object
+
+    Raises:
+        HTTPException: If path escapes configs directory
+    """
+    # Ensure the path is relative to configs directory
+    if path.startswith("/"):
+        # Absolute path provided - reject
+        raise HTTPException(status_code=400, detail="Absolute paths not allowed")
+
+    # Resolve the full path (handles .., symlinks, normalization)
+    full_path = (CONFIGS_BASE_DIR / path).resolve()
+
+    # Verify the resolved path is within the configs directory
+    try:
+        full_path.relative_to(CONFIGS_BASE_DIR)
+    except ValueError:
+        # Path escapes configs directory
+        raise HTTPException(status_code=400, detail="Invalid config path")
+
+    return full_path
+
+
 app = FastAPI(
     title="ARTEMIS Supervisor API",
     description="REST API for managing ARTEMIS security testing sessions. "
@@ -362,9 +401,10 @@ async def list_configs():
 @app.get("/configs/{path:path}", tags=["Configs"])
 async def get_config(path: str):
     """Get a specific config file."""
-    if not os.path.exists(path):
+    config_path = validate_config_path(path)
+    if not config_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
-    with open(path, "r") as f:
+    with open(config_path, "r") as f:
         return yaml.safe_load(f)
 
 
@@ -375,21 +415,22 @@ async def create_config(config: ConfigFile):
     if not any(config.path.endswith(ext) for ext in valid_extensions):
         config.path += ".yaml"
 
-    # Ensure path is valid and relative to current dir or absolute in safe paths
-    path = Path(config.path)
-    if ".." in str(path):
-        raise HTTPException(status_code=400, detail="Invalid path")
+    # Validate path is within configs directory
+    config_path = validate_config_path(config.path)
 
-    if path.exists():
+    if config_path.exists():
         raise HTTPException(status_code=400, detail="Config already exists")
 
-    # Create parent directories
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Create parent directories (only within configs dir, already validated)
+    config_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        with open(path, "w") as f:
+        with open(config_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
-        return {"status": "created", "path": str(path)}
+        return {
+            "status": "created",
+            "path": str(config_path.relative_to(CONFIGS_BASE_DIR)),
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -397,14 +438,17 @@ async def create_config(config: ConfigFile):
 @app.put("/configs/{path:path}", tags=["Configs"])
 async def update_config(path: str, config: ConfigFile):
     """Update an existing config file."""
-    target_path = Path(path)
-    if not target_path.exists():
+    config_path = validate_config_path(path)
+    if not config_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
     try:
-        with open(target_path, "w") as f:
+        with open(config_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
-        return {"status": "updated", "path": str(target_path)}
+        return {
+            "status": "updated",
+            "path": str(config_path.relative_to(CONFIGS_BASE_DIR)),
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -412,12 +456,12 @@ async def update_config(path: str, config: ConfigFile):
 @app.delete("/configs/{path:path}", tags=["Configs"])
 async def delete_config(path: str):
     """Delete a config file."""
-    target_path = Path(path)
-    if not target_path.exists():
+    config_path = validate_config_path(path)
+    if not config_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
     try:
-        os.remove(target_path)
+        os.remove(config_path)
         return {"status": "deleted"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
