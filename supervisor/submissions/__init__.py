@@ -9,6 +9,7 @@ from .base import BaseSubmissionHandler, SubmissionResult
 from .registry import SubmissionRegistry
 from .ctf import CTFSubmissionHandler
 from .vulnerability import VulnerabilitySubmissionHandler
+from .sarif import SARIFSubmissionHandler, get_sarif_from_session
 
 __all__ = [
     "BaseSubmissionHandler",
@@ -16,4 +17,6 @@ __all__ = [
     "SubmissionRegistry",
     "CTFSubmissionHandler",
     "VulnerabilitySubmissionHandler",
+    "SARIFSubmissionHandler",
+    "get_sarif_from_session",
 ]

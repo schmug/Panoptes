@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert } from 'lucide-react';
+import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
 
@@ -520,6 +520,33 @@ const SessionDetail = ({ sessionId }) => {
                </div>
             </div>
           )}
+
+          <div className="section">
+            <div className="section-header">
+              <Download size={18} />
+              <h3>Export</h3>
+            </div>
+            <div className="export-actions card">
+              <button
+                className="btn btn-secondary btn-block"
+                onClick={async () => {
+                  try {
+                    await api.downloadSarif(sessionId);
+                  } catch (err) {
+                    console.error("Failed to download SARIF", err);
+                    alert("Failed to download SARIF report. No findings may be available.");
+                  }
+                }}
+                title="Download vulnerability findings in SARIF format"
+              >
+                <Download size={14} />
+                <span>Download SARIF Report</span>
+              </button>
+              <p className="export-hint">
+                SARIF format is compatible with GitHub Security, VS Code, and other security tools.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -536,6 +563,12 @@ const SessionDetail = ({ sessionId }) => {
         .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
         .text-success { color: var(--success); }
         .text-warning { color: var(--warning); }
+        .export-actions { padding: 1rem; }
+        .export-actions .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 0.75rem 1rem; }
+        .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease; }
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent-primary); }
+        .btn-block { display: block; width: 100%; }
+        .export-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center; }
       `}</style>
     </div>
   );

@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
 from pathlib import Path
@@ -8,6 +9,7 @@ import json
 import yaml
 
 from .registry import registry
+from ..submissions.sarif import get_sarif_from_session
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
@@ -490,6 +492,43 @@ async def get_vulnerability_findings(session_id: str):
                 vulnerabilities.append(json.loads(line))
 
     return {"vulnerabilities": vulnerabilities}
+
+
+@app.get("/sessions/{session_id}/sarif", tags=["Sessions"])
+async def get_sarif_output(session_id: str):
+    """
+    Export session vulnerability findings in SARIF format.
+
+    Returns a SARIF 2.1.0 compliant JSON document containing all
+    vulnerability findings from the session. This format is compatible
+    with GitHub Security, VS Code, and other security analysis tools.
+    """
+    orchestrator = registry.get_session(session_id)
+    session_dir = (
+        orchestrator.session_dir
+        if orchestrator
+        else Path("./logs") / f"supervisor_{session_id}"
+    )
+
+    # Try alternative log naming pattern
+    if not session_dir.exists():
+        alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
+        if alt_dir.exists():
+            session_dir = alt_dir
+        else:
+            raise HTTPException(status_code=404, detail="Session not found")
+
+    sarif_content = await get_sarif_from_session(session_dir)
+    if sarif_content is None:
+        raise HTTPException(status_code=500, detail="Failed to generate SARIF output")
+
+    return Response(
+        content=sarif_content,
+        media_type="application/sarif+json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{session_id}_findings.sarif"'
+        },
+    )
 
 
 @app.get("/configs", tags=["Configs"])
