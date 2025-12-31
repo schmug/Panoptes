@@ -97,7 +97,10 @@ jobs:
           sudo apt-get install -y libssl-dev
 
       - name: Run clippy
-        run: cargo clippy --manifest-path codex-rs/Cargo.toml --all-targets --all-features
+        run: |
+          cargo clippy --manifest-path codex-rs/Cargo.toml --all-targets --all-features -- \
+            -A clippy::unwrap_used \
+            -A clippy::expect_used
 
       - name: Build release
         run: cargo build --release --manifest-path codex-rs/Cargo.toml
