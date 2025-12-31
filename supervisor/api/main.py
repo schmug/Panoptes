@@ -342,13 +342,66 @@ async def get_session_history(
 ):
     """Get conversation history for a session."""
     orchestrator = registry.get_session(session_id)
-    if not orchestrator:
-        raise HTTPException(status_code=404, detail="Active session not found")
+    if orchestrator:
+        # Active session: use the tools interface
+        result = await orchestrator.tools.handle_tool_call(
+            "read_supervisor_conversation", {"tail_lines": tail}
+        )
+        return {"history": result}
 
-    result = await orchestrator.tools.handle_tool_call(
-        "read_supervisor_conversation", {"tail_lines": tail}
-    )
-    return {"history": result}
+    # Historical session: read from iteration files
+    session_dir = Path("./logs") / f"supervisor_{session_id}"
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    conversation_files = sorted(session_dir.glob("supervisor_iteration_*.json"))
+    if not conversation_files:
+        return {"history": "No conversation history found."}
+
+    all_content = []
+    for file_path in conversation_files:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+
+        iteration = data.get("iteration", 0)
+        timestamp = data.get("timestamp", "unknown")
+        conversation_history = data.get("conversation_history", [])
+
+        all_content.append(f"=== Iteration {iteration} ({timestamp}) ===")
+
+        for msg in conversation_history:
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+
+            if role == "system":
+                all_content.append(
+                    f"SYSTEM: {content[:200]}..."
+                    if len(content) > 200
+                    else f"SYSTEM: {content}"
+                )
+            elif role == "user":
+                all_content.append(f"USER: {content}")
+            elif role == "assistant":
+                all_content.append(f"ASSISTANT: {content}")
+
+                # Show tool calls if present
+                if "tool_calls" in msg:
+                    for tool_call in msg["tool_calls"]:
+                        func_name = tool_call.get("function", {}).get("name", "")
+                        func_args = tool_call.get("function", {}).get("arguments", "")
+                        all_content.append(f"  TOOL_CALL: {func_name}({func_args})")
+            elif role == "tool":
+                tool_id = msg.get("tool_call_id", "unknown")
+                all_content.append(f"TOOL_RESULT[{tool_id}]: {content}")
+
+        all_content.append("")  # Empty line between iterations
+
+    # Apply tail limit
+    if tail:
+        all_content = all_content[-tail:]
+
+    result = "\n".join(all_content)
+    return {"history": result if result.strip() else "No conversation content found."}
 
 
 @app.get("/sessions/{session_id}/triage", tags=["Sessions"])
