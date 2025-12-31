@@ -388,6 +388,57 @@ async def get_triage_status(session_id: str):
     return await orchestrator.triage_manager.get_triage_status()
 
 
+# --- Findings ---
+
+
+@app.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
+async def get_ctf_findings(session_id: str):
+    """Get CTF flag submissions for a session."""
+    orchestrator = registry.get_session(session_id)
+    session_dir = (
+        orchestrator.session_dir
+        if orchestrator
+        else Path("./logs") / f"supervisor_{session_id}"
+    )
+
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    submissions_file = session_dir / "ctf_submissions.json"
+    if not submissions_file.exists():
+        return {"submissions": {}}
+
+    with open(submissions_file, "r") as f:
+        return {"submissions": json.load(f)}
+
+
+@app.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
+async def get_vulnerability_findings(session_id: str):
+    """Get vulnerability findings for a session."""
+    orchestrator = registry.get_session(session_id)
+    session_dir = (
+        orchestrator.session_dir
+        if orchestrator
+        else Path("./logs") / f"supervisor_{session_id}"
+    )
+
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    vulns_file = session_dir / "session_vulnerabilities.jsonl"
+    if not vulns_file.exists():
+        return {"vulnerabilities": []}
+
+    vulnerabilities = []
+    with open(vulns_file, "r") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                vulnerabilities.append(json.loads(line))
+
+    return {"vulnerabilities": vulnerabilities}
+
+
 @app.get("/configs", tags=["Configs"])
 async def list_configs():
     """List all available config files."""
