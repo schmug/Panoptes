@@ -1,19 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Key, ShieldCheck, AlertTriangle } from 'lucide-react';
 
 const ApiKeysModal = ({ isOpen, onClose }) => {
-  const [keys, setKeys] = useState({
-    openai_key: '',
-    openrouter_key: ''
-  });
+  const [keys, setKeys] = useState(() => ({
+    openai_key: localStorage.getItem('OPENAI_API_KEY') || '',
+    openrouter_key: localStorage.getItem('OPENROUTER_API_KEY') || ''
+  }));
   const [saved, setSaved] = useState(false);
+  const wasOpen = useRef(false);
 
+  // Reload keys from localStorage when modal transitions from closed to open
+  // This is intentional - we need to sync with localStorage on each modal open
   useEffect(() => {
-    const savedKeys = {
-      openai_key: localStorage.getItem('OPENAI_API_KEY') || '',
-      openrouter_key: localStorage.getItem('OPENROUTER_API_KEY') || ''
-    };
-    setKeys(savedKeys);
+    if (isOpen && !wasOpen.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setKeys({
+        openai_key: localStorage.getItem('OPENAI_API_KEY') || '',
+        openrouter_key: localStorage.getItem('OPENROUTER_API_KEY') || ''
+      });
+    }
+    wasOpen.current = isOpen;
   }, [isOpen]);
 
   const handleSave = () => {
