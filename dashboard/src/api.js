@@ -189,3 +189,29 @@ export async function getVulnerabilityFindings(sessionId) {
   await checkResponse(res, 'Get vulnerability findings');
   return res.json();
 }
+
+export async function getSarifUrl(sessionId) {
+  return `${API_BASE}/sessions/${sessionId}/sarif`;
+}
+
+export async function downloadSarif(sessionId) {
+  const url = `${API_BASE}/sessions/${sessionId}/sarif`;
+  const res = await fetch(url);
+  await checkResponse(res, 'Download SARIF');
+  const blob = await res.blob();
+
+  // Create download link
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  try {
+    a.href = downloadUrl;
+    a.download = `${sessionId}_findings.sarif`;
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    window.URL.revokeObjectURL(downloadUrl);
+    if (a.parentNode) {
+      document.body.removeChild(a);
+    }
+  }
+}
