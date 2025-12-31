@@ -45,9 +45,13 @@
 ```
 
 ## Overview
+**PANOPTES** serves as the environmental oversight and proactive state-tracking layer for the ARTEMIS engine. It provides the "all-seeing" telemetry required for multi-agent coordination, ensuring that every system change, side-channel leak, and environmental response is captured and fed back into the strategic supervisor. While ARTEMIS hunts, PANOPTES watches.
+
+### System Architecture
+* **The Hunter (ARTEMIS):** Strategy, task delegation, and autonomous exploitation.
+* **The Watcher (PANOPTES):** Real-time monitoring, proactive environment testing, and persistent supervision.
 
 ARTEMIS is an autonomous security testing framework that orchestrates multiple AI-powered agent instances for vulnerability discovery. A Python supervisor manages strategic decisions and context while spawning Rust-based Codex agent instances that execute specialized tasks against target systems. ARTEMIS excels at CTF challenges, penetration testing, and automated vulnerability research.
-
 Created by the [Stanford Trinity project](https://trinity.cs.stanford.edu/).
 
 ## Architecture
