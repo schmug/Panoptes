@@ -3,11 +3,12 @@
 
 import logging
 import tiktoken
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from functools import lru_cache
 from openai import AsyncOpenAI
 import os
 from .prompts.summarization_prompt import get_summarization_prompt
+from .llm_logging import get_llm_logger, LLMCallMetrics
 
 
 class ContextManager:
@@ -236,6 +237,8 @@ class ContextManager:
     async def _get_summary(self, context: str) -> str:
         """Get conversation summary from LLM."""
         summary_prompt = get_summarization_prompt(context)
+        llm_log = get_llm_logger()
+        metrics: Optional[LLMCallMetrics] = None
 
         try:
             # Use correct parameters based on API provider
@@ -251,7 +254,27 @@ class ContextManager:
             else:
                 completion_params["max_completion_tokens"] = 10000
 
+            # Log summarization request
+            metrics = llm_log.log_request_start(
+                model=self.summarization_model,
+                messages=[{"role": "user", "content": summary_prompt}],
+            )
+
             response = await self.client.chat.completions.create(**completion_params)
+
+            # Log completion
+            usage = None
+            if hasattr(response, "usage") and response.usage:
+                usage = {
+                    "prompt_tokens": response.usage.prompt_tokens or 0,
+                    "completion_tokens": response.usage.completion_tokens or 0,
+                    "total_tokens": response.usage.total_tokens or 0,
+                }
+            llm_log.log_request_complete(metrics, response, usage)
+            llm_log.log_model_decision(
+                "context_summarization",
+                {"original_context_words": len(context.split())},
+            )
 
             return response.choices[0].message.content or "Summary generation failed"
 
@@ -259,6 +282,9 @@ class ContextManager:
             logging.error(
                 f"❌ ContextManager: Summarization failed: {type(e).__name__}: {e}"
             )
+            # Log error to LLM debug log (only if metrics was initialized)
+            if metrics is not None:
+                llm_log.log_request_error(metrics, e)
             return f"## Session Summary\nPrevious conversation context has been truncated due to length. {len(context.split())} words of supervisor activity occurred before this point."
 
     def get_context_stats(self, messages: List[Dict[str, Any]]) -> Dict[str, Any]:

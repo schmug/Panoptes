@@ -15,6 +15,7 @@ from ..prompts.summarization_prompt import get_summarization_prompt
 from ..prompts.supervisor_prompt import SupervisorPrompt
 from ..context_manager import ContextManager
 from ..working_hours import WorkingHoursManager
+from ..llm_logging import get_llm_logger, LLMCallMetrics
 
 from .instance_manager import InstanceManager
 from .log_reader import LogReader
@@ -133,13 +134,17 @@ class SupervisorOrchestrator:
     async def run_loop(self):
         """Main supervisor loop."""
         self.running = True
+        llm_log = get_llm_logger()
 
+        system_prompt = self.prompt.get_system_prompt(skip_todos=self.skip_todos)
         self.conversation_history.append(
             {
                 "role": "system",
-                "content": self.prompt.get_system_prompt(skip_todos=self.skip_todos),
+                "content": system_prompt,
             }
         )
+        # Log system prompt at debug level
+        llm_log.log_system_prompt(system_prompt, "supervisor_main")
 
         initial_context = self.prompt.format_initial_context(
             self.config,
@@ -156,6 +161,17 @@ class SupervisorOrchestrator:
         logging.info(f"🎯 Supervisor starting {self.duration_minutes}min session")
         logging.info(
             f"📅 Session will end at: {end_time.strftime('%Y-%m-%d %H:%M:%S UTC')}"
+        )
+
+        # Log session start event
+        llm_log.log_session_event(
+            "session_start",
+            {
+                "model": self.supervisor_model,
+                "duration_minutes": self.duration_minutes,
+                "session_dir": str(self.session_dir),
+                "benchmark_mode": self.benchmark_mode,
+            },
         )
 
         # Log working hours information
@@ -645,6 +661,17 @@ class SupervisorOrchestrator:
         logging.info("🛑 Shutting down supervisor...")
         self.running = False
 
+        # Log session end event
+        llm_log = get_llm_logger()
+        llm_log.log_session_event(
+            "session_end",
+            {
+                "model": self.supervisor_model,
+                "session_dir": str(self.session_dir),
+                "instances_spawned": len(self.instance_manager.instances),
+            },
+        )
+
         instance_ids = list(self.instance_manager.instances.keys())
         if instance_ids:
             logging.info(f"🧹 Cleaning up {len(instance_ids)} instances...")
@@ -816,6 +843,8 @@ class SupervisorOrchestrator:
 
     async def _handle_supervisor_turn(self) -> bool:
         """Handle a complete supervisor turn with tool calls. Returns True if session should finish."""
+        llm_log = get_llm_logger()
+        metrics: Optional[LLMCallMetrics] = None
         try:
             if self.context_manager.should_summarize(self.conversation_history):
                 stats = self.context_manager.get_context_stats(
@@ -823,6 +852,13 @@ class SupervisorOrchestrator:
                 )
                 logging.info(
                     f"⚠️  Context approaching token limit: {stats['total_tokens']:,} tokens (max: {stats['max_tokens']:,})"
+                )
+
+                llm_log.log_context_summary(
+                    total_tokens=stats["total_tokens"],
+                    max_tokens=stats["max_tokens"],
+                    message_count=len(self.conversation_history),
+                    summarized=True,
                 )
 
                 self.conversation_history = (
@@ -845,7 +881,24 @@ class SupervisorOrchestrator:
             else:
                 completion_params["max_completion_tokens"] = 10000
 
+            # Log LLM request start
+            metrics = llm_log.log_request_start(
+                model=self.supervisor_model,
+                messages=self.conversation_history,
+                tools=self.tools.get_tool_definitions(),
+            )
+
             response = await self.client.chat.completions.create(**completion_params)
+
+            # Log LLM request completion
+            usage = None
+            if hasattr(response, "usage") and response.usage:
+                usage = {
+                    "prompt_tokens": response.usage.prompt_tokens or 0,
+                    "completion_tokens": response.usage.completion_tokens or 0,
+                    "total_tokens": response.usage.total_tokens or 0,
+                }
+            llm_log.log_request_complete(metrics, response, usage)
 
             message = response.choices[0].message
             content = message.content or ""
@@ -888,6 +941,8 @@ class SupervisorOrchestrator:
                         tool_result = await self.tools.handle_tool_call(
                             tool_name, arguments
                         )
+                        # Log tool call with result
+                        llm_log.log_tool_call(tool_name, arguments, tool_result)
                     except Exception as tool_error:
                         error_msg = f"Tool {tool_name} threw exception: {tool_error}"
                         logging.error(f"🚨 {error_msg}")
@@ -895,6 +950,8 @@ class SupervisorOrchestrator:
 
                         logging.error(f"Traceback: {traceback.format_exc()}")
                         tool_result = f"Error: {error_msg}"
+                        # Log tool call error
+                        llm_log.log_tool_call(tool_name, arguments, tool_result)
 
                     # Handle None returns gracefully
                     if tool_result is None:
@@ -957,4 +1014,7 @@ class SupervisorOrchestrator:
             import traceback
 
             logging.error(f"❌ Orchestrator: Full traceback:\n{traceback.format_exc()}")
+            # Log error to LLM debug log (only if metrics was initialized)
+            if metrics is not None:
+                llm_log.log_request_error(metrics, e)
             return False
