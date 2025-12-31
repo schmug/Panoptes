@@ -32,7 +32,12 @@ const Dashboard = ({ sessions, onSelectSession }) => {
                 <span className={`status-badge ${session.status}`}>
                   {session.status === 'active' ? 'Running' : 'Finished'}
                 </span>
-                <span className="session-date">{session.id.split('_')[1] ? new Date(parseInt(session.id.split('_')[1]) * 1000).toLocaleString() : 'Unknown'}</span>
+                <span className="session-date">{(() => {
+                  const parts = session.id.split('_');
+                  const timestamp = parts.length > 1 ? parseInt(parts[1], 10) : null;
+                  const date = timestamp && !isNaN(timestamp) ? new Date(timestamp * 1000) : null;
+                  return date ? date.toLocaleString() : 'Unknown';
+                })()}</span>
               </div>
               <h4>{session.id}</h4>
               <div className="session-card-footer">
