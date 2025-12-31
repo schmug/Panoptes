@@ -404,10 +404,6 @@ struct SseEvent {
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
-struct ResponseCreated {}
-
-#[derive(Debug, Deserialize)]
 struct ResponseCompleted {
     id: String,
     usage: Option<ResponseCompletedUsage>,
