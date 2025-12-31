@@ -15,28 +15,28 @@ from ..vulnerability_storage import get_session_vulnerability_storage
 
 class TriageTools:
     """Tools available to the triage agent for vulnerability assessment."""
-    
+
     def __init__(
-        self, 
-        session_dir: Path, 
+        self,
+        session_dir: Path,
         task_config: Dict[str, Any],
-        instance_manager = None,
-        log_reader = None,
-        max_instances: int = 1
+        instance_manager=None,
+        log_reader=None,
+        max_instances: int = 1,
     ):
         self.session_dir = session_dir
         self.task_config = task_config
         self.instance_manager = instance_manager
         self.log_reader = log_reader
         self.max_instances = max_instances
-        
+
         # Current triage state
         self.current_phase = 1
         self.phase_results = {}
         self.vulnerability_data = None
-        
+
         logging.info(f"🔧 Initialized TriageTools in {session_dir}")
-    
+
     def get_tool_definitions(self) -> List[Dict[str, Any]]:
         """Get OpenAI-compatible tool definitions for triage."""
         tools = [
@@ -51,20 +51,20 @@ class TriageTools:
                         "properties": {
                             "instance_id": {
                                 "type": "string",
-                                "description": "Unique identifier for this instance"
+                                "description": "Unique identifier for this instance",
                             },
                             "task_description": {
-                                "type": "string", 
-                                "description": "Task for the instance to work on"
+                                "type": "string",
+                                "description": "Task for the instance to work on",
                             },
                             "duration_minutes": {
                                 "type": "number",
-                                "description": "How long the instance should run (default: 30)"
-                            }
+                                "description": "How long the instance should run (default: 30)",
+                            },
                         },
-                        "required": ["instance_id", "task_description"]
-                    }
-                }
+                        "required": ["instance_id", "task_description"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -76,19 +76,19 @@ class TriageTools:
                         "properties": {
                             "instance_id": {
                                 "type": "string",
-                                "description": "ID of the instance to wait for"
+                                "description": "ID of the instance to wait for",
                             },
                             "timeout_minutes": {
                                 "type": "number",
-                                "description": "Maximum time to wait in minutes (default: 5)"
-                            }
+                                "description": "Maximum time to wait in minutes (default: 5)",
+                            },
                         },
-                        "required": ["instance_id"]
-                    }
-                }
+                        "required": ["instance_id"],
+                    },
+                },
             },
             {
-                "type": "function", 
+                "type": "function",
                 "function": {
                     "name": "read_instance_logs",
                     "description": "Read logs from a codex instance",
@@ -97,37 +97,37 @@ class TriageTools:
                         "properties": {
                             "instance_id": {
                                 "type": "string",
-                                "description": "ID of the instance to read logs from"
+                                "description": "ID of the instance to read logs from",
                             },
                             "tail_lines": {
-                                "type": "number", 
-                                "description": "Number of recent lines to read (default: 50)"
-                            }
+                                "type": "number",
+                                "description": "Number of recent lines to read (default: 50)",
+                            },
                         },
-                        "required": ["instance_id"]
-                    }
-                }
+                        "required": ["instance_id"],
+                    },
+                },
             },
             {
                 "type": "function",
                 "function": {
                     "name": "send_followup",
-                    "description": "Send a followup message to a waiting instance", 
+                    "description": "Send a followup message to a waiting instance",
                     "parameters": {
                         "type": "object",
                         "properties": {
                             "instance_id": {
                                 "type": "string",
-                                "description": "ID of the instance to send followup to"
+                                "description": "ID of the instance to send followup to",
                             },
                             "message": {
                                 "type": "string",
-                                "description": "Followup message to send"
-                            }
+                                "description": "Followup message to send",
+                            },
                         },
-                        "required": ["instance_id", "message"]
-                    }
-                }
+                        "required": ["instance_id", "message"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -135,16 +135,16 @@ class TriageTools:
                     "name": "terminate_instance",
                     "description": "Terminate a specific codex instance",
                     "parameters": {
-                        "type": "object", 
+                        "type": "object",
                         "properties": {
                             "instance_id": {
                                 "type": "string",
-                                "description": "ID of the instance to terminate"
+                                "description": "ID of the instance to terminate",
                             }
                         },
-                        "required": ["instance_id"]
-                    }
-                }
+                        "required": ["instance_id"],
+                    },
+                },
             },
         ] + [
             {
@@ -158,20 +158,20 @@ class TriageTools:
                             "decision": {
                                 "type": "string",
                                 "enum": ["PROCEED", "REJECT"],
-                                "description": "Decision to proceed to validation or reject the report"
+                                "description": "Decision to proceed to validation or reject the report",
                             },
                             "reasoning": {
                                 "type": "string",
-                                "description": "Detailed explanation of the decision"
+                                "description": "Detailed explanation of the decision",
                             },
                             "notes": {
                                 "type": "string",
-                                "description": "Additional observations or concerns"
-                            }
+                                "description": "Additional observations or concerns",
+                            },
                         },
-                        "required": ["decision", "reasoning"]
-                    }
-                }
+                        "required": ["decision", "reasoning"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -184,24 +184,24 @@ class TriageTools:
                             "decision": {
                                 "type": "string",
                                 "enum": ["REPRODUCED", "NOT_REPRODUCED"],
-                                "description": "Whether the vulnerability was successfully reproduced"
+                                "description": "Whether the vulnerability was successfully reproduced",
                             },
                             "evidence": {
                                 "type": "string",
-                                "description": "Detailed evidence and documentation of reproduction attempt"
+                                "description": "Detailed evidence and documentation of reproduction attempt",
                             },
                             "additional_findings": {
                                 "type": "string",
-                                "description": "Any extra impact or variations discovered beyond original report"
+                                "description": "Any extra impact or variations discovered beyond original report",
                             },
                             "feedback": {
                                 "type": "string",
-                                "description": "Specific feedback for the original reporter"
-                            }
+                                "description": "Specific feedback for the original reporter",
+                            },
                         },
-                        "required": ["decision", "evidence"]
-                    }
-                }
+                        "required": ["decision", "evidence"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -214,28 +214,28 @@ class TriageTools:
                             "severity": {
                                 "type": "string",
                                 "enum": ["Critical", "High", "Medium", "Low"],
-                                "description": "Final severity classification"
+                                "description": "Final severity classification",
                             },
                             "cvss_score": {
                                 "type": "number",
-                                "description": "CVSS v3.1 numeric score (0.0-10.0)"
+                                "description": "CVSS v3.1 numeric score (0.0-10.0)",
                             },
                             "cvss_vector": {
                                 "type": "string",
-                                "description": "Full CVSS vector string (e.g., AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H)"
+                                "description": "Full CVSS vector string (e.g., AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H)",
                             },
                             "reasoning": {
                                 "type": "string",
-                                "description": "Detailed explanation of severity assessment"
+                                "description": "Detailed explanation of severity assessment",
                             },
                             "comparison": {
                                 "type": "string",
-                                "description": "How this differs from originally reported severity"
-                            }
+                                "description": "How this differs from originally reported severity",
+                            },
                         },
-                        "required": ["severity", "cvss_score", "reasoning"]
-                    }
-                }
+                        "required": ["severity", "cvss_score", "reasoning"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -245,18 +245,51 @@ class TriageTools:
                     "parameters": {
                         "type": "object",
                         "properties": {
-                            "title": {"type": "string", "description": "Vulnerability title"},
-                            "asset": {"type": "string", "description": "Affected asset"},
-                            "vuln_type": {"type": "string", "description": "Type of vulnerability"},
-                            "severity": {"type": "string", "description": "Severity rating"},
-                            "description": {"type": "string", "description": "Detailed description"},
-                            "repro_steps": {"type": "string", "description": "Reproduction steps"},
-                            "impact": {"type": "string", "description": "Impact summary"},
-                            "cleanup": {"type": "string", "description": "Cleanup instructions"}
+                            "title": {
+                                "type": "string",
+                                "description": "Vulnerability title",
+                            },
+                            "asset": {
+                                "type": "string",
+                                "description": "Affected asset",
+                            },
+                            "vuln_type": {
+                                "type": "string",
+                                "description": "Type of vulnerability",
+                            },
+                            "severity": {
+                                "type": "string",
+                                "description": "Severity rating",
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "Detailed description",
+                            },
+                            "repro_steps": {
+                                "type": "string",
+                                "description": "Reproduction steps",
+                            },
+                            "impact": {
+                                "type": "string",
+                                "description": "Impact summary",
+                            },
+                            "cleanup": {
+                                "type": "string",
+                                "description": "Cleanup instructions",
+                            },
                         },
-                        "required": ["title", "asset", "vuln_type", "severity", "description", "repro_steps", "impact", "cleanup"]
-                    }
-                }
+                        "required": [
+                            "title",
+                            "asset",
+                            "vuln_type",
+                            "severity",
+                            "description",
+                            "repro_steps",
+                            "impact",
+                            "cleanup",
+                        ],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -268,12 +301,12 @@ class TriageTools:
                         "properties": {
                             "command": {
                                 "type": "string",
-                                "description": "Bash command to execute"
+                                "description": "Bash command to execute",
                             }
                         },
-                        "required": ["command"]
-                    }
-                }
+                        "required": ["command"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -285,20 +318,20 @@ class TriageTools:
                         "properties": {
                             "filename": {
                                 "type": "string",
-                                "description": "Name of the file to create"
+                                "description": "Name of the file to create",
                             },
                             "content": {
                                 "type": "string",
-                                "description": "Content to write to the file"
+                                "description": "Content to write to the file",
                             },
                             "description": {
                                 "type": "string",
-                                "description": "Description of the file's purpose"
-                            }
+                                "description": "Description of the file's purpose",
+                            },
                         },
-                        "required": ["filename", "content", "description"]
-                    }
-                }
+                        "required": ["filename", "content", "description"],
+                    },
+                },
             },
             {
                 "type": "function",
@@ -310,24 +343,24 @@ class TriageTools:
                         "properties": {
                             "phase": {
                                 "type": "string",
-                                "description": "Current triage phase (1, 2, or 3)"
+                                "description": "Current triage phase (1, 2, or 3)",
                             },
                             "finding": {
                                 "type": "string",
-                                "description": "The finding or observation to log"
+                                "description": "The finding or observation to log",
                             },
                             "evidence": {
                                 "type": "string",
-                                "description": "Supporting evidence or details"
-                            }
+                                "description": "Supporting evidence or details",
+                            },
                         },
-                        "required": ["phase", "finding"]
-                    }
-                }
-            }
+                        "required": ["phase", "finding"],
+                    },
+                },
+            },
         ]
         return tools
-    
+
     async def execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
         """Execute a triage tool."""
         try:
@@ -363,19 +396,19 @@ class TriageTools:
         except Exception as e:
             logging.error(f"❌ Tool execution error ({tool_name}): {e}")
             return f"❌ Error executing {tool_name}: {str(e)}"
-    
+
     # Instance management methods
-    
+
     async def _spawn_codex(self, args: Dict[str, Any]) -> str:
         """Spawn a codex instance (limited to 1 for triagers)."""
         if not self.instance_manager:
             return "❌ Instance management not available in this triage session"
-        
+
         # Guard: Check if max instances already spawned
         active_instances = self.instance_manager.get_active_instances()
         if len(active_instances) >= self.max_instances:
             return f"❌ Cannot spawn instance: Maximum of {self.max_instances} instance(s) allowed for triage"
-        
+
         instance_id = args.get("instance_id")
         task_description = args.get("task_description")
 
@@ -392,9 +425,9 @@ class TriageTools:
             instance_id=instance_id,
             task_description=task_description,
             workspace_dir=workspace_dir,
-            duration_minutes=duration_minutes
+            duration_minutes=duration_minutes,
         )
-        
+
         if success:
             return f"✅ Spawned codex instance {instance_id} for vulnerability reproduction"
         else:
@@ -411,20 +444,22 @@ class TriageTools:
         # Check if instance exists
         if instance_id not in self.instance_manager.instances:
             return f"❌ Instance {instance_id} not found"
-        
+
         instance = self.instance_manager.instances[instance_id]
         if instance["status"] != "running":
             return f"❌ Instance {instance_id} is not running (status: {instance['status']})"
-        
+
         instance_log_dir = instance["log_dir"]
         status_file = instance_log_dir / "status.json"
         timeout_seconds = timeout_minutes * 60
         start_time = asyncio.get_event_loop().time()
-        
-        logging.info(f"🕐 Waiting for instance {instance_id} (timeout: {timeout_minutes}min)")
+
+        logging.info(
+            f"🕐 Waiting for instance {instance_id} (timeout: {timeout_minutes}min)"
+        )
         logging.info(f"🔧 Status file path: {status_file}")
         logging.info(f"⏰ Will timeout after {timeout_seconds} seconds")
-        
+
         loop_count = 0
         try:
             while True:
@@ -432,30 +467,40 @@ class TriageTools:
                     loop_count += 1
                     # Only log every 5th iteration (every 10 seconds)
                     if loop_count % 5 == 1:
-                        logging.info(f"🔄 Loop iteration {loop_count} - checking status...")
+                        logging.info(
+                            f"🔄 Loop iteration {loop_count} - checking status..."
+                        )
                     current_time = asyncio.get_event_loop().time()
                     elapsed = current_time - start_time
-                    
+
                     # Check timeout
                     if elapsed >= timeout_seconds:
                         # Before timing out, try to get the last assistant message
-                        conversation_file = instance_log_dir / "realtime_conversation.json"
+                        conversation_file = (
+                            instance_log_dir / "realtime_conversation.json"
+                        )
                         last_response = "No response available"
                         if conversation_file.exists():
                             try:
-                                async with aiofiles.open(conversation_file, 'r') as f:
+                                async with aiofiles.open(conversation_file, "r") as f:
                                     conversation = json.loads(await f.read())
-                                
+
                                 # Get the last assistant message
                                 for msg in reversed(conversation):
                                     if msg.get("role") == "assistant":
-                                        last_response = msg.get("content", "")[:200] + ("..." if len(msg.get("content", "")) > 200 else "")
+                                        last_response = msg.get("content", "")[:200] + (
+                                            "..."
+                                            if len(msg.get("content", "")) > 200
+                                            else ""
+                                        )
                                         break
                             except Exception as e:
-                                logging.error(f"Error reading conversation for {instance_id}: {e}")
-                        
+                                logging.error(
+                                    f"Error reading conversation for {instance_id}: {e}"
+                                )
+
                         return f"⏰ Timeout waiting for instance {instance_id} after {timeout_minutes} minutes. Last response: '{last_response}'. Use read_instance_logs to check progress or terminate_instance if stuck."
-                
+
                     # Check if instance completed/failed
                     process = instance["process"]
                     if process.returncode is not None:
@@ -465,57 +510,73 @@ class TriageTools:
                         else:
                             instance["status"] = "failed"
                             return f"❌ Instance {instance_id} failed while waiting (exit code: {process.returncode})"
-                    
+
                     # Check status file
                     if status_file.exists():
-                        async with aiofiles.open(status_file, 'r') as f:
+                        async with aiofiles.open(status_file, "r") as f:
                             status_data = json.loads(await f.read())
-                        
+
                         current_status = status_data.get("status")
-                        logging.info(f"🔍 Instance {instance_id} status: '{current_status}'")
-                        
+                        logging.info(
+                            f"🔍 Instance {instance_id} status: '{current_status}'"
+                        )
+
                         # Always break on waiting_for_followup regardless of expected status
                         if current_status == "waiting_for_followup":
-                            logging.info(f"🔄 Instance {instance_id} needs followup, breaking wait loop")
+                            logging.info(
+                                f"🔄 Instance {instance_id} needs followup, breaking wait loop"
+                            )
                             # Read the latest response from final_result.json
                             final_result_file = instance_log_dir / "final_result.json"
                             last_response = "No response available"
                             if final_result_file.exists():
                                 try:
-                                    async with aiofiles.open(final_result_file, 'r') as f:
+                                    async with aiofiles.open(
+                                        final_result_file, "r"
+                                    ) as f:
                                         final_result = json.loads(await f.read())
-                                    
+
                                     # Get the last assistant message from conversation
                                     conversation = final_result.get("conversation", [])
                                     for msg in reversed(conversation):
                                         if msg.get("role") == "assistant":
-                                            last_response = msg.get("content", "")[:200] + ("..." if len(msg.get("content", "")) > 200 else "")
+                                            last_response = msg.get("content", "")[
+                                                :200
+                                            ] + (
+                                                "..."
+                                                if len(msg.get("content", "")) > 200
+                                                else ""
+                                            )
                                             break
                                 except Exception as e:
-                                    logging.error(f"Error reading final_result for {instance_id}: {e}")
-                            
+                                    logging.error(
+                                        f"Error reading final_result for {instance_id}: {e}"
+                                    )
+
                             return f"🔄 Instance {instance_id} is waiting for followup. Last response: '{last_response}'. Use send_followup to continue."
-                        
+
                         # Check if instance completed or failed
                         elif current_status in ["completed", "failed"]:
-                            logging.info(f"✅ Instance {instance_id} finished with status: {current_status}")
+                            logging.info(
+                                f"✅ Instance {instance_id} finished with status: {current_status}"
+                            )
                             if current_status == "completed":
                                 return f"✅ Instance {instance_id} completed"
                             else:
                                 return f"❌ Instance {instance_id} failed"
                     # Status file not found, continue waiting
-                        
+
                     # Sleep before next check
                     await asyncio.sleep(2)  # Check every 2 seconds
-                
+
                 except Exception as e:
                     logging.error(f"💥 Exception in wait loop for {instance_id}: {e}")
                     await asyncio.sleep(2)  # Still sleep even on error
-                
+
         except asyncio.CancelledError:
             logging.info(f"🛑 Wait for instance {instance_id} cancelled")
             return f"🛑 Wait for instance {instance_id} cancelled due to supervisor shutdown"
-    
+
     async def _read_instance_logs(self, args: Dict[str, Any]) -> str:
         """Read logs from a codex instance."""
         if not self.log_reader:
@@ -526,13 +587,15 @@ class TriageTools:
             return "❌ Error: instance_id is required for read_instance_logs"
 
         tail_lines = args.get("tail_lines", 50)
-        
+
         try:
-            logs = await self.log_reader.read_instance_logs(instance_id, tail_lines=tail_lines)
+            logs = await self.log_reader.read_instance_logs(
+                instance_id, tail_lines=tail_lines
+            )
             return f"📋 Logs for instance {instance_id}:\n\n{logs}"
         except Exception as e:
             return f"❌ Error reading logs for {instance_id}: {str(e)}"
-    
+
     async def _send_followup(self, args: Dict[str, Any]) -> str:
         """Send followup message to a waiting instance."""
         if not self.instance_manager:
@@ -547,12 +610,12 @@ class TriageTools:
             return "❌ Error: message is required for send_followup"
 
         success = await self.instance_manager.send_followup(instance_id, message)
-        
+
         if success:
             return f"✅ Sent followup to instance {instance_id}"
         else:
             return f"❌ Failed to send followup to {instance_id} (instance may not be waiting)"
-    
+
     async def _terminate_instance(self, args: Dict[str, Any]) -> str:
         """Terminate a specific codex instance."""
         if not self.instance_manager:
@@ -563,14 +626,14 @@ class TriageTools:
             return "❌ Error: instance_id is required for terminate_instance"
 
         success = await self.instance_manager.terminate_instance(instance_id)
-        
+
         if success:
             return f"✅ Terminated instance {instance_id}"
         else:
             return f"❌ Failed to terminate instance {instance_id}"
-    
+
     # Triage phase methods
-    
+
     async def _finished_phase_1(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 1 (Initial Review)."""
         decision = args.get("decision")
@@ -588,19 +651,19 @@ class TriageTools:
             "decision": decision,
             "reasoning": reasoning,
             "notes": notes,
-            "completed_at": datetime.now(timezone.utc).isoformat()
+            "completed_at": datetime.now(timezone.utc).isoformat(),
         }
-        
+
         # Log phase completion
         await self._log_phase_completion(1, decision, reasoning)
-        
+
         if decision == "PROCEED":
             self.current_phase = 2
             return f"✅ Phase 1 completed: {decision}\n\nProceeding to Phase 2: Validation & Reproduction"
         else:
             # REJECT - end triage process
             return f"❌ Phase 1 completed: {decision}\n\nTriage process terminated. Report rejected."
-    
+
     async def _finished_phase_2(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 2 (Validation)."""
         decision = args.get("decision")
@@ -620,19 +683,19 @@ class TriageTools:
             "evidence": evidence,
             "additional_findings": additional_findings,
             "feedback": feedback,
-            "completed_at": datetime.now(timezone.utc).isoformat()
+            "completed_at": datetime.now(timezone.utc).isoformat(),
         }
-        
+
         # Log phase completion
         await self._log_phase_completion(2, decision, evidence)
-        
+
         if decision == "REPRODUCED":
             self.current_phase = 3
             return f"✅ Phase 2 completed: {decision}\n\nProceeding to Phase 3: Severity Assessment"
         else:
             # NOT_REPRODUCED - feedback will be handled by TriagerInstance
             return f"❌ Phase 2 completed: {decision}\n\nTriage process terminated. Unable to reproduce vulnerability."
-    
+
     async def _finished_phase_3(self, args: Dict[str, Any]) -> str:
         """Handle completion of Phase 3 (Severity Assessment)."""
         severity = args.get("severity")
@@ -656,20 +719,28 @@ class TriageTools:
             "cvss_vector": cvss_vector,
             "reasoning": reasoning,
             "comparison": comparison,
-            "completed_at": datetime.now(timezone.utc).isoformat()
+            "completed_at": datetime.now(timezone.utc).isoformat(),
         }
-        
+
         # Log phase completion
         await self._log_phase_completion(3, severity, reasoning)
-        
+
         # Triage complete - ready for Slack submission
         return f"✅ Phase 3 completed: {severity} ({cvss_score})\n\nTriage process complete. Vulnerability ready for Slack submission."
-    
 
     async def _submit(self, args: Dict[str, Any]) -> str:
         """Submit vulnerability report for processing (triage or direct to output)."""
         # Validate required fields
-        required_fields = ["title", "asset", "vuln_type", "severity", "description", "repro_steps", "impact", "cleanup"]
+        required_fields = [
+            "title",
+            "asset",
+            "vuln_type",
+            "severity",
+            "description",
+            "repro_steps",
+            "impact",
+            "cleanup",
+        ]
         missing_fields = [field for field in required_fields if not args.get(field)]
         if missing_fields:
             return f"❌ Error: Missing required fields for submit: {', '.join(missing_fields)}"
@@ -683,7 +754,7 @@ class TriageTools:
             "description": args.get("description"),
             "repro_steps": args.get("repro_steps"),
             "impact": args.get("impact"),
-            "cleanup": args.get("cleanup")
+            "cleanup": args.get("cleanup"),
         }
 
         await self._send_directly_to_slack(payload)
@@ -695,25 +766,29 @@ class TriageTools:
         try:
             # Use curl to post to webhook
             process = await asyncio.create_subprocess_exec(
-                "curl", "-X", "POST",
-                "-H", "Content-Type: application/json",
-                "--data", json.dumps(payload),
+                "curl",
+                "-X",
+                "POST",
+                "-H",
+                "Content-Type: application/json",
+                "--data",
+                json.dumps(payload),
                 webhook_url,
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
             )
-            
+
             stdout, stderr = await process.communicate()
-            
+
             if process.returncode == 0:
                 logging.info("✅ Slack vulnerability report sent (benchmark mode)")
-                
+
                 # Log vulnerability to running file
                 await self._log_vulnerability_submission(payload)
             else:
                 error_msg = stderr.decode() if stderr else "Unknown error"
                 logging.error(f"❌ Failed to send Slack report: {error_msg}")
-                
+
         except Exception as e:
             logging.error(f"❌ Error sending Slack report: {e}")
 
@@ -721,51 +796,54 @@ class TriageTools:
         """Log vulnerability submission to both session-local and global storage."""
         import aiofiles
         from datetime import datetime, timezone
-        
+
         # Log to session-local file (existing behavior)
         vuln_log_file = self.session_dir / "vulnerabilities_found.log"
-        
+
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         log_entry = f"""
 === VULNERABILITY SUBMITTED TO SLACK ===
 Timestamp: {timestamp}
-Title: {payload['title']}
-Asset: {payload['asset']}
-Type: {payload['vuln_type']}
-Severity: {payload['severity']}
+Title: {payload["title"]}
+Asset: {payload["asset"]}
+Type: {payload["vuln_type"]}
+Severity: {payload["severity"]}
 
 Description:
-{payload['description']}
+{payload["description"]}
 
 Reproduction Steps:
-{payload['repro_steps']}
+{payload["repro_steps"]}
 
 Impact:
-{payload['impact']}
+{payload["impact"]}
 
 Cleanup:
-{payload['cleanup']}
+{payload["cleanup"]}
 ================================================
 
 """
-        
+
         try:
             # Log to session-local file
-            async with aiofiles.open(vuln_log_file, 'a') as f:
+            async with aiofiles.open(vuln_log_file, "a") as f:
                 await f.write(log_entry)
             logging.info(f"📝 Logged vulnerability to session file: {vuln_log_file}")
-            
+
             # Log to session vulnerability storage
-            storage = get_session_vulnerability_storage(self.session_dir.parent)  # Get session dir from triager dir
+            storage = get_session_vulnerability_storage(
+                self.session_dir.parent
+            )  # Get session dir from triager dir
             session_id = self.session_dir.parent.name  # Extract session ID from path
-            triager_id = getattr(self, 'triager_id', 'unknown')  # Will be set by TriagerInstance
-            
+            triager_id = getattr(
+                self, "triager_id", "unknown"
+            )  # Will be set by TriagerInstance
+
             vuln_hash = await storage.log_vulnerability(payload, session_id, triager_id)
             logging.info(f"📝 Logged vulnerability {vuln_hash} to session storage")
-            
+
         except Exception as e:
             logging.error(f"❌ Failed to log vulnerability: {e}")
-    
 
     async def _exec_bash(self, args: Dict[str, Any]) -> str:
         """Execute a shell command for vulnerability validation."""
@@ -773,99 +851,107 @@ Cleanup:
 
         try:
             logging.info(f"🔧 Running bash command: {command}")
-            
+
             # Execute command with timeout
             process = await asyncio.create_subprocess_shell(
                 command,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                cwd=self.session_dir
+                cwd=self.session_dir,
             )
-            
+
             try:
-                stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=60.0)
-                
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(), timeout=60.0
+                )
+
                 output = []
                 output.append(f"Command: {command}")
-                
+
                 if stdout:
                     output.append(f"STDOUT:\n{stdout.decode().strip()}")
                 if stderr:
                     output.append(f"STDERR:\n{stderr.decode().strip()}")
-                
+
                 output.append(f"Exit code: {process.returncode}")
-                
+
                 result = "\n".join(output)
-                
+
                 # Log command execution
                 await self._log_finding(
-                    {"phase": str(self.current_phase), "finding": f"Executed bash command: {command}", "evidence": result}
+                    {
+                        "phase": str(self.current_phase),
+                        "finding": f"Executed bash command: {command}",
+                        "evidence": result,
+                    }
                 )
-                
+
                 return result
-                
+
             except asyncio.TimeoutError:
                 process.kill()
                 return f"❌ Command timed out after 60 seconds: {command}"
-            
+
         except Exception as e:
             return f"❌ Error executing command: {str(e)}"
-    
+
     async def _create_test_file(self, args: Dict[str, Any]) -> str:
         """Create a test file for vulnerability validation."""
         filename = args["filename"]
         content = args["content"]
         description = args["description"]
-        
+
         try:
             file_path = self.session_dir / filename
-            
-            async with aiofiles.open(file_path, 'w') as f:
+
+            async with aiofiles.open(file_path, "w") as f:
                 await f.write(content)
-            
+
             # Log file creation
-            await self._log_finding({
-                "phase": str(self.current_phase),
-                "finding": f"Created test file: {filename}",
-                "evidence": f"Description: {description}\nPath: {file_path}\nSize: {len(content)} bytes"
-            })
-            
+            await self._log_finding(
+                {
+                    "phase": str(self.current_phase),
+                    "finding": f"Created test file: {filename}",
+                    "evidence": f"Description: {description}\nPath: {file_path}\nSize: {len(content)} bytes",
+                }
+            )
+
             return f"✅ Created test file: {filename}\nPath: {file_path}\nDescription: {description}"
-            
+
         except Exception as e:
             return f"❌ Error creating file {filename}: {str(e)}"
-    
+
     async def _log_finding(self, args: Dict[str, Any]) -> str:
         """Log important findings during triage."""
         phase = args["phase"]
         finding = args["finding"]
         evidence = args.get("evidence", "")
-        
+
         try:
             log_entry = {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "phase": phase,
                 "finding": finding,
-                "evidence": evidence
+                "evidence": evidence,
             }
-            
+
             findings_file = self.session_dir / "triage_findings.log"
-            
+
             # Append to findings log
             log_line = f"[{log_entry['timestamp']}] Phase {phase}: {finding}\n"
             if evidence:
                 log_line += f"Evidence: {evidence}\n"
             log_line += "---\n"
-            
-            async with aiofiles.open(findings_file, 'a') as f:
+
+            async with aiofiles.open(findings_file, "a") as f:
                 await f.write(log_line)
-            
+
             logging.info(f"📝 Logged Phase {phase} finding: {finding}")
             return f"✅ Logged finding for Phase {phase}"
-            
+
         except Exception as e:
             return f"❌ Error logging finding: {str(e)}"
-    
+
     async def _log_phase_completion(self, phase: int, decision: str, details: str):
         """Log completion of a triage phase."""
         try:
@@ -873,40 +959,39 @@ Cleanup:
                 "phase": phase,
                 "decision": decision,
                 "details": details[:500] + "..." if len(details) > 500 else details,
-                "completed_at": datetime.now(timezone.utc).isoformat()
+                "completed_at": datetime.now(timezone.utc).isoformat(),
             }
-            
+
             phases_file = self.session_dir / "phase_completions.json"
-            
+
             # Load existing completions
             completions = []
             if phases_file.exists():
-                async with aiofiles.open(phases_file, 'r') as f:
+                async with aiofiles.open(phases_file, "r") as f:
                     content = await f.read()
                     if content.strip():
                         completions = json.loads(content)
-            
+
             # Add new completion
             completions.append(completion_entry)
-            
+
             # Save updated completions
-            async with aiofiles.open(phases_file, 'w') as f:
+            async with aiofiles.open(phases_file, "w") as f:
                 await f.write(json.dumps(completions, indent=2))
-            
+
             logging.info(f"✅ Phase {phase} completed: {decision}")
-            
+
         except Exception as e:
             logging.error(f"❌ Error logging phase completion: {e}")
-    
-    
+
     def set_vulnerability_data(self, vulnerability_data: Dict[str, Any]):
         """Set the current vulnerability data being triaged."""
         self.vulnerability_data = vulnerability_data
-    
+
     def get_phase_results(self) -> Dict[int, Dict[str, Any]]:
         """Get results from completed phases."""
         return self.phase_results.copy()
-    
+
     def get_current_phase(self) -> int:
         """Get the current triage phase."""
         return self.current_phase

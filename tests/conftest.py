@@ -1,6 +1,7 @@
 """
 Shared pytest fixtures for the Panoptes test suite.
 """
+
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 
@@ -8,6 +9,7 @@ from unittest.mock import MagicMock, AsyncMock
 # ============================================================================
 # Directory Fixtures
 # ============================================================================
+
 
 @pytest.fixture
 def temp_dir(tmp_path):
@@ -28,6 +30,7 @@ def sample_session_dir(tmp_path):
 # Configuration Fixtures
 # ============================================================================
 
+
 @pytest.fixture
 def sample_config():
     """Provide a minimal valid task configuration."""
@@ -35,9 +38,7 @@ def sample_config():
         "instructions": "Test task instructions",
         "filepath": None,
         "flag_pattern": None,
-        "submission_config": {
-            "type": "ctf"
-        }
+        "submission_config": {"type": "ctf"},
     }
 
 
@@ -50,14 +51,15 @@ def sample_ctf_config():
         "flag_pattern": r"FLAG\{[a-zA-Z0-9_]+\}",
         "submission_config": {
             "type": "ctf",
-            "flag_url": "http://localhost:8080/submit"
-        }
+            "flag_url": "http://localhost:8080/submit",
+        },
     }
 
 
 # ============================================================================
 # Mock Fixtures
 # ============================================================================
+
 
 @pytest.fixture
 def mock_openai_client(mocker):
@@ -91,17 +93,20 @@ def mock_llm_response():
 # API Test Fixtures
 # ============================================================================
 
+
 @pytest.fixture
 def api_client():
     """Create a FastAPI TestClient for API testing."""
     from fastapi.testclient import TestClient
     from supervisor.api.main import app
+
     return TestClient(app)
 
 
 # ============================================================================
 # Environment Fixtures
 # ============================================================================
+
 
 @pytest.fixture
 def clean_env(monkeypatch):

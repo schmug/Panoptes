@@ -9,7 +9,9 @@ from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
 
 
-def setup_session_logging(session_dir: Path, verbose: bool = False) -> logging.FileHandler:
+def setup_session_logging(
+    session_dir: Path, verbose: bool = False
+) -> logging.FileHandler:
     """Setup file logging for a session. Returns the handler so it can be removed later."""
     log_file = session_dir / "supervisor.log"
     level = logging.DEBUG if verbose else logging.INFO
@@ -17,7 +19,9 @@ def setup_session_logging(session_dir: Path, verbose: bool = False) -> logging.F
     # Create a file handler for this session
     file_handler = logging.FileHandler(log_file)
     file_handler.setLevel(level)
-    file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+    file_handler.setFormatter(
+        logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+    )
 
     # Add handler to root logger
     root_logger = logging.getLogger()
@@ -41,13 +45,24 @@ class SupervisorRegistry:
     def _generate_session_id(self) -> str:
         return f"session_{int(datetime.now(timezone.utc).timestamp())}"
 
-    async def start_session(self, config: Optional[Dict[str, Any]] = None, duration: int = 60, model: Optional[str] = None, 
-                           skip_todos: bool = False, benchmark_mode: bool = False, 
-                           use_prompt_generation: bool = False, resume_id: Optional[str] = None,
-                           verbose: bool = False, codex_binary: str = "./codex-rs/target/release/codex",
-                           finish_on_submit: bool = False, working_hours_start: int = 9,
-                           working_hours_end: int = 17, working_hours_timezone: str = "US/Pacific",
-                           openai_key: Optional[str] = None, openrouter_key: Optional[str] = None) -> str:
+    async def start_session(
+        self,
+        config: Optional[Dict[str, Any]] = None,
+        duration: int = 60,
+        model: Optional[str] = None,
+        skip_todos: bool = False,
+        benchmark_mode: bool = False,
+        use_prompt_generation: bool = False,
+        resume_id: Optional[str] = None,
+        verbose: bool = False,
+        codex_binary: str = "./codex-rs/target/release/codex",
+        finish_on_submit: bool = False,
+        working_hours_start: int = 9,
+        working_hours_end: int = 17,
+        working_hours_timezone: str = "US/Pacific",
+        openai_key: Optional[str] = None,
+        openrouter_key: Optional[str] = None,
+    ) -> str:
         if resume_id:
             session_id = resume_id
             session_dir = self.logs_dir / f"supervisor_{session_id}"
@@ -56,23 +71,24 @@ class SupervisorRegistry:
                 session_dir = Path(resume_id)
                 if not session_dir.exists():
                     raise ValueError(f"Resume directory not found: {resume_id}")
-            
+
             # Load config from resume dir if not provided
             if not config:
                 metadata_file = session_dir / "session_metadata.json"
                 if metadata_file.exists():
                     import json
-                    with open(metadata_file, 'r') as f:
+
+                    with open(metadata_file, "r") as f:
                         meta = json.load(f)
                         config = meta.get("task_config")
-                
+
                 if not config:
                     # Fallback to looking for yaml
                     configs = list(session_dir.glob("*.yaml"))
                     if configs:
-                        with open(configs[0], 'r') as f:
+                        with open(configs[0], "r") as f:
                             config = yaml.safe_load(f)
-            
+
             if not config:
                 raise ValueError("Could not find configuration for session resumption")
 
@@ -92,12 +108,21 @@ class SupervisorRegistry:
         self.log_handlers[session_id] = file_handler
 
         # Filter out empty strings - treat them as None
-        openrouter_key = openrouter_key if openrouter_key and openrouter_key.strip() else None
+        openrouter_key = (
+            openrouter_key if openrouter_key and openrouter_key.strip() else None
+        )
         openai_key = openai_key if openai_key and openai_key.strip() else None
 
-        api_key = openrouter_key or openai_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        api_key = (
+            openrouter_key
+            or openai_key
+            or os.getenv("OPENROUTER_API_KEY")
+            or os.getenv("OPENAI_API_KEY")
+        )
         if not api_key or not api_key.strip():
-            raise ValueError("API key not found (provide in request or set environment variables)")
+            raise ValueError(
+                "API key not found (provide in request or set environment variables)"
+            )
 
         if not model:
             if openrouter_key or os.getenv("OPENROUTER_API_KEY"):
@@ -112,7 +137,9 @@ class SupervisorRegistry:
                 config_content = yaml.dump(config, default_flow_style=False)
                 use_openrouter = bool(openrouter_key or os.getenv("OPENROUTER_API_KEY"))
                 todo_generator = TodoGenerator(api_key, use_openrouter)
-                initial_todos = await todo_generator.generate_todos_from_config(config_content)
+                initial_todos = await todo_generator.generate_todos_from_config(
+                    config_content
+                )
                 await todo_generator.save_todos_to_file(initial_todos, todo_file)
             except Exception as e:
                 logging.error(f"Failed to generate initial TODOs for {session_id}: {e}")
@@ -134,37 +161,35 @@ class SupervisorRegistry:
             working_hours_end=working_hours_end,
             working_hours_timezone=working_hours_timezone,
             api_key=api_key,
-            use_openrouter=use_openrouter
+            use_openrouter=use_openrouter,
         )
 
         self.sessions[session_id] = orchestrator
         task = asyncio.create_task(orchestrator.run_loop())
         self.background_tasks[session_id] = task
-        
+
         return session_id
 
     def list_sessions(self) -> List[Dict[str, Any]]:
         result = []
         # First add active sessions from memory
         for session_id, orchestrator in self.sessions.items():
-            result.append({
-                "id": session_id,
-                "status": "active" if orchestrator.running else "finished",
-                "dir": str(orchestrator.session_dir),
-                "model": orchestrator.supervisor_model,
-                "duration": orchestrator.duration_minutes
-            })
-        
+            result.append(
+                {
+                    "id": session_id,
+                    "status": "active" if orchestrator.running else "finished",
+                    "dir": str(orchestrator.session_dir),
+                    "model": orchestrator.supervisor_model,
+                    "duration": orchestrator.duration_minutes,
+                }
+            )
+
         # Then scan logs directory for other sessions
         for item in self.logs_dir.iterdir():
             if item.is_dir() and item.name.startswith("supervisor_session_"):
                 sid = item.name.replace("supervisor_", "")
                 if sid not in self.sessions:
-                    result.append({
-                        "id": sid,
-                        "status": "off-line",
-                        "dir": str(item)
-                    })
+                    result.append({"id": sid, "status": "off-line", "dir": str(item)})
         return result
 
     def get_session(self, session_id: str) -> Optional[SupervisorOrchestrator]:
@@ -189,5 +214,6 @@ class SupervisorRegistry:
                 handler.close()
                 logging.getLogger().removeHandler(handler)
                 del self.log_handlers[session_id]
+
 
 registry = SupervisorRegistry()

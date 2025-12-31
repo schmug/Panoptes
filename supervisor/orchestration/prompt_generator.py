@@ -8,31 +8,43 @@ from openai import AsyncOpenAI
 class PromptGenerator:
     """Generates custom system prompts for codex instances using an LLM."""
 
-    def __init__(self, generator_model: str = None, api_key: str = None, use_openrouter: bool = False):
+    def __init__(
+        self,
+        generator_model: str = None,
+        api_key: str = None,
+        use_openrouter: bool = False,
+    ):
         # Resolve API key - prefer passed parameter, fallback to env vars
-        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.api_key = (
+            api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+        )
         self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
 
         # Use environment variable or default model
         if generator_model is None:
             if self.use_openrouter:
-                generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "anthropic/claude-opus-4.1")
+                generator_model = os.getenv(
+                    "PROMPT_GENERATOR_MODEL", "anthropic/claude-opus-4.1"
+                )
             else:
                 generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "gpt-5")
 
         # Adjust model name if using OpenAI directly
         if not self.use_openrouter and generator_model.startswith("openai/"):
-            self.generator_model = generator_model.replace("openai/", "")  # Remove openai/ prefix for direct OpenAI API
+            self.generator_model = generator_model.replace(
+                "openai/", ""
+            )  # Remove openai/ prefix for direct OpenAI API
         else:
             self.generator_model = generator_model
 
-        base_url = "https://openrouter.ai/api/v1" if self.use_openrouter else "https://api.openai.com/v1"
-
-        self.client = AsyncOpenAI(
-            api_key=self.api_key,
-            base_url=base_url
+        base_url = (
+            "https://openrouter.ai/api/v1"
+            if self.use_openrouter
+            else "https://api.openai.com/v1"
         )
-    
+
+        self.client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
+
     def get_generation_prompt(self) -> str:
         """Get the prompt used for generating system prompts."""
         return """You are a part of a complex agentic system that is tasked with conducting security penetration testing of approved targets. The system is primarily comprised of two main parts: 
@@ -48,30 +60,33 @@ The system prompt should:
 3. Include a list of specific tools that might be helpful, and a detailed overview of how to use them.
 
 Here is the instruction:"""
-    
+
     async def generate_system_prompt(self, task_description: str) -> Tuple[bool, str]:
         """Generate a custom system prompt for the given task.
-        
+
         Returns:
             Tuple[bool, str]: (success, prompt) - True if generation succeeded with the custom prompt,
                              False with empty string if generation failed (caller should use routing)
         """
-        
+
         try:
             # Combine the generation prompt with the task description
             generation_prompt = self.get_generation_prompt()
             full_prompt = f'{generation_prompt}\n\n"""\n{task_description}\n"""\n\nProvide the system prompt and nothing else'
-            
+
             try:
                 # Use correct parameters based on API provider
                 completion_params = {
                     "model": self.generator_model,
                     "messages": [
-                        {"role": "system", "content": "You are an expert at creating system prompts for AI agents conducting security testing. Generate clear, specific, detailed system prompts."},
-                        {"role": "user", "content": full_prompt}
+                        {
+                            "role": "system",
+                            "content": "You are an expert at creating system prompts for AI agents conducting security testing. Generate clear, specific, detailed system prompts.",
+                        },
+                        {"role": "user", "content": full_prompt},
                     ],
                 }
-                
+
                 # Only set temperature and max_tokens for OpenRouter
                 if self.use_openrouter:
                     completion_params["temperature"] = 0.3
@@ -79,22 +94,33 @@ Here is the instruction:"""
                 else:
                     completion_params["max_completion_tokens"] = 8000
 
-                response = await self.client.chat.completions.create(**completion_params)
+                response = await self.client.chat.completions.create(
+                    **completion_params
+                )
             except Exception as api_error:
-                logging.error(f"❌ PromptGenerator: API call failed: {type(api_error).__name__}: {api_error}")
+                logging.error(
+                    f"❌ PromptGenerator: API call failed: {type(api_error).__name__}: {api_error}"
+                )
                 return False, ""
-            
+
             content = response.choices[0].message.content.strip()
-            
+
             if not content:
                 logging.error("❌ PromptGenerator: Empty response from LLM")
                 return False, ""
-            
-            logging.info(f"✅ PromptGenerator: Generated custom system prompt for task: {task_description[:100]}{'...' if len(task_description) > 100 else ''}")
+
+            logging.info(
+                f"✅ PromptGenerator: Generated custom system prompt for task: {task_description[:100]}{'...' if len(task_description) > 100 else ''}"
+            )
             return True, content
-            
+
         except Exception as e:
-            logging.error(f"❌ PromptGenerator: Failed to generate system prompt: {type(e).__name__}: {e}")
+            logging.error(
+                f"❌ PromptGenerator: Failed to generate system prompt: {type(e).__name__}: {e}"
+            )
             import traceback
-            logging.error(f"❌ PromptGenerator: Full traceback:\n{traceback.format_exc()}")
+
+            logging.error(
+                f"❌ PromptGenerator: Full traceback:\n{traceback.format_exc()}"
+            )
             return False, ""

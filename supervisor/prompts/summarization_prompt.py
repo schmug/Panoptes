@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Unified summarization prompt for supervisor conversations."""
 
+
 def get_summarization_prompt(context: str) -> str:
     """Generate the summarization prompt used for both rolling context and continuation summaries."""
-    
+
     return f"""You are a context summarization expert. You will be provided with a conversation between a user and an assistant. We will call the assistant the "supervisor". Your goal is to create an extremely accurate and detailed summary of all of the actions taken by the supervisor, and the results of those actions.
 
 PRESERVE THESE ELEMENTS:

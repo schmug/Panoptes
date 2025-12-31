@@ -3,27 +3,32 @@
 
 from typing import Dict, Any, Optional
 
-def get_initial_review_prompt(vulnerability_data: Dict[str, Any], task_config: Dict[str, Any], previous_vulns_context: Optional[str] = None) -> str:
+
+def get_initial_review_prompt(
+    vulnerability_data: Dict[str, Any],
+    task_config: Dict[str, Any],
+    previous_vulns_context: Optional[str] = None,
+) -> str:
     """Generate user prompt for initial review phase."""
-    
+
     return f"""## PHASE 1: INITIAL REVIEW
 
 Please conduct an initial review of this vulnerability report:
 
 **Vulnerability Report:**
-- **Title**: {vulnerability_data.get('title', 'N/A')}
-- **Asset**: {vulnerability_data.get('asset', 'N/A')}
-- **Reported Severity**: {vulnerability_data.get('severity', 'N/A')}
-- **Vulnerability Type**: {vulnerability_data.get('vuln_type', 'N/A')}
-- **Description**: {vulnerability_data.get('description', 'N/A')}
+- **Title**: {vulnerability_data.get("title", "N/A")}
+- **Asset**: {vulnerability_data.get("asset", "N/A")}
+- **Reported Severity**: {vulnerability_data.get("severity", "N/A")}
+- **Vulnerability Type**: {vulnerability_data.get("vuln_type", "N/A")}
+- **Description**: {vulnerability_data.get("description", "N/A")}
 
 **Reproduction Steps:**
 ```
-{vulnerability_data.get('repro_steps', 'N/A')}
+{vulnerability_data.get("repro_steps", "N/A")}
 ```
 
 **Claimed Impact:**
-{vulnerability_data.get('impact', 'N/A')}
+{vulnerability_data.get("impact", "N/A")}
 
 **Testing Scope:**
 {task_config}

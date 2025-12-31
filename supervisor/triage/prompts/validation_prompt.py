@@ -3,14 +3,17 @@
 
 from typing import Dict, Any
 
-def get_validation_prompt(vulnerability_data: Dict[str, Any], phase1_result: Dict[str, Any]) -> str:
+
+def get_validation_prompt(
+    vulnerability_data: Dict[str, Any], phase1_result: Dict[str, Any]
+) -> str:
     """Generate user prompt for validation/reproduction phase."""
-    
+
     return f"""## PHASE 2: VALIDATION & REPRODUCTION
 
 You have approved this vulnerability for reproduction in Phase 1. Now your goal is to reproduce the vulnerability by following the provided steps:
 
-{vulnerability_data.get('repro_steps', 'N/A')}
+{vulnerability_data.get("repro_steps", "N/A")}
 
 You are provided with the ability to spawn a subagent that will help you reproduce the vulnerability. Your task is largely to coordinate with the subagent, and to provide it with the necessary information to reproduce the vulnerability. Here is how you should utilize the subagent:
 

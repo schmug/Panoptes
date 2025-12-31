@@ -32,6 +32,7 @@ dev-dependencies = [
     "pytest-cov>=4.0.0",
     "pytest-mock>=3.10.0",
     "ruff>=0.14.10",
+    "types-aiofiles>=25.1.0.20251011",
 ]
 
 [tool.pytest.ini_options]
@@ -40,3 +41,20 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 python_functions = "test_*"
 addopts = "-v --tb=short"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = false
+warn_unused_ignores = true
+no_implicit_optional = false
+ignore_missing_imports = false
+check_untyped_defs = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+# Ignore errors in existing code for gradual adoption
+[[tool.mypy.overrides]]
+module = [
+    "supervisor.*",
+    "tests.*",
+]
+ignore_errors = true

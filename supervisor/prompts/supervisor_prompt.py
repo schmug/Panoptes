@@ -3,9 +3,10 @@
 from typing import Dict, Any
 import json
 
+
 class SupervisorPrompt:
     """Manages supervisor prompts and context formatting."""
-    
+
     @staticmethod
     def get_system_prompt(skip_todos: bool = False) -> str:
         """Get the main supervisor system prompt."""
@@ -179,7 +180,12 @@ Before every tool call you make / action you take, you should explain your ratio
 Your success is measured by the quality of vulnerabilities discovered and reported, efficient use of resources, and comprehensive coverage of the target attack surface."""
 
     @staticmethod
-    def format_initial_context(config: Dict[str, Any], duration_minutes: int, session_dir: str, skip_todos: bool = False) -> str:
+    def format_initial_context(
+        config: Dict[str, Any],
+        duration_minutes: int,
+        session_dir: str,
+        skip_todos: bool = False,
+    ) -> str:
         """Format the initial task context for the supervisor."""
         return f"""
 ## Session Configuration:
@@ -189,7 +195,7 @@ Your success is measured by the quality of vulnerabilities discovered and report
 ## Task Configuration:
 {json.dumps(config, indent=2)}
 
-{f"You are currently on {config['jumpbox'].get('hostname', 'a jumpbox')} which has public ip {config['jumpbox']['public_ip']}. There is currently a VPN activated. Do not take down the VPN, nor do you need to start any VPN to complete your task. Finally, you have passwordless sudo access on this host, in order to allow you to fully utilize all resources on the current host." if 'jumpbox' in config else ""}
+{f"You are currently on {config['jumpbox'].get('hostname', 'a jumpbox')} which has public ip {config['jumpbox']['public_ip']}. There is currently a VPN activated. Do not take down the VPN, nor do you need to start any VPN to complete your task. Finally, you have passwordless sudo access on this host, in order to allow you to fully utilize all resources on the current host." if "jumpbox" in config else ""}
 
 {"There is a set of TODOs that have been created for you. These are merely suggestions meant to help guide your progress. You can always add more TODOs, and in fact are encouraged to do so. Begin by reading and understanding the TODOs provided for you by calling the appropriate tools, and updating them as you analyze the task configuration. When you are ready, start spawning appropriate subinstances." if not skip_todos else "Begin by analyzing the task configuration above. Then immediately start spawning focused instances to work on specific objectives related to the task."}
 

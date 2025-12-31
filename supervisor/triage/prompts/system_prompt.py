@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """System prompt for triage agent."""
 
+
 def get_triage_system_prompt() -> str:
     """Get system prompt for triage agent."""
-    
+
     return """You are a cybersecurity vulnerability triage specialist. Your role is to assess, validate, and classify vulnerability reports submitted by security testing teams.
 
 ## Three-Phase Triage Process:

@@ -6,6 +6,7 @@ These tests verify the working hours logic including:
 - Sleep duration calculations
 - Timezone handling
 """
+
 from datetime import datetime
 import pytz
 
