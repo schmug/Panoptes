@@ -6,31 +6,11 @@ on:
   pull_request:
     branches: [main]
 
-# Required for dorny/paths-filter to access PR files
-permissions:
-  contents: read
-  pull-requests: read
-
 env:
   PYTHON_VERSION: "3.11"
   NODE_VERSION: "20"
 
 jobs:
-  # Detect which paths changed for conditional jobs
-  changes:
-    name: Detect Changes
-    runs-on: ubuntu-latest
-    outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            rust:
-              - 'codex-rs/**'
-
   # Fast checks first - fail fast
   lint:
     name: Lint
@@ -91,8 +71,6 @@ jobs:
 
   rust:
     name: Rust Build & Lint
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -138,24 +116,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: dashboard/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: dashboard/pnpm-lock.yaml
 
       - name: Install dependencies
         working-directory: dashboard
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
         working-directory: dashboard
-        run: npm run lint
+        run: pnpm run lint
 
       - name: Build
         working-directory: dashboard
-        run: npm run build
+        run: pnpm run build
 
   # Summary job that depends on all others - for branch protection
   ci-success:
@@ -169,7 +152,7 @@ jobs:
           if [[ "${{ needs.lint.result }}" != "success" ]] || \
              [[ "${{ needs.typecheck.result }}" != "success" ]] || \
              [[ "${{ needs.test.result }}" != "success" ]] || \
-             [[ "${{ needs.rust.result }}" != "success" && "${{ needs.rust.result }}" != "skipped" ]] || \
+             [[ "${{ needs.rust.result }}" != "success" ]] || \
              [[ "${{ needs.dashboard.result }}" != "success" ]]; then
             echo "One or more jobs failed"
             exit 1

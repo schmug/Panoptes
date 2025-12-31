@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2, Key } from 'lucide-react';
+import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
 import Dashboard from './components/Dashboard';
@@ -8,22 +8,46 @@ import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
 
-const SidebarItem = ({ icon: SidebarIcon, label, active, onClick, onDelete }) => (
-  <div className={`sidebar-item-row ${active ? 'active' : ''}`}>
-    <button 
-        onClick={onClick}
-        className="sidebar-item"
-    >
-        <SidebarIcon size={18} />
-        <span>{label}</span>
-    </button>
-    {onDelete && (
-        <button className="btn-icon delete-btn" onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Delete Session Data">
-            <Trash2 size={14} />
-        </button>
-    )}
-  </div>
-);
+const SidebarItem = ({ icon: SidebarIcon, label, active, onClick, onDelete }) => {
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async (e) => {
+    e.stopPropagation();
+    if (isDeleting) return;
+
+    setIsDeleting(true);
+    try {
+      await onDelete();
+    } catch (err) {
+      console.error("Delete failed", err);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <div className={`sidebar-item-row ${active ? 'active' : ''}`}>
+      <button
+          onClick={onClick}
+          className="sidebar-item"
+      >
+          <SidebarIcon size={18} />
+          <span>{label}</span>
+      </button>
+      {onDelete && (
+          <button
+            className="btn-icon delete-btn"
+            onClick={handleDelete}
+            title="Delete Session Data"
+            aria-label={`Delete session ${label}`}
+            disabled={isDeleting}
+          >
+              {isDeleting ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />}
+          </button>
+      )}
+    </div>
+  );
+};
 
 const App = () => {
   const [sessions, setSessions] = useState([]);
@@ -332,6 +356,14 @@ const App = () => {
         .btn-primary:hover {
           background: var(--accent-secondary);
           box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .spin {
+          animation: spin 1s linear infinite;
         }
       `}</style>
     </div>
