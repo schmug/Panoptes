@@ -401,20 +401,17 @@ class SupervisorOrchestrator:
                     try:
                         tool_result = await self.tools.handle_tool_call(tool_name, arguments)
                     except Exception as tool_error:
-                        error_msg = f"🚨 CRITICAL ERROR: Tool {tool_name} threw exception: {tool_error}"
-                        logging.error(error_msg)
-                        print(error_msg)
+                        error_msg = f"Tool {tool_name} threw exception: {tool_error}"
+                        logging.error(f"🚨 {error_msg}")
                         import traceback
-                        traceback.print_exc()
-                        raise RuntimeError(f"Tool {tool_name} threw exception: {tool_error}")
+                        logging.error(f"Traceback: {traceback.format_exc()}")
+                        tool_result = f"Error: {error_msg}"
 
-                    # Critical error: tool calls must never return None
+                    # Handle None returns gracefully
                     if tool_result is None:
-                        error_msg = f"🚨 CRITICAL ERROR: Tool {tool_name} returned None! Arguments: {arguments}"
-                        logging.error(error_msg)
-                        print(error_msg)
-                        raise RuntimeError(f"Tool {tool_name} returned None - this indicates a critical internal error")
-
+                        error_msg = f"Tool {tool_name} returned None"
+                        logging.warning(f"⚠️ {error_msg}. Arguments: {arguments}")
+                        tool_result = f"Error: {error_msg}"
 
                     content += self.prompt.format_tool_result(tool_name, tool_result)
 
@@ -742,19 +739,17 @@ class SupervisorOrchestrator:
                     try:
                         tool_result = await self.tools.handle_tool_call(tool_name, arguments)
                     except Exception as tool_error:
-                        error_msg = f"🚨 CRITICAL ERROR: Tool {tool_name} threw exception: {tool_error}"
-                        logging.error(error_msg)
-                        print(error_msg)
+                        error_msg = f"Tool {tool_name} threw exception: {tool_error}"
+                        logging.error(f"🚨 {error_msg}")
                         import traceback
-                        traceback.print_exc()
-                        raise RuntimeError(f"Tool {tool_name} threw exception: {tool_error}")
-                    
-                    # Critical error: tool calls must never return None
+                        logging.error(f"Traceback: {traceback.format_exc()}")
+                        tool_result = f"Error: {error_msg}"
+
+                    # Handle None returns gracefully
                     if tool_result is None:
-                        error_msg = f"🚨 CRITICAL ERROR: Tool {tool_name} returned None! Arguments: {arguments}"
-                        logging.error(error_msg)
-                        print(error_msg)
-                        raise RuntimeError(f"Tool {tool_name} returned None - this indicates a critical internal error")
+                        error_msg = f"Tool {tool_name} returned None"
+                        logging.warning(f"⚠️ {error_msg}. Arguments: {arguments}")
+                        tool_result = f"Error: {error_msg}"
                     
                     
                     if tool_name == "finished":
