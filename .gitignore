@@ -27,10 +27,11 @@ result
 *.swp
 *~
 
-# cli tools (keep .claude/ for local settings, but share skills/agents)
+# cli tools (keep .claude/ for local settings, but share skills/agents/commands)
 .claude/*
 !.claude/skills/
 !.claude/agents/
+!.claude/commands/
 
 # caches
 .cache/
