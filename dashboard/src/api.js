@@ -177,3 +177,15 @@ export async function deleteSession(id) {
   await checkResponse(res, 'Delete session');
   return res.json();
 }
+
+export async function getCtfFindings(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/ctf`);
+  await checkResponse(res, 'Get CTF findings');
+  return res.json();
+}
+
+export async function getVulnerabilityFindings(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/vulnerabilities`);
+  await checkResponse(res, 'Get vulnerability findings');
+  return res.json();
+}

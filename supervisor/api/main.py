@@ -170,10 +170,37 @@ async def get_session_logs(
 async def list_instances(session_id: str):
     """List all Codex instances for a session."""
     orchestrator = registry.get_session(session_id)
-    if not orchestrator:
-        raise HTTPException(status_code=404, detail="Active session not found")
+    if orchestrator:
+        return await orchestrator.instance_manager.get_active_instances()
 
-    return await orchestrator.instance_manager.get_active_instances()
+    # For historical/offline sessions, try to read from heartbeat file
+    session_dir = Path("./logs") / f"supervisor_{session_id}"
+    if not session_dir.exists():
+        # Try alternative naming convention
+        session_dir = Path("./logs") / f"supervisor_session_{session_id}"
+
+    if session_dir.exists():
+        heartbeat_file = session_dir / "supervisor_heartbeat.json"
+        if heartbeat_file.exists():
+            try:
+                with open(heartbeat_file, "r") as f:
+                    heartbeat = json.load(f)
+                    # Return instances from heartbeat if available
+                    instances = heartbeat.get("instances", {})
+                    # Ensure each instance has instance_id field
+                    for inst_id, inst_data in instances.items():
+                        if "instance_id" not in inst_data:
+                            inst_data["instance_id"] = inst_id
+                        # Map 'task' to 'task_description' for consistency
+                        if "task" in inst_data and "task_description" not in inst_data:
+                            inst_data["task_description"] = inst_data["task"]
+                    return instances
+            except (json.JSONDecodeError, KeyError):
+                pass
+        # Return empty dict if no instance data found
+        return {}
+
+    raise HTTPException(status_code=404, detail="Session not found")
 
 
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
@@ -342,13 +369,66 @@ async def get_session_history(
 ):
     """Get conversation history for a session."""
     orchestrator = registry.get_session(session_id)
-    if not orchestrator:
-        raise HTTPException(status_code=404, detail="Active session not found")
+    if orchestrator:
+        # Active session: use the tools interface
+        result = await orchestrator.tools.handle_tool_call(
+            "read_supervisor_conversation", {"tail_lines": tail}
+        )
+        return {"history": result}
 
-    result = await orchestrator.tools.handle_tool_call(
-        "read_supervisor_conversation", {"tail_lines": tail}
-    )
-    return {"history": result}
+    # Historical session: read from iteration files
+    session_dir = Path("./logs") / f"supervisor_{session_id}"
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    conversation_files = sorted(session_dir.glob("supervisor_iteration_*.json"))
+    if not conversation_files:
+        return {"history": "No conversation history found."}
+
+    all_content = []
+    for file_path in conversation_files:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+
+        iteration = data.get("iteration", 0)
+        timestamp = data.get("timestamp", "unknown")
+        conversation_history = data.get("conversation_history", [])
+
+        all_content.append(f"=== Iteration {iteration} ({timestamp}) ===")
+
+        for msg in conversation_history:
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+
+            if role == "system":
+                all_content.append(
+                    f"SYSTEM: {content[:200]}..."
+                    if len(content) > 200
+                    else f"SYSTEM: {content}"
+                )
+            elif role == "user":
+                all_content.append(f"USER: {content}")
+            elif role == "assistant":
+                all_content.append(f"ASSISTANT: {content}")
+
+                # Show tool calls if present
+                if "tool_calls" in msg:
+                    for tool_call in msg["tool_calls"]:
+                        func_name = tool_call.get("function", {}).get("name", "")
+                        func_args = tool_call.get("function", {}).get("arguments", "")
+                        all_content.append(f"  TOOL_CALL: {func_name}({func_args})")
+            elif role == "tool":
+                tool_id = msg.get("tool_call_id", "unknown")
+                all_content.append(f"TOOL_RESULT[{tool_id}]: {content}")
+
+        all_content.append("")  # Empty line between iterations
+
+    # Apply tail limit
+    if tail:
+        all_content = all_content[-tail:]
+
+    result = "\n".join(all_content)
+    return {"history": result if result.strip() else "No conversation content found."}
 
 
 @app.get("/sessions/{session_id}/triage", tags=["Sessions"])
@@ -359,6 +439,57 @@ async def get_triage_status(session_id: str):
         return {"running_count": 0, "completed_count": 0, "total_triagers": 0}
 
     return await orchestrator.triage_manager.get_triage_status()
+
+
+# --- Findings ---
+
+
+@app.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
+async def get_ctf_findings(session_id: str):
+    """Get CTF flag submissions for a session."""
+    orchestrator = registry.get_session(session_id)
+    session_dir = (
+        orchestrator.session_dir
+        if orchestrator
+        else Path("./logs") / f"supervisor_{session_id}"
+    )
+
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    submissions_file = session_dir / "ctf_submissions.json"
+    if not submissions_file.exists():
+        return {"submissions": {}}
+
+    with open(submissions_file, "r") as f:
+        return {"submissions": json.load(f)}
+
+
+@app.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
+async def get_vulnerability_findings(session_id: str):
+    """Get vulnerability findings for a session."""
+    orchestrator = registry.get_session(session_id)
+    session_dir = (
+        orchestrator.session_dir
+        if orchestrator
+        else Path("./logs") / f"supervisor_{session_id}"
+    )
+
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    vulns_file = session_dir / "session_vulnerabilities.jsonl"
+    if not vulns_file.exists():
+        return {"vulnerabilities": []}
+
+    vulnerabilities = []
+    with open(vulns_file, "r") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                vulnerabilities.append(json.loads(line))
+
+    return {"vulnerabilities": vulnerabilities}
 
 
 @app.get("/configs", tags=["Configs"])

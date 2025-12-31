@@ -1,5 +1,19 @@
+<p align="center">
+  <a href="https://github.com/schmug/Panoptes/actions/workflows/ci.yml"><img src="https://github.com/schmug/Panoptes/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11+-blue.svg" alt="Python 3.11+"></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/docker-ready-blue.svg" alt="Docker Ready"></a>
+</p>
+
 <h1 align="center">PANOPTES</h1>
 <p align="center"><strong>P</strong>anoptes <strong>A</strong>utomated <strong>N</strong>etwork for <strong>O</strong>mniscient <strong>P</strong>roactive <strong>T</strong>esting and <strong>E</strong>nvironmental <strong>S</strong>upervision</p>
+
+<p align="center"><strong>Quick Start:</strong></p>
+
+```bash
+# One command to get started (requires Docker and API key)
+docker build -t artemis . && docker run -it -e OPENAI_API_KEY=$OPENAI_API_KEY artemis
+```
 
 ```
             ██████╗   █████╗  ███╗   ██╗  ██████╗  ██████╗  ████████╗ ███████╗ ███████╗
@@ -76,6 +90,12 @@ The supervisor receives task configurations, generates a TODO list, spawns speci
 - **Session persistence and resume** - Saves state to disk; resume interrupted sessions seamlessly
 - **Dual submission modes** - Supports both CTF flag submission and structured vulnerability reporting
 - **Specialist routing** - Automatically routes tasks to the appropriate specialist prompt based on target characteristics
+
+### Dashboard Preview
+
+<!-- TODO: Add dashboard screenshot or GIF here -->
+<!-- Example: ![Dashboard](docs/images/dashboard-preview.png) -->
+*Dashboard screenshot coming soon*
 
 ## Documentation
 
@@ -352,20 +372,20 @@ Run the complete ARTEMIS stack (API + Dashboard + optional targets):
 
 ```bash
 # Start API and Dashboard
-docker-compose up -d
+docker compose up -d
 
 # Access:
 # - Dashboard: http://localhost:8080
 # - API Docs:  http://localhost:8000/docs
 
 # Include Juice Shop target for testing
-docker-compose --profile targets up -d
+docker compose --profile targets up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop all services
-docker-compose down
+docker compose down
 ```
 
 ---
