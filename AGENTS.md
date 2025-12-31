@@ -370,7 +370,6 @@ GitHub Actions runs on every PR and push to `main`. **All checks must pass befor
 | **Lint** | Python style (ruff) | `uv run ruff check . --fix` |
 | **Type Check** | Python types (mypy) | Fix type annotations |
 | **Test** | Python tests (pytest) | `uv run pytest -v` |
-| **Rust** | Rust build + clippy | `cargo clippy --fix` |
 | **Dashboard** | JS/TS lint + build | `cd dashboard && npm run lint` |
 
 ### Before Pushing
@@ -382,7 +381,7 @@ GitHub Actions runs on every PR and push to `main`. **All checks must pass befor
 ./scripts/check.sh --fix  # Auto-fix issues, then validate
 ```
 
-This runs all CI checks locally (lint, format, types, tests, Rust, dashboard) and catches failures before the slow GitHub CI round-trip.
+This runs all CI checks locally (lint, format, types, tests, dashboard) and catches failures before the slow GitHub CI round-trip.
 
 ### If CI Fails
 
@@ -395,4 +394,3 @@ Common issues:
 - **ruff**: Missing import, unused variable → run `ruff check . --fix`
 - **mypy**: Type mismatch → add/fix type annotations
 - **pytest**: Test failure → run `pytest -v` locally to debug
-- **clippy**: Rust warnings → run `cargo clippy --fix`

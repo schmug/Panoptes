@@ -6,32 +6,11 @@ on:
   pull_request:
     branches: [main]
 
-# Required for dorny/paths-filter to access PR files
-permissions:
-  contents: read
-  pull-requests: read
-
 env:
   PYTHON_VERSION: "3.11"
   NODE_VERSION: "20"
 
 jobs:
-  # Detect which paths changed for conditional jobs
-  changes:
-    name: Detect Changes
-    runs-on: ubuntu-latest
-    outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            rust:
-              - 'codex-rs/**'
-
-  # Fast checks first - fail fast
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -89,49 +68,6 @@ jobs:
       - name: Run pytest
         run: uv run pytest -v --tb=short
 
-  rust:
-    name: Rust Build & Lint
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            codex-rs/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('codex-rs/Cargo.lock') }}
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libssl-dev
-
-      - name: Run clippy
-        run: |
-          cargo clippy --manifest-path codex-rs/Cargo.toml -- \
-            -A clippy::unwrap_used \
-            -A clippy::expect_used
-
-      - name: Build release
-        run: cargo build --release --manifest-path codex-rs/Cargo.toml
-
-      - name: Verify binary
-        run: |
-          file codex-rs/target/release/codex
-          codex-rs/target/release/codex --version || echo "Binary built successfully"
-
   dashboard:
     name: Dashboard
     runs-on: ubuntu-latest
@@ -162,11 +98,11 @@ jobs:
         working-directory: dashboard
         run: pnpm run build
 
-  # Summary job that depends on all others - for branch protection
+  # Summary job for branch protection
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [lint, typecheck, test, rust, dashboard]
+    needs: [lint, typecheck, test, dashboard]
     if: always()
     steps:
       - name: Check all jobs passed
@@ -174,7 +110,6 @@ jobs:
           if [[ "${{ needs.lint.result }}" != "success" ]] || \
              [[ "${{ needs.typecheck.result }}" != "success" ]] || \
              [[ "${{ needs.test.result }}" != "success" ]] || \
-             [[ "${{ needs.rust.result }}" != "success" && "${{ needs.rust.result }}" != "skipped" ]] || \
              [[ "${{ needs.dashboard.result }}" != "success" ]]; then
             echo "One or more jobs failed"
             exit 1

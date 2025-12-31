@@ -108,6 +108,7 @@ class ContextManager:
             messages[0] if messages and messages[0]["role"] == "system" else None
         )
         initial_user_message = None
+        initial_user_idx = 0  # Default if no user message found
 
         for i, msg in enumerate(messages[1:], 1):
             if msg.get("role") == "user":
