@@ -322,6 +322,13 @@ Closes #123, closes #124, refs #100
 2. Reference the issue in PR body with closing keyword
 3. If no issue exists but one should, create it first: `gh issue create`
 
+**After creating a PR**, request automated review:
+```bash
+gh pr comment <PR_NUMBER> --body "@codex review"
+```
+
+This triggers an automated code review. Wait for both CI and the review to pass before merging.
+
 ## CI/CD
 
 GitHub Actions runs on every PR and push to `main`. **All checks must pass before merging.**
