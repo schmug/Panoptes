@@ -626,27 +626,27 @@ The API is configured with permissive CORS settings by default (`allow_origins=[
 **Cause:** Docker network configuration issues, DNS resolution problems, or firewall rules.
 
 **Solution:**
-1. Ensure services are on the same network (docker-compose handles this automatically):
+1. Ensure services are on the same network (docker compose handles this automatically):
    ```bash
    docker network ls
-   docker-compose up -d
+   docker compose up -d
    ```
 
 2. Verify container connectivity:
    ```bash
-   docker-compose exec api curl http://dashboard
+   docker compose exec api curl http://dashboard
    ```
 
 3. For API access from dashboard, use service names:
    ```yaml
-   # In docker-compose.yml
+   # In docker compose.yml
    environment:
      - VITE_API_URL=http://api:8000
    ```
 
 4. Check that external APIs are reachable:
    ```bash
-   docker-compose exec api curl https://openrouter.ai/api/v1/models
+   docker compose exec api curl https://openrouter.ai/api/v1/models
    ```
 
 ---
@@ -658,7 +658,7 @@ The API is configured with permissive CORS settings by default (`allow_origins=[
 **Cause:** Incorrect volume paths, permission mismatches between host and container, or SELinux restrictions.
 
 **Solution:**
-1. Verify volume mounts in docker-compose.yml:
+1. Verify volume mounts in docker compose.yml:
    ```yaml
    volumes:
      - ./logs:/app/trinity/ARTEMIS/logs
@@ -702,7 +702,7 @@ The API is configured with permissive CORS settings by default (`allow_origins=[
    # Edit .env with your actual values
    ```
 
-2. Verify variables are defined in docker-compose.yml:
+2. Verify variables are defined in docker compose.yml:
    ```yaml
    environment:
      - OPENROUTER_API_KEY
@@ -718,7 +718,7 @@ The API is configured with permissive CORS settings by default (`allow_origins=[
 
 4. Debug by checking environment inside container:
    ```bash
-   docker-compose exec api env | grep -E "(OPENROUTER|OPENAI|MODEL)"
+   docker compose exec api env | grep -E "(OPENROUTER|OPENAI|MODEL)"
    ```
 
 5. For `run_docker.sh`, ensure .env exists:
