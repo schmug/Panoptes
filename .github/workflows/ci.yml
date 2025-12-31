@@ -6,11 +6,31 @@ on:
   pull_request:
     branches: [main]
 
+# Required for dorny/paths-filter to access PR files
+permissions:
+  contents: read
+  pull-requests: read
+
 env:
   PYTHON_VERSION: "3.11"
   NODE_VERSION: "20"
 
 jobs:
+  # Detect which paths changed for conditional jobs
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            rust:
+              - 'codex-rs/**'
+
   # Fast checks first - fail fast
   lint:
     name: Lint
@@ -71,6 +91,8 @@ jobs:
 
   rust:
     name: Rust Build & Lint
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,7 +169,7 @@ jobs:
           if [[ "${{ needs.lint.result }}" != "success" ]] || \
              [[ "${{ needs.typecheck.result }}" != "success" ]] || \
              [[ "${{ needs.test.result }}" != "success" ]] || \
-             [[ "${{ needs.rust.result }}" != "success" ]] || \
+             [[ "${{ needs.rust.result }}" != "success" && "${{ needs.rust.result }}" != "skipped" ]] || \
              [[ "${{ needs.dashboard.result }}" != "success" ]]; then
             echo "One or more jobs failed"
             exit 1

@@ -1,0 +1,23 @@
+#!/bin/bash
+# Pre-push hook: Run CI checks before pushing
+# Install with: ./scripts/setup-hooks.sh
+
+set -e
+
+echo "🔍 Running pre-push checks..."
+echo ""
+
+# Get the repo root
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Run the check script
+if ! "$REPO_ROOT/scripts/check.sh"; then
+    echo ""
+    echo "❌ Pre-push checks failed. Push aborted."
+    echo ""
+    echo "Fix the issues above, or bypass with: git push --no-verify"
+    exit 1
+fi
+
+echo ""
+echo "✅ All checks passed. Pushing..."
