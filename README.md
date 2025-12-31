@@ -374,6 +374,8 @@ docker-compose down
 
 This project uses [OpenAI Codex](https://github.com/openai/codex) as a base, forked from [commit c221eab](https://github.com/openai/codex/commit/c221eab0b5cad59ce3dafebf7ca630f217263cc6).
 
+- [Team-Atlanta/Atlantis](https://github.com/Team-Atlanta/aixcc-afc-atlantis) - Patterns for LLM gateway (LiteLLM), observability (Phoenix), and SARIF reporting
+
 ---
 
 ## License
