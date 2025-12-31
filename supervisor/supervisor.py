@@ -15,6 +15,7 @@ load_dotenv()
 
 from .orchestration import SupervisorOrchestrator  # noqa: E402
 from .todo_generator import TodoGenerator  # noqa: E402
+from .tracing import init_tracing, shutdown_tracing  # noqa: E402
 
 
 def setup_logging(session_dir: Path, verbose: bool = False):
@@ -131,6 +132,10 @@ async def main():
         print(f"🚀 Starting new supervisor session: {session_dir}")
 
     setup_logging(session_dir, args.verbose)
+
+    # Initialize Phoenix tracing (if enabled)
+    if init_tracing():
+        print("📊 Phoenix tracing enabled")
 
     try:
         config = load_config(args.config_file)
@@ -262,6 +267,7 @@ async def main():
         raise
     finally:
         await orchestrator.shutdown()
+        shutdown_tracing()
 
 
 def cli_main():
