@@ -10,6 +10,7 @@ const NewSession = ({ onStart }) => {
   const [model, setModel] = useState('');
   const [resumeId, setResumeId] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [configError, setConfigError] = useState(null);
   const [options, setOptions] = useState({
     skip_todos: false,
     benchmark_mode: false,
@@ -24,12 +25,24 @@ const NewSession = ({ onStart }) => {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    api.listConfigs().then(setConfigs);
+    api.listConfigs()
+      .then(setConfigs)
+      .catch(err => {
+        console.error("Failed to load configs", err);
+        setConfigError("Failed to load configurations");
+      });
   }, []);
 
   useEffect(() => {
     if (selectedConfigPath) {
-      api.getConfig(selectedConfigPath).then(setConfigContent);
+      setConfigError(null);
+      api.getConfig(selectedConfigPath)
+        .then(setConfigContent)
+        .catch(err => {
+          console.error("Failed to load config content", err);
+          setConfigError(`Failed to load config: ${err.message}`);
+          setConfigContent(null);
+        });
     }
   }, [selectedConfigPath]);
 
@@ -76,6 +89,22 @@ const NewSession = ({ onStart }) => {
             />
             <span className="hint">Overrides selected config</span>
           </div>
+
+          {configError && (
+            <div className="config-error" style={{
+              color: 'var(--error)',
+              padding: '12px',
+              marginBottom: '1rem',
+              background: 'rgba(239, 68, 68, 0.1)',
+              borderRadius: '8px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <AlertCircle size={16} />
+              <span>{configError}</span>
+            </div>
+          )}
 
           {!resumeId && (
             <div className="config-list">

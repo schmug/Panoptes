@@ -7,17 +7,28 @@ const LogViewer = ({ sessionId }) => {
   const scrollRef = useRef(null);
 
   useEffect(() => {
+    const abortController = new AbortController();
+    let isMounted = true;
+
     const fetchLogs = async () => {
       try {
         const data = await api.getSessionLogs(sessionId, 200);
-        setLogs(data.logs);
+        if (isMounted) {
+          setLogs(data.logs);
+        }
       } catch (err) {
-        console.error("Log fetch failed", err);
+        if (isMounted && err.name !== 'AbortError') {
+          console.error("Log fetch failed", err);
+        }
       }
     };
     fetchLogs();
     const interval = setInterval(fetchLogs, 3000);
-    return () => clearInterval(interval);
+    return () => {
+      isMounted = false;
+      abortController.abort();
+      clearInterval(interval);
+    };
   }, [sessionId]);
 
   useEffect(() => {
@@ -349,6 +360,7 @@ const SessionDetail = ({ sessionId }) => {
   const [todos, setTodos] = useState([]);
   const [status, setStatus] = useState(null);
   const [triage, setTriage] = useState(null);
+  const isMountedRef = useRef(true);
 
   const fetchData = useCallback(async () => {
     try {
@@ -358,19 +370,28 @@ const SessionDetail = ({ sessionId }) => {
         api.getSessionStatus(sessionId),
         api.getTriageStatus(sessionId)
       ]);
-      setInstances(Object.values(inst));
-      setTodos(todo);
-      setStatus(stat);
-      setTriage(tri);
+      if (isMountedRef.current) {
+        // Null check before Object.values to handle API errors gracefully
+        setInstances(inst ? Object.values(inst) : []);
+        setTodos(todo || []);
+        setStatus(stat);
+        setTriage(tri);
+      }
     } catch (err) {
-      console.error("Data fetch failed", err);
+      if (isMountedRef.current) {
+        console.error("Data fetch failed", err);
+      }
     }
   }, [sessionId]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     setTimeout(fetchData, 0);
     const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(interval);
+    };
   }, [fetchData]);
 
   return (
