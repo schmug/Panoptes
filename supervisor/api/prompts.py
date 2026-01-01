@@ -159,6 +159,9 @@ class PromptStore:
     Default prompts are loaded from the Python modules.
     """
 
+    # Maximum size for prompt content (1MB)
+    MAX_PROMPT_SIZE = 1_000_000
+
     def __init__(self, prompts_dir: Optional[Path] = None):
         """
         Initialize the prompt store.
@@ -171,12 +174,27 @@ class PromptStore:
         self.prompts_dir.mkdir(parents=True, exist_ok=True)
         self._default_cache: dict[str, str] = {}
 
+    def _validate_prompt_id(self, prompt_id: str) -> None:
+        """
+        Validate that a prompt ID is safe and doesn't contain path traversal.
+
+        Args:
+            prompt_id: The prompt identifier to validate
+
+        Raises:
+            ValueError: If the prompt ID is invalid or contains path traversal
+        """
+        if "/" in prompt_id or "\\" in prompt_id or ".." in prompt_id:
+            raise ValueError(f"Invalid prompt ID: {prompt_id}")
+
     def _get_prompt_file(self, prompt_id: str) -> Path:
         """Get the file path for a custom prompt."""
+        self._validate_prompt_id(prompt_id)
         return self.prompts_dir / f"{prompt_id}.txt"
 
     def _get_meta_file(self, prompt_id: str) -> Path:
         """Get the metadata file path for a custom prompt."""
+        self._validate_prompt_id(prompt_id)
         return self.prompts_dir / f"{prompt_id}.meta.json"
 
     def _load_default_content(self, prompt_id: str) -> str:
@@ -395,9 +413,18 @@ class PromptStore:
 
         Returns:
             Updated prompt details
+
+        Raises:
+            ValueError: If prompt_id is unknown or content exceeds size limit
         """
         if prompt_id not in PROMPT_REGISTRY:
             raise ValueError(f"Unknown prompt: {prompt_id}")
+
+        # Validate content size to prevent disk/memory exhaustion
+        if len(content) > self.MAX_PROMPT_SIZE:
+            raise ValueError(
+                f"Prompt content exceeds maximum size of {self.MAX_PROMPT_SIZE} bytes"
+            )
 
         # Save custom content
         prompt_file = self._get_prompt_file(prompt_id)
