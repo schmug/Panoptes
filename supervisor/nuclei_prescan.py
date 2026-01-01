@@ -21,11 +21,51 @@ def load_config(config_file: Path) -> Dict[str, Any]:
         return yaml.safe_load(handle) or {}
 
 
+def get_nuclei_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    nuclei_config = config.get("nuclei")
+    if isinstance(nuclei_config, dict):
+        return nuclei_config
+    return {}
+
+
+async def run_nuclei_prescan(
+    config: Dict[str, Any],
+    session_dir: Path,
+    force: bool = False,
+) -> Dict[str, Any] | None:
+    nuclei_config = get_nuclei_config(config)
+    prescan_requested = force or nuclei_config.get("prescan", False)
+    if not prescan_requested:
+        return None
+
+    if not force and nuclei_config.get("enabled") is False:
+        logging.info("Skipping nuclei prescan (nuclei.enabled is false)")
+        return None
+
+    target = resolve_target(config, nuclei_config.get("target"))
+    if not target:
+        raise ValueError("No nuclei target found (set nuclei.target or config scope).")
+
+    output_dir = session_dir / "nuclei"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / "prescan.jsonl"
+
+    return await run_nuclei_scan(
+        target=target,
+        templates=nuclei_config.get("templates"),
+        severity=nuclei_config.get("severity"),
+        exclude_patterns=nuclei_config.get("exclude"),
+        output_path=output_path,
+        templates_dir=nuclei_config.get("templates_dir"),
+        nuclei_binary=nuclei_config.get("binary"),
+        timeout_seconds=nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
+        max_findings=nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
+    )
+
+
 async def _run_prescan(args: argparse.Namespace) -> int:
     config = load_config(args.config_file)
-    nuclei_config = (
-        config.get("nuclei") if isinstance(config.get("nuclei"), dict) else {}
-    )
+    nuclei_config = get_nuclei_config(config)
 
     target = args.target or nuclei_config.get("target") or resolve_target(config)
     if not target:

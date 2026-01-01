@@ -8,7 +8,6 @@ from pathlib import Path
 from datetime import datetime, timezone
 import logging
 import sys
-from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -18,12 +17,7 @@ from .orchestration import SupervisorOrchestrator  # noqa: E402
 from .todo_generator import TodoGenerator  # noqa: E402
 from .tracing import init_tracing, shutdown_tracing  # noqa: E402
 from .llm_logging import init_llm_logging  # noqa: E402
-from .nuclei import (  # noqa: E402
-    DEFAULT_MAX_FINDINGS,
-    DEFAULT_TIMEOUT_SECONDS,
-    resolve_target,
-    run_nuclei_scan,
-)
+from .nuclei_prescan import run_nuclei_prescan  # noqa: E402
 
 
 def setup_logging(session_dir: Path, verbose: bool = False):
@@ -60,48 +54,6 @@ def load_config(config_file: Path) -> dict:
         config["filepath"] = str(config_dir / config["filepath"])
 
     return config
-
-
-def _get_nuclei_config(config: dict) -> dict:
-    nuclei_config = config.get("nuclei")
-    if isinstance(nuclei_config, dict):
-        return nuclei_config
-    return {}
-
-
-async def _run_nuclei_prescan(
-    config: dict,
-    session_dir: Path,
-    force: bool = False,
-) -> Optional[dict]:
-    nuclei_config = _get_nuclei_config(config)
-    prescan_requested = force or nuclei_config.get("prescan", False)
-    if not prescan_requested:
-        return None
-
-    if not force and nuclei_config.get("enabled") is False:
-        logging.info("Skipping nuclei prescan (nuclei.enabled is false)")
-        return None
-
-    target = resolve_target(config, nuclei_config.get("target"))
-    if not target:
-        raise ValueError("No nuclei target found (set nuclei.target or config scope).")
-
-    output_dir = session_dir / "nuclei"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / "prescan.jsonl"
-
-    return await run_nuclei_scan(
-        target=target,
-        templates=nuclei_config.get("templates"),
-        severity=nuclei_config.get("severity"),
-        exclude_patterns=nuclei_config.get("exclude"),
-        output_path=output_path,
-        templates_dir=nuclei_config.get("templates_dir"),
-        nuclei_binary=nuclei_config.get("binary"),
-        timeout_seconds=nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
-        max_findings=nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
-    )
 
 
 async def main():
@@ -207,7 +159,7 @@ async def main():
 
     if not args.resume_dir or args.prescan:
         try:
-            prescan_result = await _run_nuclei_prescan(
+            prescan_result = await run_nuclei_prescan(
                 config, session_dir, force=args.prescan
             )
             if prescan_result:
