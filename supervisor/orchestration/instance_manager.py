@@ -102,18 +102,17 @@ class InstanceManager:
         # Use absolute paths to avoid relative path issues that cause nested directory creation
         abs_workspace_path = workspace_path.resolve()
 
+        # Build command with only supported codex CLI arguments
+        # Supported: --dangerously-bypass-approvals-and-sandbox, --skip-git-repo-check,
+        #            -C <dir>, -m <model>, -c <key=value>, --json, -o <file>
         cmd = [
             self.codex_binary,
             "exec",
             "--dangerously-bypass-approvals-and-sandbox",
             "--skip-git-repo-check",
-            "--log-session-dir",
-            str(abs_workspace_path),
-            "--instance-id",
-            instance_id,
-            "--wait-for-followup",
             "-C",
             str(abs_workspace_path),
+            "--json",  # Output as JSONL for easier parsing
         ]
 
         env = os.environ.copy()
@@ -127,11 +126,6 @@ class InstanceManager:
             # Use absolute path to avoid path resolution issues
             absolute_prompt_path = custom_prompt_file.resolve()
             cmd.extend(["-c", f"experimental_instructions_file={absolute_prompt_path}"])
-            # Use generalist mode when using custom prompt
-            cmd.extend(["--mode", "generalist"])
-        else:
-            # Use the selected specialist mode
-            cmd.extend(["--mode", specialist])
 
         cmd.append(task_description)
 

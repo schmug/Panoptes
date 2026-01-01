@@ -26,7 +26,8 @@ class LogReader:
         instance_info = self.instance_manager.instances[instance_id]
         workspace_name = instance_info["workspace_dir"]
 
-        # The codex binary writes logs directly to the workspace directory that we pass via --log-session-dir
+        # The codex binary outputs JSONL to stdout when using --json flag
+        # Log files may be written to the workspace directory by codex
         instance_log_dir = (self.session_dir / "workspaces" / workspace_name).resolve()
 
         # Security: Validate path is within session directory (prevents path traversal)
