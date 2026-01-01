@@ -13,6 +13,17 @@ import yaml
 import httpx
 
 from .registry import registry
+from .settings import (
+    ApiKeySettings,
+    SessionDefaults,
+    settings_store,
+)
+from .prompts import (
+    PromptInfo,
+    PromptContent,
+    PromptUpdate,
+    prompt_store,
+)
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
@@ -920,6 +931,215 @@ async def list_ollama_models():
     return {"models": [m.model for m in status.models]}
 
 
+# --- Settings ---
+
+
+class SettingsResponse(BaseModel):
+    """Response model for settings (masks sensitive values)."""
+
+    api_keys: dict
+    session_defaults: dict
+
+
+class SettingsUpdate(BaseModel):
+    """Request model for updating settings."""
+
+    api_keys: Optional[ApiKeySettings] = None
+    session_defaults: Optional[SessionDefaults] = None
+
+
+class TestKeyRequest(BaseModel):
+    """Request model for testing an API key."""
+
+    provider: str
+    api_key: str
+
+
+def mask_api_key(key: Optional[str]) -> Optional[str]:
+    """Mask an API key for display, showing only first 4 and last 4 chars."""
+    if not key or len(key) < 12:
+        return "****" if key else None
+    return f"{key[:4]}...{key[-4:]}"
+
+
+@app.get("/settings", tags=["Settings"])
+async def get_settings() -> SettingsResponse:
+    """
+    Get current application settings.
+
+    API keys are masked for security - only first/last 4 characters shown.
+    Use the has_key fields to check if a key is configured.
+    """
+    settings = settings_store.load()
+
+    # Mask API keys in response
+    api_keys_response = {
+        "openai_key": mask_api_key(settings.api_keys.openai_key),
+        "openrouter_key": mask_api_key(settings.api_keys.openrouter_key),
+        "anthropic_key": mask_api_key(settings.api_keys.anthropic_key),
+        "ollama_url": settings.api_keys.ollama_url,
+        # Boolean flags for UI to know if keys are configured
+        "has_openai_key": bool(settings.api_keys.openai_key),
+        "has_openrouter_key": bool(settings.api_keys.openrouter_key),
+        "has_anthropic_key": bool(settings.api_keys.anthropic_key),
+    }
+
+    return SettingsResponse(
+        api_keys=api_keys_response,
+        session_defaults=settings.session_defaults.model_dump(),
+    )
+
+
+@app.post("/settings", tags=["Settings"])
+async def update_settings(data: SettingsUpdate) -> SettingsResponse:
+    """
+    Update application settings.
+
+    Partial updates are supported - only provided fields are updated.
+    API keys are encrypted at rest.
+    """
+    settings = settings_store.load()
+
+    if data.api_keys:
+        # Merge with existing, only updating non-None values
+        current = settings.api_keys.model_dump()
+        updates = data.api_keys.model_dump(exclude_unset=True)
+        for key, value in updates.items():
+            if value is not None:
+                current[key] = value
+        settings.api_keys = ApiKeySettings.model_validate(current)
+
+    if data.session_defaults:
+        # Merge with existing
+        current = settings.session_defaults.model_dump()
+        updates = data.session_defaults.model_dump(exclude_unset=True)
+        for key, value in updates.items():
+            if value is not None:
+                current[key] = value
+        settings.session_defaults = SessionDefaults.model_validate(current)
+
+    settings_store.save(settings)
+
+    # Return masked response
+    return await get_settings()
+
+
+@app.delete("/settings/api-keys/{provider}", tags=["Settings"])
+async def delete_api_key(provider: str):
+    """
+    Delete a specific API key.
+
+    Valid providers: openai, openrouter, anthropic
+    """
+    valid_providers = ["openai", "openrouter", "anthropic"]
+    if provider.lower() not in valid_providers:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid provider. Must be one of: {valid_providers}",
+        )
+
+    settings = settings_store.load()
+    key_field = f"{provider.lower()}_key"
+
+    if hasattr(settings.api_keys, key_field):
+        setattr(settings.api_keys, key_field, None)
+        settings_store.save(settings)
+
+    return {"status": "deleted", "provider": provider}
+
+
+@app.post("/settings/test-key", tags=["Settings"])
+async def test_api_key(data: TestKeyRequest):
+    """
+    Test if an API key is valid by making a minimal API call.
+
+    Supported providers: openai, openrouter, anthropic
+    """
+    import httpx
+
+    provider = data.provider.lower()
+    api_key = data.api_key
+
+    if not api_key or not api_key.strip():
+        raise HTTPException(status_code=400, detail="API key is required")
+
+    test_configs = {
+        "openai": {
+            "url": "https://api.openai.com/v1/models",
+            "headers": {"Authorization": f"Bearer {api_key}"},
+        },
+        "openrouter": {
+            "url": "https://openrouter.ai/api/v1/models",
+            "headers": {"Authorization": f"Bearer {api_key}"},
+        },
+        "anthropic": {
+            "url": "https://api.anthropic.com/v1/messages",
+            "headers": {
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            # Anthropic requires a POST with minimal body to validate
+            "method": "POST",
+            "json": {
+                "model": "claude-3-haiku-20240307",
+                "max_tokens": 1,
+                "messages": [{"role": "user", "content": "test"}],
+            },
+        },
+    }
+
+    if provider not in test_configs:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported provider: {provider}. Supported: {list(test_configs.keys())}",
+        )
+
+    config = test_configs[provider]
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            method = config.get("method", "GET")
+            if method == "POST":
+                response = await client.post(
+                    config["url"],
+                    headers=config["headers"],
+                    json=config.get("json"),
+                )
+            else:
+                response = await client.get(config["url"], headers=config["headers"])
+
+            # Check for auth errors
+            if response.status_code == 401:
+                return {
+                    "valid": False,
+                    "error": "Invalid API key",
+                    "status_code": 401,
+                }
+            elif response.status_code == 403:
+                return {
+                    "valid": False,
+                    "error": "Access forbidden - check API key permissions",
+                    "status_code": 403,
+                }
+            elif response.status_code >= 400:
+                return {
+                    "valid": False,
+                    "error": f"API error: {response.status_code}",
+                    "status_code": response.status_code,
+                }
+
+            return {"valid": True, "provider": provider}
+
+    except httpx.TimeoutException:
+        return {"valid": False, "error": "Connection timeout"}
+    except httpx.ConnectError:
+        return {"valid": False, "error": "Failed to connect to API"}
+    except Exception as e:
+        logger.error(f"Error testing API key for {provider}: {e}")
+        return {"valid": False, "error": str(e)}
+
+
 # --- Health & Status ---
 
 
@@ -935,6 +1155,266 @@ async def health_check():
             "initialized": is_tracing_initialized(),
             "endpoint": get_collector_endpoint() if is_tracing_enabled() else None,
         },
+    }
+
+
+# --- Prompts ---
+
+
+@app.get("/prompts", tags=["Prompts"], response_model=list[PromptInfo])
+async def list_prompts():
+    """
+    List all available prompts with metadata.
+
+    Returns prompts organized by category (supervisor, triage, specialist)
+    with information about which have custom overrides.
+    """
+    return prompt_store.list_prompts()
+
+
+@app.get("/prompts/{prompt_id}", tags=["Prompts"], response_model=PromptContent)
+async def get_prompt(prompt_id: str):
+    """
+    Get a specific prompt's content.
+
+    Returns the custom override if one exists, otherwise the default.
+    Includes variable placeholders and metadata.
+    """
+    try:
+        return prompt_store.get_prompt(prompt_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.put("/prompts/{prompt_id}", tags=["Prompts"], response_model=PromptContent)
+async def update_prompt(prompt_id: str, data: PromptUpdate):
+    """
+    Update a prompt with custom content.
+
+    The custom content will be used instead of the default.
+    Use POST /prompts/{id}/reset to restore the default.
+    """
+    try:
+        return prompt_store.update_prompt(prompt_id, data.content)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to update prompt {prompt_id}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/prompts/{prompt_id}/reset", tags=["Prompts"], response_model=PromptContent)
+async def reset_prompt(prompt_id: str):
+    """
+    Reset a prompt to its default content.
+
+    Removes any custom override and returns the default prompt.
+    """
+    try:
+        return prompt_store.reset_prompt(prompt_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# --- LiteLLM Models ---
+
+
+class LiteLLMModel(BaseModel):
+    """Model information from LiteLLM."""
+
+    id: str
+    name: str
+    provider: Optional[str] = None
+    available: bool = True
+
+
+class LiteLLMModelAlias(BaseModel):
+    """Model alias configuration."""
+
+    alias: str
+    model_id: str
+    provider: Optional[str] = None
+
+
+class LiteLLMFallbackChain(BaseModel):
+    """Fallback chain configuration."""
+
+    models: list[str]
+
+
+@app.get("/litellm/models", tags=["LiteLLM"])
+async def get_litellm_models():
+    """
+    Get available models from LiteLLM or configured providers.
+
+    Attempts to fetch from LiteLLM if configured, otherwise returns
+    a list of common models for configured API keys.
+    """
+    import httpx
+
+    models: list[dict[str, Any]] = []
+
+    # Try LiteLLM first
+    litellm_url = os.getenv("LITELLM_BASE_URL")
+    if litellm_url:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.get(f"{litellm_url}/model/info")
+                if response.status_code == 200:
+                    data = response.json()
+                    # LiteLLM returns model info in a specific format
+                    if isinstance(data, dict) and "data" in data:
+                        for model in data["data"]:
+                            models.append(
+                                {
+                                    "id": model.get("id", model.get("model_name")),
+                                    "name": model.get(
+                                        "model_name", model.get("id", "Unknown")
+                                    ),
+                                    "provider": model.get("litellm_provider"),
+                                    "available": True,
+                                    "source": "litellm",
+                                }
+                            )
+                        return {"models": models, "source": "litellm"}
+        except Exception as e:
+            logger.warning(f"Failed to fetch LiteLLM models: {e}")
+
+    # Fall back to provider-specific models
+    settings = settings_store.load()
+
+    # OpenAI models
+    if settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY"):
+        openai_models = [
+            {"id": "gpt-4o", "name": "GPT-4o", "provider": "openai"},
+            {"id": "gpt-4o-mini", "name": "GPT-4o Mini", "provider": "openai"},
+            {"id": "gpt-4-turbo", "name": "GPT-4 Turbo", "provider": "openai"},
+            {"id": "o1", "name": "o1", "provider": "openai"},
+            {"id": "o1-mini", "name": "o1 Mini", "provider": "openai"},
+            {"id": "o1-preview", "name": "o1 Preview", "provider": "openai"},
+            {"id": "o4-mini", "name": "o4 Mini", "provider": "openai"},
+        ]
+        for m in openai_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(openai_models)
+
+    # OpenRouter models
+    if settings.api_keys.openrouter_key or os.getenv("OPENROUTER_API_KEY"):
+        openrouter_models = [
+            {
+                "id": "anthropic/claude-sonnet-4-20250514",
+                "name": "Claude Sonnet 4",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "anthropic/claude-3.5-sonnet",
+                "name": "Claude 3.5 Sonnet",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "anthropic/claude-3-opus",
+                "name": "Claude 3 Opus",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "openai/gpt-4o",
+                "name": "GPT-4o (via OpenRouter)",
+                "provider": "openrouter/openai",
+            },
+            {
+                "id": "openai/o4-mini",
+                "name": "o4 Mini (via OpenRouter)",
+                "provider": "openrouter/openai",
+            },
+            {
+                "id": "google/gemini-pro-1.5",
+                "name": "Gemini Pro 1.5",
+                "provider": "openrouter/google",
+            },
+            {
+                "id": "meta-llama/llama-3.1-405b-instruct",
+                "name": "Llama 3.1 405B",
+                "provider": "openrouter/meta",
+            },
+        ]
+        for m in openrouter_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(openrouter_models)
+
+    # Anthropic models (direct)
+    if settings.api_keys.anthropic_key or os.getenv("ANTHROPIC_API_KEY"):
+        anthropic_models = [
+            {
+                "id": "claude-sonnet-4-20250514",
+                "name": "Claude Sonnet 4",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-5-sonnet-20241022",
+                "name": "Claude 3.5 Sonnet",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-opus-20240229",
+                "name": "Claude 3 Opus",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-haiku-20240307",
+                "name": "Claude 3 Haiku",
+                "provider": "anthropic",
+            },
+        ]
+        for m in anthropic_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(anthropic_models)
+
+    return {"models": models, "source": "config"}
+
+
+@app.post("/litellm/test", tags=["LiteLLM"])
+async def test_litellm_model(
+    model_id: str = Query(..., description="Model ID to test"),
+):
+    """
+    Test if a model is available and working.
+
+    Makes a minimal API call to verify the model can be used.
+    """
+    import httpx
+
+    # Try LiteLLM first
+    litellm_url = os.getenv("LITELLM_BASE_URL")
+    if litellm_url:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(
+                    f"{litellm_url}/chat/completions",
+                    json={
+                        "model": model_id,
+                        "messages": [{"role": "user", "content": "test"}],
+                        "max_tokens": 1,
+                    },
+                )
+                if response.status_code == 200:
+                    return {"valid": True, "model": model_id, "source": "litellm"}
+                else:
+                    return {
+                        "valid": False,
+                        "model": model_id,
+                        "error": f"HTTP {response.status_code}",
+                    }
+        except Exception as e:
+            return {"valid": False, "model": model_id, "error": str(e)}
+
+    # Without LiteLLM, we can't easily test models
+    return {
+        "valid": None,
+        "model": model_id,
+        "message": "Cannot test without LiteLLM. Configure LITELLM_BASE_URL to enable.",
     }
 
 

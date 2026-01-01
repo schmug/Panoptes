@@ -30,6 +30,7 @@ services:
     volumes:
       - ./logs:/app/trinity/ARTEMIS/logs
       - ./configs:/app/trinity/ARTEMIS/configs
+      - ./settings:/app/trinity/ARTEMIS/settings
       - ${HOME}/.codex/config.toml:/root/.codex/config.toml:ro
     environment:
       - OPENROUTER_API_KEY
