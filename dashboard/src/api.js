@@ -227,3 +227,39 @@ export async function downloadSarif(sessionId) {
     }
   }
 }
+
+// --- Settings API ---
+
+export async function getSettings() {
+  const res = await fetch(`${API_BASE}/settings`);
+  await checkResponse(res, 'Get settings');
+  return res.json();
+}
+
+export async function updateSettings(data) {
+  const res = await fetch(`${API_BASE}/settings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  await checkResponse(res, 'Update settings');
+  return res.json();
+}
+
+export async function deleteApiKey(provider) {
+  const res = await fetch(`${API_BASE}/settings/api-keys/${provider}`, {
+    method: 'DELETE'
+  });
+  await checkResponse(res, 'Delete API key');
+  return res.json();
+}
+
+export async function testApiKey(provider, apiKey) {
+  const res = await fetch(`${API_BASE}/settings/test-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, api_key: apiKey })
+  });
+  await checkResponse(res, 'Test API key');
+  return res.json();
+}

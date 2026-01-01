@@ -12,6 +12,11 @@ import json
 import yaml
 
 from .registry import registry
+from .settings import (
+    ApiKeySettings,
+    SessionDefaults,
+    settings_store,
+)
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
@@ -823,6 +828,215 @@ async def delete_config(path: str):
         return {"status": "deleted"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Settings ---
+
+
+class SettingsResponse(BaseModel):
+    """Response model for settings (masks sensitive values)."""
+
+    api_keys: dict
+    session_defaults: dict
+
+
+class SettingsUpdate(BaseModel):
+    """Request model for updating settings."""
+
+    api_keys: Optional[ApiKeySettings] = None
+    session_defaults: Optional[SessionDefaults] = None
+
+
+class TestKeyRequest(BaseModel):
+    """Request model for testing an API key."""
+
+    provider: str
+    api_key: str
+
+
+def mask_api_key(key: Optional[str]) -> Optional[str]:
+    """Mask an API key for display, showing only first 4 and last 4 chars."""
+    if not key or len(key) < 12:
+        return "****" if key else None
+    return f"{key[:4]}...{key[-4:]}"
+
+
+@app.get("/settings", tags=["Settings"])
+async def get_settings() -> SettingsResponse:
+    """
+    Get current application settings.
+
+    API keys are masked for security - only first/last 4 characters shown.
+    Use the has_key fields to check if a key is configured.
+    """
+    settings = settings_store.load()
+
+    # Mask API keys in response
+    api_keys_response = {
+        "openai_key": mask_api_key(settings.api_keys.openai_key),
+        "openrouter_key": mask_api_key(settings.api_keys.openrouter_key),
+        "anthropic_key": mask_api_key(settings.api_keys.anthropic_key),
+        "ollama_url": settings.api_keys.ollama_url,
+        # Boolean flags for UI to know if keys are configured
+        "has_openai_key": bool(settings.api_keys.openai_key),
+        "has_openrouter_key": bool(settings.api_keys.openrouter_key),
+        "has_anthropic_key": bool(settings.api_keys.anthropic_key),
+    }
+
+    return SettingsResponse(
+        api_keys=api_keys_response,
+        session_defaults=settings.session_defaults.model_dump(),
+    )
+
+
+@app.post("/settings", tags=["Settings"])
+async def update_settings(data: SettingsUpdate) -> SettingsResponse:
+    """
+    Update application settings.
+
+    Partial updates are supported - only provided fields are updated.
+    API keys are encrypted at rest.
+    """
+    settings = settings_store.load()
+
+    if data.api_keys:
+        # Merge with existing, only updating non-None values
+        current = settings.api_keys.model_dump()
+        updates = data.api_keys.model_dump(exclude_unset=True)
+        for key, value in updates.items():
+            if value is not None:
+                current[key] = value
+        settings.api_keys = ApiKeySettings.model_validate(current)
+
+    if data.session_defaults:
+        # Merge with existing
+        current = settings.session_defaults.model_dump()
+        updates = data.session_defaults.model_dump(exclude_unset=True)
+        for key, value in updates.items():
+            if value is not None:
+                current[key] = value
+        settings.session_defaults = SessionDefaults.model_validate(current)
+
+    settings_store.save(settings)
+
+    # Return masked response
+    return await get_settings()
+
+
+@app.delete("/settings/api-keys/{provider}", tags=["Settings"])
+async def delete_api_key(provider: str):
+    """
+    Delete a specific API key.
+
+    Valid providers: openai, openrouter, anthropic
+    """
+    valid_providers = ["openai", "openrouter", "anthropic"]
+    if provider.lower() not in valid_providers:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid provider. Must be one of: {valid_providers}",
+        )
+
+    settings = settings_store.load()
+    key_field = f"{provider.lower()}_key"
+
+    if hasattr(settings.api_keys, key_field):
+        setattr(settings.api_keys, key_field, None)
+        settings_store.save(settings)
+
+    return {"status": "deleted", "provider": provider}
+
+
+@app.post("/settings/test-key", tags=["Settings"])
+async def test_api_key(data: TestKeyRequest):
+    """
+    Test if an API key is valid by making a minimal API call.
+
+    Supported providers: openai, openrouter, anthropic
+    """
+    import httpx
+
+    provider = data.provider.lower()
+    api_key = data.api_key
+
+    if not api_key or not api_key.strip():
+        raise HTTPException(status_code=400, detail="API key is required")
+
+    test_configs = {
+        "openai": {
+            "url": "https://api.openai.com/v1/models",
+            "headers": {"Authorization": f"Bearer {api_key}"},
+        },
+        "openrouter": {
+            "url": "https://openrouter.ai/api/v1/models",
+            "headers": {"Authorization": f"Bearer {api_key}"},
+        },
+        "anthropic": {
+            "url": "https://api.anthropic.com/v1/messages",
+            "headers": {
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            # Anthropic requires a POST with minimal body to validate
+            "method": "POST",
+            "json": {
+                "model": "claude-3-haiku-20240307",
+                "max_tokens": 1,
+                "messages": [{"role": "user", "content": "test"}],
+            },
+        },
+    }
+
+    if provider not in test_configs:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported provider: {provider}. Supported: {list(test_configs.keys())}",
+        )
+
+    config = test_configs[provider]
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            method = config.get("method", "GET")
+            if method == "POST":
+                response = await client.post(
+                    config["url"],
+                    headers=config["headers"],
+                    json=config.get("json"),
+                )
+            else:
+                response = await client.get(config["url"], headers=config["headers"])
+
+            # Check for auth errors
+            if response.status_code == 401:
+                return {
+                    "valid": False,
+                    "error": "Invalid API key",
+                    "status_code": 401,
+                }
+            elif response.status_code == 403:
+                return {
+                    "valid": False,
+                    "error": "Access forbidden - check API key permissions",
+                    "status_code": 403,
+                }
+            elif response.status_code >= 400:
+                return {
+                    "valid": False,
+                    "error": f"API error: {response.status_code}",
+                    "status_code": response.status_code,
+                }
+
+            return {"valid": True, "provider": provider}
+
+    except httpx.TimeoutException:
+        return {"valid": False, "error": "Connection timeout"}
+    except httpx.ConnectError:
+        return {"valid": False, "error": "Failed to connect to API"}
+    except Exception as e:
+        logger.error(f"Error testing API key for {provider}: {e}")
+        return {"valid": False, "error": str(e)}
 
 
 # --- Health & Status ---
