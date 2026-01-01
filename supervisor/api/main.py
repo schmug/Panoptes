@@ -16,8 +16,8 @@ from ..report import ReportGenerator, ReportDataAggregator
 MAX_TAIL_LINES = 10000
 
 app = FastAPI(
-    title="ARTEMIS Supervisor API",
-    description="REST API for managing ARTEMIS security testing sessions. "
+    title="Panoptes API",
+    description="REST API for managing Panoptes security testing sessions. "
     "Orchestrates AI-powered Codex instances for autonomous vulnerability discovery.",
     version="0.1.0",
     docs_url="/docs",
