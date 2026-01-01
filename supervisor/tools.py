@@ -85,8 +85,13 @@ class SupervisorTools:
             line_tokens = self._count_text_tokens(line + "\n")
             if running_tokens + line_tokens > available_tokens:
                 break
-            truncated_lines.insert(0, line)
+            # Bolt optimization: Append to list then reverse at end instead of insert(0)
+            # This changes complexity from O(N^2) to O(N)
+            truncated_lines.append(line)
             running_tokens += line_tokens
+
+        # Restore original order
+        truncated_lines.reverse()
 
         if len(truncated_lines) < len(lines):
             truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
