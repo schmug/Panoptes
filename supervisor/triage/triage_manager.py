@@ -14,6 +14,7 @@ from typing import Dict, Any, List
 import aiofiles
 from openai import AsyncOpenAI
 
+from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
 from .prompts.system_prompt import get_triage_system_prompt
 from .prompts.initial_review_prompt import get_initial_review_prompt
 from .prompts.validation_prompt import get_validation_prompt
@@ -61,18 +62,11 @@ class TriagerInstance:
         self.max_instances = 1
         self.spawned_instances = 0
 
-        # Initialize OpenAI client with fallback support
-        # Auto-detect provider based on API key
-        self.use_openrouter = api_key and (
-            api_key.startswith("sk-or-") or "openrouter" in api_key.lower()
-        )
-        base_url = (
-            "https://openrouter.ai/api/v1"
-            if self.use_openrouter
-            else "https://api.openai.com/v1"
-        )
-
-        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+        # Initialize OpenAI client (routes through LiteLLM if configured)
+        resolved_api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(None, resolved_api_key)
+        base_url = get_llm_base_url(self.use_openrouter)
+        self.client = AsyncOpenAI(api_key=resolved_api_key, base_url=base_url)
 
         # Initialize triage tools with instance management
         self.triage_tools = TriageTools(

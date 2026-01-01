@@ -1,6 +1,13 @@
 # LiteLLM Configuration
 # Unified LLM gateway supporting 40+ providers through OpenAI-compatible API
 # See: https://docs.litellm.ai/docs/proxy/configs
+#
+# When LITELLM_BASE_URL is set, the Panoptes API routes all LLM calls through
+# this gateway. Models can be referenced by their model_name (e.g., "gpt-4o")
+# and LiteLLM handles routing to the correct provider.
+#
+# The API server uses OpenRouter-style parameters (max_tokens, temperature)
+# when communicating with LiteLLM since LiteLLM normalizes these.
 
 model_list:
   # OpenAI Models

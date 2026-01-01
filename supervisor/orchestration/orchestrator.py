@@ -16,6 +16,7 @@ from ..prompts.supervisor_prompt import SupervisorPrompt
 from ..context_manager import ContextManager
 from ..working_hours import WorkingHoursManager
 from ..llm_logging import get_llm_logger, LLMCallMetrics
+from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
 
 from .instance_manager import InstanceManager
 from .log_reader import LogReader
@@ -61,11 +62,9 @@ class SupervisorOrchestrator:
             timezone_str=working_hours_timezone,
         )
 
-        # Resolve API key - prefer passed parameter, fallback to env vars
-        self.api_key = (
-            api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        )
-        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+        # Resolve API key and determine if using OpenRouter-style params
+        self.api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
 
         self.instance_manager = InstanceManager(
             session_dir,
@@ -109,13 +108,8 @@ class SupervisorOrchestrator:
 
         self.continuation_count = 0
 
-        # Use resolved API key and determine base URL
-        base_url = (
-            "https://openrouter.ai/api/v1"
-            if self.use_openrouter
-            else "https://api.openai.com/v1"
-        )
-
+        # Use resolved API key and determine base URL (routes through LiteLLM if configured)
+        base_url = get_llm_base_url(self.use_openrouter)
         self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
         self.conversation_history = []

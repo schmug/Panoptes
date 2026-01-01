@@ -9,6 +9,7 @@ from openai import AsyncOpenAI
 import os
 from .prompts.summarization_prompt import get_summarization_prompt
 from .llm_logging import get_llm_logger, LLMCallMetrics
+from .llm_client import get_llm_base_url, get_api_key, should_use_openrouter
 
 
 class ContextManager:
@@ -25,11 +26,9 @@ class ContextManager:
         self.max_tokens = max_tokens
         self.buffer_tokens = buffer_tokens
 
-        # Resolve API key - prefer passed parameter, fallback to env vars
-        self.api_key = (
-            api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        )
-        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+        # Resolve API key and determine if using OpenRouter-style params
+        self.api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
 
         # Use environment variable if set, otherwise choose default based on API provider
         if os.getenv("SUMMARIZATION_MODEL"):
@@ -48,13 +47,8 @@ class ContextManager:
         except KeyError:
             self.tokenizer = tiktoken.get_encoding("cl100k_base")
 
-        # Set up OpenAI client with resolved API key
-        base_url = (
-            "https://openrouter.ai/api/v1"
-            if self.use_openrouter
-            else "https://api.openai.com/v1"
-        )
-
+        # Set up OpenAI client (routes through LiteLLM if configured)
+        base_url = get_llm_base_url(self.use_openrouter)
         self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
         logging.info(

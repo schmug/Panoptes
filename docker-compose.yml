@@ -17,8 +17,6 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-    profiles:
-      - litellm
 
   api:
     build:
@@ -43,8 +41,11 @@ services:
       - LLM_LOG_LEVEL=${LLM_LOG_LEVEL:-1}
       - LLM_LOG_REDACT_KEYS=${LLM_LOG_REDACT_KEYS:-true}
       - LLM_LOG_FORMAT=${LLM_LOG_FORMAT:-json}
+      # LiteLLM as the LLM gateway
+      - LITELLM_BASE_URL=http://litellm:4000
     depends_on:
       - phoenix
+      - litellm
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
       interval: 30s

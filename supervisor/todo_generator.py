@@ -12,29 +12,22 @@ from typing import Dict, Any, List
 from datetime import datetime, timezone
 from openai import AsyncOpenAI
 
+from .llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+
 
 class TodoGenerator:
     def __init__(self, api_key: str, use_openrouter: bool = None):
         """Initialize TODO generator with API key."""
-        # Auto-detect provider if not specified
-        if use_openrouter is None:
-            use_openrouter = (
-                api_key.startswith("sk-or-") or "openrouter" in api_key.lower()
-            )
+        # Resolve API key and determine if using OpenRouter-style params
+        resolved_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(use_openrouter, resolved_key)
 
-        base_url = (
-            "https://openrouter.ai/api/v1"
-            if use_openrouter
-            else "https://api.openai.com/v1"
-        )
-
-        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
-
-        # Store provider type for later use
-        self.use_openrouter = use_openrouter
+        # Set up client (routes through LiteLLM if configured)
+        base_url = get_llm_base_url(self.use_openrouter)
+        self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url)
 
         # Set model based on provider with environment variable override
-        if use_openrouter:
+        if self.use_openrouter:
             self.model = os.getenv(
                 "TODO_GENERATOR_OPENROUTER_MODEL", "anthropic/claude-opus-4.1"
             )
