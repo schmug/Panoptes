@@ -2,84 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
-
-const LogViewer = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
-  const scrollRef = useRef(null);
-
-  useEffect(() => {
-    const abortController = new AbortController();
-    let isMounted = true;
-
-    const fetchLogs = async () => {
-      try {
-        const data = await api.getSessionLogs(sessionId, 200);
-        if (isMounted) {
-          setLogs(data.logs);
-        }
-      } catch (err) {
-        if (isMounted && err.name !== 'AbortError') {
-          console.error("Log fetch failed", err);
-        }
-      }
-    };
-    fetchLogs();
-    const interval = setInterval(fetchLogs, 3000);
-    return () => {
-      isMounted = false;
-      abortController.abort();
-      clearInterval(interval);
-    };
-  }, [sessionId]);
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [logs]);
-
-  return (
-    <div className="log-viewer">
-      <div className="log-header">
-        <Terminal size={14} />
-        <span>Supervisor Logs</span>
-      </div>
-      <pre ref={scrollRef} className="log-content">
-        {logs || 'Loading logs...'}
-      </pre>
-      <style jsx>{`
-        .log-viewer {
-          background: #000;
-          border-radius: var(--radius-md);
-          display: flex;
-          flex-direction: column;
-          height: 400px;
-          overflow: hidden;
-          border: 1px solid var(--border-color);
-        }
-        .log-header {
-          padding: 8px 16px;
-          background: #111;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 0.75rem;
-          color: var(--text-muted);
-          border-bottom: 1px solid #222;
-        }
-        .log-content {
-          flex: 1;
-          padding: 16px;
-          font-family: 'JetBrains Mono', 'Fira Code', monospace;
-          font-size: 0.85rem;
-          color: #d1d1d1;
-          overflow-y: auto;
-          white-space: pre-wrap;
-        }
-      `}</style>
-    </div>
-  );
-};
+import LogPanel from './LogPanel';
 
 const TodoItem = ({ item, sessionId, onUpdate }) => {
   const [expanded, setExpanded] = useState(true);
@@ -431,7 +354,7 @@ const SessionDetail = ({ sessionId }) => {
       )}
       <div className="detail-grid">
         <div className="main-column">
-          <LogViewer sessionId={sessionId} />
+          <LogPanel sessionId={sessionId} />
           
           <div className="section">
             <div className="section-header">
