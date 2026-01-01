@@ -405,7 +405,7 @@ const SessionDetail = ({ sessionId }) => {
         <div className="sleeping-banner card glass">
             <Clock size={24} className="animate-pulse" />
             <div className="banner-content">
-                <div className="banner-title">Supervisor is Sleeping</div>
+                <div className="banner-title">Panoptes is Sleeping</div>
                 <div className="banner-subtitle">
                     Outside working hours ({status.working_hours.config}). 
                     Next working time: <strong>{status.working_hours.next_working_time}</strong>

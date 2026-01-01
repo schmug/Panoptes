@@ -115,14 +115,14 @@ const App = () => {
     pollIntervalRef.current = MIN_POLL_INTERVAL;
   }, []);
 
-  if (loading) return <div className="loading">Loading Supervisor...</div>;
+  if (loading) return <div className="loading">Loading Panoptes...</div>;
 
   return (
     <div className="app-container">
       <aside className="sidebar glass">
         <div className="sidebar-header">
           <Terminal size={24} className="accent" />
-          <h1>Supervisor</h1>
+          <h1>Panoptes</h1>
         </div>
         
         <nav className="sidebar-nav">
