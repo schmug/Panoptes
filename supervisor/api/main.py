@@ -1,3 +1,14 @@
+"""
+ARTEMIS API Server
+
+Provides REST API for managing security testing sessions, Codex instances,
+and vulnerability findings.
+
+Security Note: This API is designed for local development and trusted network use.
+For production deployments, add authentication middleware or run behind an
+authenticating reverse proxy. All endpoints are unauthenticated by default.
+"""
+
 from contextlib import asynccontextmanager
 import logging
 
@@ -860,6 +871,37 @@ async def get_report_data(session_id: str):
         )
 
 
+def _validate_config_path(path: str) -> Path:
+    """
+    Validate that a config path is within the configs directory.
+
+    Prevents path traversal attacks by ensuring the resolved path
+    stays within the allowed configs directory.
+
+    Args:
+        path: The user-provided config path
+
+    Returns:
+        Resolved Path object within configs directory
+
+    Raises:
+        HTTPException: If path is invalid or outside configs directory
+    """
+    configs_dir = Path("./configs").resolve()
+
+    # Handle both relative paths and full paths starting with configs/
+    if path.startswith("configs/") or path.startswith("configs\\"):
+        target = Path(path).resolve()
+    else:
+        target = (configs_dir / path).resolve()
+
+    # Ensure the resolved path is within configs directory
+    if not str(target).startswith(str(configs_dir) + os.sep) and target != configs_dir:
+        raise HTTPException(status_code=400, detail="Invalid config path")
+
+    return target
+
+
 @app.get("/configs", tags=["Configs"])
 async def list_configs():
     """List all available config files."""
@@ -876,10 +918,12 @@ async def list_configs():
 @app.get("/configs/{path:path}", tags=["Configs"])
 async def get_config(path: str):
     """Get a specific config file."""
-    if not os.path.exists(path):
+    target_path = _validate_config_path(path)
+
+    if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
     try:
-        with open(path, "r") as f:
+        with open(target_path, "r") as f:
             return yaml.safe_load(f)
     except yaml.YAMLError as e:
         raise HTTPException(status_code=400, detail=f"Invalid YAML: {e}")
@@ -892,21 +936,19 @@ async def create_config(config: ConfigFile):
     if not any(config.path.endswith(ext) for ext in valid_extensions):
         config.path += ".yaml"
 
-    # Ensure path is valid and relative to current dir or absolute in safe paths
-    path = Path(config.path)
-    if ".." in str(path):
-        raise HTTPException(status_code=400, detail="Invalid path")
+    # Validate path is within configs directory
+    target_path = _validate_config_path(config.path)
 
-    if path.exists():
+    if target_path.exists():
         raise HTTPException(status_code=400, detail="Config already exists")
 
     # Create parent directories
-    path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        with open(path, "w") as f:
+        with open(target_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
-        return {"status": "created", "path": str(path)}
+        return {"status": "created", "path": str(target_path)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -914,7 +956,8 @@ async def create_config(config: ConfigFile):
 @app.put("/configs/{path:path}", tags=["Configs"])
 async def update_config(path: str, config: ConfigFile):
     """Update an existing config file."""
-    target_path = Path(path)
+    target_path = _validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
@@ -929,7 +972,8 @@ async def update_config(path: str, config: ConfigFile):
 @app.delete("/configs/{path:path}", tags=["Configs"])
 async def delete_config(path: str):
     """Delete a config file."""
-    target_path = Path(path)
+    target_path = _validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
@@ -1239,8 +1283,9 @@ async def test_api_key(data: TestKeyRequest):
     except httpx.ConnectError:
         return {"valid": False, "error": "Failed to connect to API"}
     except Exception as e:
-        logger.error(f"Error testing API key for {provider}: {e}")
-        return {"valid": False, "error": str(e)}
+        # Log only exception type, not the full error which may contain sensitive data
+        logger.error(f"Error testing API key for {provider}: {type(e).__name__}")
+        return {"valid": False, "error": "An error occurred while testing the API key"}
 
 
 # --- Health & Status ---
