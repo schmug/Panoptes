@@ -1,4 +1,5 @@
-FROM ghcr.io/astral-sh/uv:python3.11-bookworm
+# Use Debian Trixie for GLIBC 2.41+ (required by pre-built codex binary which needs GLIBC 2.39)
+FROM ghcr.io/astral-sh/uv:python3.11-trixie
 
 ENV DEBIAN_FRONTEND=noninteractive
 
