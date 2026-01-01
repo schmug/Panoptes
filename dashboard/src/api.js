@@ -346,5 +346,3 @@ export async function testLiteLLMModel(modelId) {
   await checkResponse(res, 'Test LiteLLM model');
   return res.json();
 }
-  return res.json();
-}
