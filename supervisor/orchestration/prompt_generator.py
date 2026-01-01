@@ -2,8 +2,7 @@
 import logging
 import os
 from typing import Tuple
-from openai import AsyncOpenAI
-from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
 class PromptGenerator:
@@ -14,13 +13,17 @@ class PromptGenerator:
         generator_model: str = None,
         api_key: str = None,
         use_openrouter: bool = False,
+        provider: str = None,
+        base_url: str = None,
     ):
         # Track explicit key for LiteLLM bypass
         self._explicit_api_key = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
+        self.use_openrouter = should_use_openrouter(
+            use_openrouter, self.api_key, provider=provider
+        )
 
         # Use environment variable or default model
         if generator_model is None:
@@ -39,11 +42,13 @@ class PromptGenerator:
         else:
             self.generator_model = generator_model
 
-        # Set up client (routes through LiteLLM if configured, unless explicit key)
-        base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        # Set up client (routes through LiteLLM if configured)
+        self.client, self.use_openrouter = create_llm_client(
+            api_key=self.api_key,
+            use_openrouter=self.use_openrouter,
+            provider=provider,
+            base_url_override=base_url,
         )
-        self.client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
 
     def get_generation_prompt(self) -> str:
         """Get the prompt used for generating system prompts."""

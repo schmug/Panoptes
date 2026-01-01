@@ -5,11 +5,10 @@ import logging
 import tiktoken
 from typing import Dict, Any, List, Optional
 from functools import lru_cache
-from openai import AsyncOpenAI
 import os
 from .prompts.summarization_prompt import get_summarization_prompt
 from .llm_logging import get_llm_logger, LLMCallMetrics
-from .llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from .llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
 class ContextManager:
@@ -22,6 +21,8 @@ class ContextManager:
         summarization_model: str = None,
         api_key: str = None,
         use_openrouter: bool = False,
+        provider: Optional[str] = None,
+        base_url: Optional[str] = None,
     ):
         self.max_tokens = max_tokens
         self.buffer_tokens = buffer_tokens
@@ -31,7 +32,9 @@ class ContextManager:
 
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
+        self.use_openrouter = should_use_openrouter(
+            use_openrouter, self.api_key, provider=provider
+        )
 
         # Use environment variable if set, otherwise choose default based on API provider
         if os.getenv("SUMMARIZATION_MODEL"):
@@ -50,11 +53,13 @@ class ContextManager:
         except KeyError:
             self.tokenizer = tiktoken.get_encoding("cl100k_base")
 
-        # Set up OpenAI client (routes through LiteLLM if configured, unless explicit key)
-        base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        # Set up OpenAI client (routes through LiteLLM if configured)
+        self.client, self.use_openrouter = create_llm_client(
+            api_key=self.api_key,
+            use_openrouter=self.use_openrouter,
+            provider=provider,
+            base_url_override=base_url,
         )
-        self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
         logging.info(
             f"🧠 ContextManager initialized: {max_tokens:,} max tokens, {buffer_tokens:,} buffer (triggers at {max_tokens - buffer_tokens:,})"
@@ -261,7 +266,7 @@ class ContextManager:
 
             response = await self.client.chat.completions.create(**completion_params)
 
-            # Log completion
+            # Log completion and record cost
             usage = None
             if hasattr(response, "usage") and response.usage:
                 usage = {
@@ -269,7 +274,9 @@ class ContextManager:
                     "completion_tokens": response.usage.completion_tokens or 0,
                     "total_tokens": response.usage.total_tokens or 0,
                 }
-            llm_log.log_request_complete(metrics, response, usage)
+            await llm_log.log_request_complete_async(
+                metrics, response, usage, source="summarization"
+            )
             llm_log.log_model_decision(
                 "context_summarization",
                 {"original_context_words": len(context.split())},

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download } from 'lucide-react';
+import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
 import LogPanel from './LogPanel';
@@ -292,6 +292,134 @@ const HistoryPanel = ({ sessionId }) => {
   );
 };
 
+const CostPanel = ({ sessionId }) => {
+  const [costs, setCosts] = useState(null);
+  const [error, setError] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const fetchCosts = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await api.getSessionCosts(sessionId);
+      setCosts(data);
+    } catch (err) {
+      console.error("Failed to fetch costs", err);
+      setError("Failed to load costs");
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    fetchCosts();
+    const interval = setInterval(fetchCosts, 15000);
+    return () => clearInterval(interval);
+  }, [fetchCosts]);
+
+  if (error) {
+    return (
+      <div className="section">
+        <div className="section-header">
+          <DollarSign size={18} />
+          <h3>Cost Breakdown</h3>
+        </div>
+        <div className="error-message card">
+          {error}
+          <button className="btn-text" onClick={fetchCosts}>Retry</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!costs) {
+    return (
+      <div className="section">
+        <div className="section-header">
+          <DollarSign size={18} />
+          <h3>Cost Breakdown</h3>
+        </div>
+        <div className="card">Loading...</div>
+      </div>
+    );
+  }
+
+  const costsBySource = costs.costs_by_source || {};
+  const costsByModel = costs.costs_by_model || {};
+
+  return (
+    <div className="cost-panel section">
+      <div className="section-header">
+        <DollarSign size={18} />
+        <h3>Cost Breakdown</h3>
+        {Object.keys(costsBySource).length > 0 && (
+          <button className="btn-text btn-sm" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Less' : 'More'}
+          </button>
+        )}
+      </div>
+      <div className="cost-content card">
+        <div className="cost-total">
+          <span className="cost-label">Total Cost</span>
+          <span className="cost-value">{costs.total_cost_formatted || '$0.00'}</span>
+        </div>
+        <div className="cost-tokens">
+          <span className="cost-label">Total Tokens</span>
+          <span className="cost-value">{costs.total_tokens_formatted || '0'}</span>
+        </div>
+        <div className="cost-calls">
+          <span className="cost-label">API Calls</span>
+          <span className="cost-value">{costs.call_count || 0}</span>
+        </div>
+
+        {expanded && (
+          <>
+            {Object.keys(costsBySource).length > 0 && (
+              <div className="cost-breakdown">
+                <div className="breakdown-header">By Source</div>
+                {Object.entries(costsBySource).map(([source, cost]) => (
+                  <div key={source} className="breakdown-row">
+                    <span className="breakdown-label">{source}</span>
+                    <span className="breakdown-value">${cost.toFixed(4)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {Object.keys(costsByModel).length > 0 && (
+              <div className="cost-breakdown">
+                <div className="breakdown-header">By Model</div>
+                {Object.entries(costsByModel).map(([model, cost]) => (
+                  <div key={model} className="breakdown-row">
+                    <span className="breakdown-label">{model}</span>
+                    <span className="breakdown-value">${cost.toFixed(4)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <style jsx>{`
+        .cost-content { padding: 1rem; }
+        .cost-total, .cost-tokens, .cost-calls {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 8px;
+        }
+        .cost-label { font-size: 0.85rem; color: var(--text-secondary); }
+        .cost-value { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+        .cost-total .cost-value { font-size: 1.25rem; color: var(--success); }
+        .cost-breakdown { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); }
+        .breakdown-header { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+        .breakdown-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
+        .breakdown-label { color: var(--text-secondary); }
+        .breakdown-value { color: var(--text-primary); font-family: monospace; }
+        .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.75rem; cursor: pointer; margin-left: auto; }
+        .error-message { padding: 1rem; color: var(--error); display: flex; align-items: center; justify-content: space-between; }
+      `}</style>
+    </div>
+  );
+};
+
 const SessionDetail = ({ sessionId }) => {
   const [instances, setInstances] = useState([]);
   const [todos, setTodos] = useState([]);
@@ -394,6 +522,8 @@ const SessionDetail = ({ sessionId }) => {
           </div>
 
           <NotesPanel sessionId={sessionId} />
+
+          <CostPanel sessionId={sessionId} />
 
           <FindingsPanel sessionId={sessionId} />
 

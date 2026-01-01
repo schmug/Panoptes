@@ -228,6 +228,41 @@ export async function downloadSarif(sessionId) {
   }
 }
 
+export async function getSessionCosts(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/costs`);
+  await checkResponse(res, 'Get session costs');
+  return res.json();
+}
+
+export async function getCostsSummary() {
+  const res = await fetch(`${API_BASE}/costs/summary`);
+  await checkResponse(res, 'Get costs summary');
+  return res.json();
+}
+
+// --- Ollama ---
+
+export async function getOllamaStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/status`);
+    await checkResponse(res, 'Get Ollama status');
+    return res.json();
+  } catch (err) {
+    // Return unavailable status on error (API might not be reachable)
+    return { available: false, base_url: '', models: [], error: err.message };
+  }
+}
+
+export async function getOllamaModels() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/models`);
+    await checkResponse(res, 'Get Ollama models');
+    return res.json();
+  } catch (err) {
+    return { models: [], error: err.message };
+  }
+}
+
 // --- Settings API ---
 
 export async function getSettings() {

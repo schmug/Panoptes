@@ -11,8 +11,9 @@ This guide provides comprehensive documentation for configuring ARTEMIS, includi
 5. [Working Hours Configuration](#working-hours-configuration)
 6. [Operational Modes](#operational-modes)
 7. [Model Configuration](#model-configuration)
-8. [LiteLLM Gateway](#litellm-gateway)
-9. [Session Files](#session-files)
+8. [Ollama Integration](#ollama-integration)
+9. [LiteLLM Gateway](#litellm-gateway)
+10. [Session Files](#session-files)
 
 ---
 
@@ -92,9 +93,17 @@ submission_config:
 |----------|-------------|
 | `OPENROUTER_API_KEY` | API key for OpenRouter (alternative to OPENAI_API_KEY) |
 | `OPENAI_API_KEY` | API key for OpenAI. Also required for `web_search` tool even when using OpenRouter |
-| `SUBAGENT_MODEL` | Model for Codex instances (e.g., `anthropic/claude-sonnet-4`) |
+| `SUBAGENT_MODEL` | Model for Codex instances (e.g., `anthropic/claude-sonnet-4` or `ollama/codellama`) |
 
-**Note:** Either `OPENROUTER_API_KEY` or `OPENAI_API_KEY` is required for supervisor LLM access.
+**Note:** Either `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or Ollama (with `OLLAMA_BASE_URL`) is required for supervisor LLM access.
+
+### Ollama Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Base URL for Ollama API (local or remote) |
+
+When using Ollama models, prefix model names with `ollama/` (e.g., `ollama/llama3.2`, `ollama/codellama`).
 
 ### Optional Model Overrides
 
@@ -106,6 +115,16 @@ submission_config:
 | `TODO_GENERATOR_OPENROUTER_MODEL` | `anthropic/claude-opus-4.1` | N/A | TODO generation via OpenRouter |
 | `TODO_GENERATOR_OPENAI_MODEL` | N/A | `gpt-5` | TODO generation via OpenAI |
 | `PROMPT_GENERATOR_MODEL` | `anthropic/claude-opus-4.1` | `gpt-5` | Custom system prompt generation |
+
+### Sec-Gemini Variables (Optional)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SEC_GEMINI_ENABLED` | `false` | Feature flag to enable Sec-Gemini sessions |
+| `SEC_GEMINI_API_KEY` | - | Sec-Gemini API key |
+| `SEC_GEMINI_MODEL` | `sec-gemini-v1` | Default Sec-Gemini model ID |
+| `SEC_GEMINI_BASE_URL` | - | Optional custom Sec-Gemini API base URL |
+| `SEC_GEMINI_WEBSOCKETS_URL` | - | Optional custom Sec-Gemini websockets URL |
 
 ### Model Switching Variables
 
@@ -495,6 +514,135 @@ export OPENROUTER_AVAILABLE_MODELS=anthropic/claude-sonnet-4,openai/o3,google/ge
 | Subagent | `anthropic/claude-sonnet-4` | Matches supervisor quality |
 | Summarization | `openai/o4-mini` | Cost-effective for bulk summarization |
 | TODO Generation | `anthropic/claude-opus-4.1` | High-quality task decomposition |
+
+---
+
+## Ollama Integration
+
+Ollama enables local LLM inference, allowing fully offline operation and reduced API costs. ARTEMIS supports Ollama models alongside cloud providers through LiteLLM.
+
+### Installation
+
+**Option 1: Docker (Recommended for consistent deployment)**
+```bash
+# Start Ollama as part of docker-compose
+docker-compose --profile ollama up -d
+
+# Pull models inside the container
+docker exec ollama ollama pull llama3.2
+docker exec ollama ollama pull codellama
+```
+
+**Option 2: Native Installation**
+```bash
+# macOS/Linux
+curl -fsSL https://ollama.ai/install.sh | sh
+
+# Start Ollama
+ollama serve
+
+# Pull models
+ollama pull llama3.2
+ollama pull codellama
+```
+
+### Configuration
+
+Set the Ollama base URL for local or remote instances:
+
+```bash
+# Local Ollama (default)
+export OLLAMA_BASE_URL=http://localhost:11434
+
+# Docker network (when using docker-compose)
+export OLLAMA_BASE_URL=http://ollama:11434
+
+# Remote Ollama server
+export OLLAMA_BASE_URL=http://192.168.1.100:11434
+```
+
+### Using Ollama Models
+
+Ollama models use the `ollama/` prefix:
+
+```bash
+# Set supervisor to use Ollama
+export SUPERVISOR_MODEL=ollama/llama3.2
+
+# Set subagents to use Ollama
+export SUBAGENT_MODEL=ollama/codellama
+
+# Use quantized variants
+export SUBAGENT_MODEL=ollama/llama3.2:70b-q4_0
+```
+
+### Use Cases
+
+| Configuration | Supervisor | Subagents | Use Case |
+|--------------|------------|-----------|----------|
+| Full Local | Ollama | Ollama | Completely offline, data stays local |
+| Hybrid (Local Supervisor) | Ollama | Cloud | Reduce costs, keep orchestration local |
+| Hybrid (Cloud Supervisor) | Cloud | Ollama | Better reasoning, high-volume local tasks |
+| Full Cloud | Cloud | Cloud | Maximum capability, requires API access |
+
+### Example: Full Local Setup
+
+```bash
+# Start Ollama with docker-compose
+docker-compose --profile ollama up -d
+
+# Wait for Ollama to be ready
+docker exec ollama ollama pull llama3.2
+docker exec ollama ollama pull codellama
+
+# Configure environment
+export OLLAMA_BASE_URL=http://localhost:11434
+export SUPERVISOR_MODEL=ollama/llama3.2
+export SUBAGENT_MODEL=ollama/codellama
+
+# Run supervisor
+python -m supervisor.supervisor \
+  --config-file configs/task.yaml \
+  --duration 60
+```
+
+### Recommended Models
+
+| Model | Parameters | Use Case | Notes |
+|-------|------------|----------|-------|
+| `llama3.2` | 1B-90B | General tasks | Good all-around model |
+| `codellama` | 7B-34B | Coding tasks | Optimized for code |
+| `qwen2.5-coder` | 0.5B-32B | Coding tasks | Strong coding model |
+| `deepseek-coder-v2` | 16B | Complex coding | High-quality code generation |
+| `mistral` | 7B | General tasks | Fast, efficient |
+
+### GPU Acceleration
+
+For optimal performance, enable GPU support in docker-compose.yml:
+
+```yaml
+ollama:
+  image: ollama/ollama:latest
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+```
+
+### API Endpoints
+
+ARTEMIS provides API endpoints to check Ollama status:
+
+```bash
+# Check Ollama availability and list models
+curl http://localhost:8000/ollama/status
+
+# List available Ollama models
+curl http://localhost:8000/ollama/models
+```
 
 ---
 

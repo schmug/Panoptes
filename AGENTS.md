@@ -146,14 +146,18 @@ TRIAGE SYSTEM (optional, for vulnerabilities)
 Required:
 - `OPENROUTER_API_KEY` or `OPENAI_API_KEY` - LLM API access
 - `OPENAI_API_KEY` - Also required for `web_search` tool (even with OpenRouter)
-- `SUBAGENT_MODEL` - Model for Codex instances (e.g., `anthropic/claude-sonnet-4`)
+- `SUBAGENT_MODEL` - Model for Codex instances (e.g., `anthropic/claude-sonnet-4` or `ollama/codellama`)
 
 Optional model overrides:
 - `SUPERVISOR_MODEL`, `SUMMARIZATION_MODEL`, `ROUTER_MODEL`
 - `TODO_GENERATOR_OPENROUTER_MODEL`, `PROMPT_GENERATOR_MODEL`
 - `OPENROUTER_AVAILABLE_MODELS` - For model switching during continuation
 
-**Format requirement**: Model IDs must match your API key. If using OpenRouter, use `provider/model` format (e.g., `openai/o4-mini`). If using OpenAI only, use direct model names (e.g., `o4-mini`).
+Ollama (local models):
+- `OLLAMA_BASE_URL` - Ollama API endpoint (default: `http://localhost:11434`)
+- Use `ollama/` prefix for models (e.g., `ollama/llama3.2`, `ollama/codellama`)
+
+**Format requirement**: Model IDs must match your API key. If using OpenRouter, use `provider/model` format (e.g., `openai/o4-mini`). If using OpenAI only, use direct model names (e.g., `o4-mini`). If using Ollama, use `ollama/model` format.
 
 ## Configuration Files
 
@@ -224,8 +228,41 @@ For full CLI options and advanced features (working hours, model switching, prom
 **Workflow**:
 1. Create feature branch from `main` before starting work
 2. Commit after each logical chunk of work (don't batch large changes)
-3. Create PR for review using `/commit-push-pr` skill when feature is complete
-4. Never commit directly to `main`
+3. Update `CHANGELOG.md` under the `[Unreleased]` section before creating a PR
+4. Create PR for review using `/commit-push-pr` skill when feature is complete
+5. Never commit directly to `main`
+
+## Changelog Maintenance
+
+**IMPORTANT**: Always update `CHANGELOG.md` when making changes that affect users or developers.
+
+### When to Update
+- **Before creating a PR**: Add your changes under the `[Unreleased]` section
+- Include PR/issue references: `([#123](https://github.com/schmug/Panoptes/pull/123))`
+
+### What to Document
+Use the appropriate category:
+- **Added**: New features, capabilities, or configuration options
+- **Changed**: Changes to existing functionality or behavior
+- **Deprecated**: Features marked for removal in future versions
+- **Removed**: Removed features or capabilities
+- **Fixed**: Bug fixes and patches
+- **Security**: Security vulnerabilities and fixes (always call out separately)
+
+### What to Skip
+- Internal refactorings that don't change behavior
+- Documentation-only changes (unless documenting new features)
+- Test additions (unless part of a user-facing feature)
+- Routine dependency updates (unless fixing security or enabling features)
+
+### Format
+```markdown
+### Added
+- Feature description with user impact ([#PR](link))
+- Another feature (fixes #issue)
+```
+
+See `CHANGELOG.md` for detailed guidelines and examples.
 
 ## GitHub Issues
 

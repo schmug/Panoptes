@@ -127,13 +127,23 @@ const SessionDefaultsTab = () => {
   const [error, setError] = useState(null);
   const [formData, setFormData] = useState({
     duration: 60,
+    supervisor_provider: '',
     supervisor_model: '',
+    subagent_provider: '',
     subagent_model: '',
     benchmark_mode: false,
     skip_todos: false,
     working_hours_start: 9,
     working_hours_end: 17,
     working_hours_timezone: 'US/Pacific'
+  });
+  const [providerConfig, setProviderConfig] = useState({
+    litellm_base_url: '',
+    ollama_url: '',
+    sec_gemini_base_url: '',
+    sec_gemini_websockets_url: '',
+    sec_gemini_model: '',
+    sec_gemini_enabled: null
   });
 
   const loadSettings = useCallback(async () => {
@@ -142,13 +152,23 @@ const SessionDefaultsTab = () => {
       const data = await api.getSettings();
       setFormData({
         duration: data.session_defaults.duration || 60,
+        supervisor_provider: data.session_defaults.supervisor_provider || '',
         supervisor_model: data.session_defaults.supervisor_model || '',
+        subagent_provider: data.session_defaults.subagent_provider || '',
         subagent_model: data.session_defaults.subagent_model || '',
         benchmark_mode: data.session_defaults.benchmark_mode || false,
         skip_todos: data.session_defaults.skip_todos || false,
         working_hours_start: data.session_defaults.working_hours_start || 9,
         working_hours_end: data.session_defaults.working_hours_end || 17,
         working_hours_timezone: data.session_defaults.working_hours_timezone || 'US/Pacific'
+      });
+      setProviderConfig({
+        litellm_base_url: data.api_keys.litellm_base_url || '',
+        ollama_url: data.api_keys.ollama_url || '',
+        sec_gemini_base_url: data.api_keys.sec_gemini_base_url || '',
+        sec_gemini_websockets_url: data.api_keys.sec_gemini_websockets_url || '',
+        sec_gemini_model: data.api_keys.sec_gemini_model || '',
+        sec_gemini_enabled: data.api_keys.sec_gemini_enabled ?? null
       });
     } catch (err) {
       setError(err.message);
@@ -166,7 +186,10 @@ const SessionDefaultsTab = () => {
     setSaved(false);
     setError(null);
     try {
-      await api.updateSettings({ session_defaults: formData });
+      await api.updateSettings({
+        session_defaults: formData,
+        api_keys: providerConfig
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
@@ -213,6 +236,19 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
+            <label>Supervisor Provider</label>
+            <select
+              value={formData.supervisor_provider}
+              onChange={e => setFormData({ ...formData, supervisor_provider: e.target.value })}
+            >
+              <option value="">Auto</option>
+              <option value="litellm">LiteLLM</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="openai">OpenAI</option>
+              <option value="ollama">Ollama</option>
+            </select>
+          </div>
+          <div className="form-group">
             <label>Supervisor Model</label>
             <input
               type="text"
@@ -222,12 +258,99 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
+            <label>Subagent Provider</label>
+            <select
+              value={formData.subagent_provider}
+              onChange={e => setFormData({ ...formData, subagent_provider: e.target.value })}
+            >
+              <option value="">Inherit</option>
+              <option value="litellm">LiteLLM</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="openai">OpenAI</option>
+              <option value="ollama">Ollama</option>
+            </select>
+          </div>
+          <div className="form-group">
             <label>Subagent Model</label>
             <input
               type="text"
               placeholder="e.g., anthropic/claude-sonnet-4"
               value={formData.subagent_model}
               onChange={e => setFormData({ ...formData, subagent_model: e.target.value })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="form-section">
+        <h4>Provider Settings</h4>
+        <div className="form-grid">
+          <div className="form-group">
+            <label>LiteLLM Base URL</label>
+            <input
+              type="text"
+              placeholder="http://localhost:4000"
+              value={providerConfig.litellm_base_url}
+              onChange={e => setProviderConfig({ ...providerConfig, litellm_base_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Ollama URL</label>
+            <input
+              type="text"
+              placeholder="http://localhost:11434"
+              value={providerConfig.ollama_url}
+              onChange={e => setProviderConfig({ ...providerConfig, ollama_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Enabled</label>
+            <select
+              value={
+                providerConfig.sec_gemini_enabled === null
+                  ? ''
+                  : providerConfig.sec_gemini_enabled
+                  ? 'true'
+                  : 'false'
+              }
+              onChange={e => {
+                const value = e.target.value;
+                setProviderConfig({
+                  ...providerConfig,
+                  sec_gemini_enabled: value === '' ? null : value === 'true'
+                });
+              }}
+            >
+              <option value="">Auto</option>
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Base URL</label>
+            <input
+              type="text"
+              placeholder="https://secgemini.googleapis.com"
+              value={providerConfig.sec_gemini_base_url}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_base_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Websockets URL</label>
+            <input
+              type="text"
+              placeholder="wss://secgemini.googleapis.com"
+              value={providerConfig.sec_gemini_websockets_url}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_websockets_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Model</label>
+            <input
+              type="text"
+              placeholder="sec-gemini-v1"
+              value={providerConfig.sec_gemini_model}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_model: e.target.value })}
             />
           </div>
         </div>
@@ -321,6 +444,7 @@ const SessionDefaultsTab = () => {
         .form-group { display: flex; flex-direction: column; gap: 6px; }
         .form-group label { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
         .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; }
+        .form-group select { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; }
         .checkbox-grid { display: flex; flex-wrap: wrap; gap: 1rem; }
         .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; color: var(--text-secondary); }
         .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); }

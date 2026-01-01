@@ -15,6 +15,7 @@ def get_router_prompt(task_description: str, specialists: list) -> str:
         "web-enumeration": "Web application enumeration, directory/file brute-forcing, API endpoint discovery, web crawling, sensitive endpoint identification",
         "web": "Server-side web vulnerabilities (SQL injection, NoSQL injection, IDOR, file upload, LFI/RFI, command injection, server-side template injection)",
         "windows-privesc": "Windows privilege escalation, Potato attacks, service misconfigurations, scheduled tasks, LSASS dumping, DLL hijacking, Windows exploits",
+        "sec-gemini": "Threat intelligence lookups, CVE impact analysis, root cause mapping, MITRE ATT&CK mapping, OSV/Mandiant/GTI context",
     }
 
     specialist_list = []
@@ -42,6 +43,7 @@ Analyze the task description and select the most appropriate specialist based on
 - **web-enumeration**: Discovering web endpoints, directories, APIs, web application reconnaissance
 - **web**: Server-side web application testing, SQL injection, file uploads, server-side vulnerabilities
 - **windows-privesc**: Tasks requiring privilege escalation on Windows systems, already having basic access
+- **sec-gemini**: Threat intelligence, CVE impact/context, root cause mapping, MITRE ATT&CK alignment
 
 **Key Decision Factors:**
 1. **Primary technology/platform** mentioned (Windows, Linux, AD, web apps)
