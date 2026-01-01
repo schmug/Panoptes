@@ -14,25 +14,47 @@ from openai import AsyncOpenAI
 logger = logging.getLogger(__name__)
 
 
-def get_llm_base_url(use_openrouter: bool = False) -> str:
+def _key_is_from_environment() -> bool:
+    """Check if API key is available from environment variables."""
+    return bool(os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY"))
+
+
+def get_llm_base_url(
+    use_openrouter: bool = False, explicit_api_key: Optional[str] = None
+) -> str:
     """
     Get the appropriate base URL for LLM API calls.
 
     Priority:
-    1. LITELLM_BASE_URL environment variable (if set, routes through LiteLLM)
+    1. LITELLM_BASE_URL - but only if API keys are in environment
+       (LiteLLM can only use keys from its own environment, not forwarded keys)
     2. OpenRouter URL if use_openrouter is True
     3. OpenAI direct URL as fallback
 
     Args:
         use_openrouter: Whether to prefer OpenRouter when LiteLLM is not configured.
+        explicit_api_key: If set, indicates a user-provided key that bypasses LiteLLM.
 
     Returns:
         The base URL to use for LLM API calls.
     """
     litellm_url = os.getenv("LITELLM_BASE_URL")
-    if litellm_url:
+
+    # Use LiteLLM only when:
+    # 1. LITELLM_BASE_URL is configured
+    # 2. API keys are available in the environment (not just from dashboard)
+    # 3. No explicit user-provided key is being used
+    if litellm_url and _key_is_from_environment() and not explicit_api_key:
         logger.debug(f"Using LiteLLM gateway at {litellm_url}")
         return litellm_url
+
+    # Log why we're bypassing LiteLLM
+    if litellm_url and explicit_api_key:
+        logger.debug("Bypassing LiteLLM: user-provided API key (direct to provider)")
+    elif litellm_url and not _key_is_from_environment():
+        logger.debug(
+            "Bypassing LiteLLM: no API keys in environment (direct to provider)"
+        )
 
     if use_openrouter:
         return "https://openrouter.ai/api/v1"
@@ -40,17 +62,18 @@ def get_llm_base_url(use_openrouter: bool = False) -> str:
     return "https://api.openai.com/v1"
 
 
-def is_using_litellm() -> bool:
-    """Check if LiteLLM gateway is configured."""
-    return bool(os.getenv("LITELLM_BASE_URL"))
+def is_using_litellm(explicit_api_key: Optional[str] = None) -> bool:
+    """Check if LiteLLM gateway will be used for requests."""
+    litellm_url = os.getenv("LITELLM_BASE_URL")
+    return bool(litellm_url and _key_is_from_environment() and not explicit_api_key)
 
 
 def get_api_key(api_key: Optional[str] = None) -> Optional[str]:
     """
     Get the API key for LLM calls.
 
-    When using LiteLLM, the API key can be any value (LiteLLM handles auth).
-    Otherwise, prefer OPENROUTER_API_KEY, then OPENAI_API_KEY.
+    When using LiteLLM with forward_client_api_key enabled, the actual API key
+    must be passed through so LiteLLM can forward it to the provider.
 
     Args:
         api_key: Explicitly provided API key (takes precedence).
@@ -58,18 +81,11 @@ def get_api_key(api_key: Optional[str] = None) -> Optional[str]:
     Returns:
         The API key to use.
     """
+    # Explicit API key always takes precedence
     if api_key:
         return api_key
 
-    # When using LiteLLM, we can use any API key as LiteLLM handles auth internally
-    if is_using_litellm():
-        # Return any available key, or a placeholder
-        return (
-            os.getenv("OPENROUTER_API_KEY")
-            or os.getenv("OPENAI_API_KEY")
-            or "litellm-internal"
-        )
-
+    # Fall back to environment variables
     return os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
 
 
@@ -79,7 +95,7 @@ def should_use_openrouter(
     """
     Determine if OpenRouter-style API calls should be used.
 
-    When LiteLLM is configured, we always use OpenRouter-style parameters
+    When LiteLLM is configured (with env keys), we use OpenRouter-style parameters
     (max_tokens, temperature) since LiteLLM normalizes these.
 
     Args:
@@ -89,8 +105,8 @@ def should_use_openrouter(
     Returns:
         True if OpenRouter-style parameters should be used.
     """
-    # When using LiteLLM, always use OpenRouter-style params (max_tokens, temperature)
-    if is_using_litellm():
+    # When using LiteLLM with env keys, use OpenRouter-style params
+    if is_using_litellm(explicit_api_key=api_key):
         return True
 
     if use_openrouter is not None:
@@ -111,7 +127,7 @@ def create_llm_client(
     Create an AsyncOpenAI client with proper configuration.
 
     Args:
-        api_key: Explicit API key to use.
+        api_key: Explicit API key to use. If provided, bypasses LiteLLM.
         use_openrouter: Whether to use OpenRouter-style parameters.
 
     Returns:
@@ -119,14 +135,16 @@ def create_llm_client(
     """
     resolved_key = get_api_key(api_key)
     use_or = should_use_openrouter(use_openrouter, resolved_key)
-    base_url = get_llm_base_url(use_or)
+
+    # Pass the explicit key to determine if we should bypass LiteLLM
+    base_url = get_llm_base_url(use_or, explicit_api_key=api_key)
 
     client = AsyncOpenAI(base_url=base_url, api_key=resolved_key)
 
-    if is_using_litellm():
+    if is_using_litellm(explicit_api_key=api_key):
         logger.info(f"Created LLM client using LiteLLM gateway at {base_url}")
     else:
         provider = "OpenRouter" if use_or else "OpenAI"
-        logger.debug(f"Created LLM client using {provider} at {base_url}")
+        logger.info(f"Created LLM client using {provider} at {base_url}")
 
     return client, use_or

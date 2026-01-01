@@ -26,6 +26,9 @@ class ContextManager:
         self.max_tokens = max_tokens
         self.buffer_tokens = buffer_tokens
 
+        # Track if API key was explicitly provided (for LiteLLM bypass logic)
+        self._explicit_api_key = api_key
+
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
         self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
@@ -47,8 +50,10 @@ class ContextManager:
         except KeyError:
             self.tokenizer = tiktoken.get_encoding("cl100k_base")
 
-        # Set up OpenAI client (routes through LiteLLM if configured)
-        base_url = get_llm_base_url(self.use_openrouter)
+        # Set up OpenAI client (routes through LiteLLM if configured, unless explicit key)
+        base_url = get_llm_base_url(
+            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        )
         self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
         logging.info(

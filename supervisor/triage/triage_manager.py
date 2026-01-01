@@ -62,10 +62,13 @@ class TriagerInstance:
         self.max_instances = 1
         self.spawned_instances = 0
 
-        # Initialize OpenAI client (routes through LiteLLM if configured)
+        # Initialize OpenAI client (routes through LiteLLM if configured, unless explicit key)
+        self._explicit_api_key = api_key
         resolved_api_key = get_api_key(api_key)
         self.use_openrouter = should_use_openrouter(None, resolved_api_key)
-        base_url = get_llm_base_url(self.use_openrouter)
+        base_url = get_llm_base_url(
+            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        )
         self.client = AsyncOpenAI(api_key=resolved_api_key, base_url=base_url)
 
         # Initialize triage tools with instance management
