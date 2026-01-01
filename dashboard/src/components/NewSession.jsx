@@ -27,7 +27,7 @@ const NewSession = ({ onStart }) => {
     use_prompt_generation: false,
     verbose: false,
     finish_on_submit: false,
-    codex_binary: './codex-rs/target/release/codex',
+    // codex_binary is not set here - server uses CODEX_BINARY env var
     working_hours_start: 9,
     working_hours_end: 17,
     working_hours_timezone: 'US/Pacific'
@@ -214,15 +214,7 @@ const NewSession = ({ onStart }) => {
             {showAdvanced && (
                 <div className="advanced-options glass">
                     <div className="form-row">
-                        <div className="form-group">
-                            <label>Codex Binary Path</label>
-                            <input 
-                                type="text" 
-                                value={options.codex_binary}
-                                onChange={(e) => setOptions({...options, codex_binary: e.target.value})}
-                            />
-                        </div>
-                        <div className="checkbox-item" style={{ marginTop: '24px' }}>
+                        <div className="checkbox-item">
                             <input 
                                 type="checkbox" 
                                 checked={options.verbose} 
