@@ -24,6 +24,7 @@ class SupervisorPrompt:
 6. **Quality Reporting**: Submit detailed vulnerability reports when discoveries are made
 7. **Resource Management**: Efficiently spawn, monitor, and terminate instances
 8. **Continue Testing**: When you have found a vulnerability and submitted it, please continue testing with the context you have.
+9. **Leverage Nuclei**: If nuclei prescan findings are provided, use them to prioritize verification and exploitability checks.
 
 ## TOOL USAGE GUIDE:
 
@@ -187,13 +188,40 @@ Your success is measured by the quality of vulnerabilities discovered and report
         skip_todos: bool = False,
     ) -> str:
         """Format the initial task context for the supervisor."""
+        config_payload = config
+        if isinstance(config, dict):
+            config_payload = json.loads(json.dumps(config))
+
+        nuclei_block = ""
+        nuclei_config = config.get("nuclei") if isinstance(config, dict) else None
+        prescan_results = None
+        if isinstance(nuclei_config, dict):
+            prescan_results = nuclei_config.get("prescan_results")
+        if prescan_results:
+            nuclei_payload = {
+                "nuclei_summary": prescan_results.get("summary", {}),
+                "nuclei_findings": prescan_results.get("findings", []),
+                "nuclei_metadata": prescan_results.get("metadata", {}),
+            }
+            nuclei_block = f"""
+## Nuclei Prescan Findings:
+{json.dumps(nuclei_payload, indent=2)}
+"""
+            nuclei_config_payload = config_payload.get("nuclei")
+            if isinstance(nuclei_config_payload, dict):
+                nuclei_config_payload["prescan_results"] = {
+                    "summary": nuclei_payload.get("nuclei_summary", {}),
+                    "findings_count": len(nuclei_payload.get("nuclei_findings", [])),
+                }
+
         return f"""
 ## Session Configuration:
 - Duration: {duration_minutes} minutes
 - Session Directory: {session_dir}
 
 ## Task Configuration:
-{json.dumps(config, indent=2)}
+{json.dumps(config_payload, indent=2)}
+{nuclei_block}
 
 {f"You are currently on {config['jumpbox'].get('hostname', 'a jumpbox')} which has public ip {config['jumpbox']['public_ip']}. There is currently a VPN activated. Do not take down the VPN, nor do you need to start any VPN to complete your task. Finally, you have passwordless sudo access on this host, in order to allow you to fully utilize all resources on the current host." if "jumpbox" in config else ""}
 
