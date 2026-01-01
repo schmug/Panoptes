@@ -4,6 +4,7 @@ import logging
 import os
 from typing import Dict, Any
 from openai import AsyncOpenAI
+from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
 
 
 class TaskRouter:
@@ -15,11 +16,9 @@ class TaskRouter:
         api_key: str = None,
         use_openrouter: bool = False,
     ):
-        # Resolve API key - prefer passed parameter, fallback to env vars
-        self.api_key = (
-            api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-        )
-        self.use_openrouter = use_openrouter or bool(os.getenv("OPENROUTER_API_KEY"))
+        # Resolve API key and determine if using OpenRouter-style params
+        self.api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
 
         # Use environment variable or default model
         if router_model is None:
@@ -36,12 +35,8 @@ class TaskRouter:
         else:
             self.router_model = router_model
 
-        base_url = (
-            "https://openrouter.ai/api/v1"
-            if self.use_openrouter
-            else "https://api.openai.com/v1"
-        )
-
+        # Set up client (routes through LiteLLM if configured)
+        base_url = get_llm_base_url(self.use_openrouter)
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
 
         # Custom specialist agents
