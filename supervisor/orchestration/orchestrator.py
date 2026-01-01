@@ -48,6 +48,9 @@ class SupervisorOrchestrator:
         use_openrouter: bool = False,
         sec_gemini_api_key: Optional[str] = None,
         sec_gemini_enabled: Optional[bool] = None,
+        sec_gemini_base_url: Optional[str] = None,
+        sec_gemini_websockets_url: Optional[str] = None,
+        sec_gemini_model: Optional[str] = None,
         llm_provider: Optional[str] = None,
         llm_base_url: Optional[str] = None,
         subagent_provider: Optional[str] = None,
@@ -101,7 +104,12 @@ class SupervisorOrchestrator:
             sec_gemini_enabled=sec_gemini_enabled,
         )
         self.sec_gemini_manager = SecGeminiInstanceManager(
-            session_dir, api_key=sec_gemini_api_key, enabled=sec_gemini_enabled
+            session_dir,
+            api_key=sec_gemini_api_key,
+            enabled=sec_gemini_enabled,
+            base_url=sec_gemini_base_url,
+            base_websockets_url=sec_gemini_websockets_url,
+            default_model=sec_gemini_model,
         )
         self.instance_manager = HybridInstanceManager(
             self.codex_instance_manager, self.sec_gemini_manager

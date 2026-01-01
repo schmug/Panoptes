@@ -139,7 +139,11 @@ const SessionDefaultsTab = () => {
   });
   const [providerConfig, setProviderConfig] = useState({
     litellm_base_url: '',
-    ollama_url: ''
+    ollama_url: '',
+    sec_gemini_base_url: '',
+    sec_gemini_websockets_url: '',
+    sec_gemini_model: '',
+    sec_gemini_enabled: null
   });
 
   const loadSettings = useCallback(async () => {
@@ -160,7 +164,11 @@ const SessionDefaultsTab = () => {
       });
       setProviderConfig({
         litellm_base_url: data.api_keys.litellm_base_url || '',
-        ollama_url: data.api_keys.ollama_url || ''
+        ollama_url: data.api_keys.ollama_url || '',
+        sec_gemini_base_url: data.api_keys.sec_gemini_base_url || '',
+        sec_gemini_websockets_url: data.api_keys.sec_gemini_websockets_url || '',
+        sec_gemini_model: data.api_keys.sec_gemini_model || '',
+        sec_gemini_enabled: data.api_keys.sec_gemini_enabled ?? null
       });
     } catch (err) {
       setError(err.message);
@@ -293,6 +301,56 @@ const SessionDefaultsTab = () => {
               placeholder="http://localhost:11434"
               value={providerConfig.ollama_url}
               onChange={e => setProviderConfig({ ...providerConfig, ollama_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Enabled</label>
+            <select
+              value={
+                providerConfig.sec_gemini_enabled === null
+                  ? ''
+                  : providerConfig.sec_gemini_enabled
+                  ? 'true'
+                  : 'false'
+              }
+              onChange={e => {
+                const value = e.target.value;
+                setProviderConfig({
+                  ...providerConfig,
+                  sec_gemini_enabled: value === '' ? null : value === 'true'
+                });
+              }}
+            >
+              <option value="">Auto</option>
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Base URL</label>
+            <input
+              type="text"
+              placeholder="https://secgemini.googleapis.com"
+              value={providerConfig.sec_gemini_base_url}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_base_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Websockets URL</label>
+            <input
+              type="text"
+              placeholder="wss://secgemini.googleapis.com"
+              value={providerConfig.sec_gemini_websockets_url}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_websockets_url: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Sec-Gemini Model</label>
+            <input
+              type="text"
+              placeholder="sec-gemini-v1"
+              value={providerConfig.sec_gemini_model}
+              onChange={e => setProviderConfig({ ...providerConfig, sec_gemini_model: e.target.value })}
             />
           </div>
         </div>

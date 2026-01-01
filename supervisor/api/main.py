@@ -1142,6 +1142,10 @@ async def get_settings() -> SettingsResponse:
         "litellm_key": mask_api_key(settings.api_keys.litellm_key),
         "litellm_base_url": settings.api_keys.litellm_base_url,
         "sec_gemini_key": mask_api_key(settings.api_keys.sec_gemini_key),
+        "sec_gemini_base_url": settings.api_keys.sec_gemini_base_url,
+        "sec_gemini_websockets_url": settings.api_keys.sec_gemini_websockets_url,
+        "sec_gemini_model": settings.api_keys.sec_gemini_model,
+        "sec_gemini_enabled": settings.api_keys.sec_gemini_enabled,
         "ollama_url": settings.api_keys.ollama_url,
         # Boolean flags for UI to know if keys are configured
         "has_openai_key": bool(settings.api_keys.openai_key),
@@ -1174,6 +1178,8 @@ async def update_settings(data: SettingsUpdate) -> SettingsResponse:
         for key, value in updates.items():
             if value is not None:
                 current[key] = value
+            elif key not in settings_store.SENSITIVE_FIELDS:
+                current[key] = None
         settings.api_keys = ApiKeySettings.model_validate(current)
 
     if data.session_defaults:

@@ -180,6 +180,17 @@ class SupervisorRegistry:
                 "SEC_GEMINI_API_KEY"
             )
 
+        sec_gemini_base_url = settings.api_keys.sec_gemini_base_url or os.getenv(
+            "SEC_GEMINI_BASE_URL"
+        )
+        sec_gemini_websockets_url = (
+            settings.api_keys.sec_gemini_websockets_url
+            or os.getenv("SEC_GEMINI_WEBSOCKETS_URL")
+        )
+        sec_gemini_model = settings.api_keys.sec_gemini_model or os.getenv(
+            "SEC_GEMINI_MODEL"
+        )
+
         api_key = None
         use_openrouter = supervisor_provider in {"openrouter", "litellm", "ollama"}
         llm_base_url = None
@@ -200,14 +211,15 @@ class SupervisorRegistry:
                 "or set environment variables)"
             )
 
-        sec_gemini_enabled_env = os.getenv("SEC_GEMINI_ENABLED", "").strip().lower()
-        sec_gemini_enabled = None
-        if sec_gemini_enabled_env in {"1", "true", "yes", "on"}:
-            sec_gemini_enabled = True
-        elif sec_gemini_enabled_env in {"0", "false", "no", "off"}:
-            sec_gemini_enabled = False
-        elif sec_gemini_key:
-            sec_gemini_enabled = True
+        sec_gemini_enabled = settings.api_keys.sec_gemini_enabled
+        if sec_gemini_enabled is None:
+            sec_gemini_enabled_env = os.getenv("SEC_GEMINI_ENABLED", "").strip().lower()
+            if sec_gemini_enabled_env in {"1", "true", "yes", "on"}:
+                sec_gemini_enabled = True
+            elif sec_gemini_enabled_env in {"0", "false", "no", "off"}:
+                sec_gemini_enabled = False
+            elif sec_gemini_key:
+                sec_gemini_enabled = True
 
         if not model:
             model = settings.session_defaults.supervisor_model
@@ -274,6 +286,9 @@ class SupervisorRegistry:
             use_openrouter=use_openrouter,
             sec_gemini_api_key=sec_gemini_key,
             sec_gemini_enabled=sec_gemini_enabled,
+            sec_gemini_base_url=sec_gemini_base_url,
+            sec_gemini_websockets_url=sec_gemini_websockets_url,
+            sec_gemini_model=sec_gemini_model,
             llm_provider=supervisor_provider,
             llm_base_url=llm_base_url,
             subagent_provider=subagent_provider,

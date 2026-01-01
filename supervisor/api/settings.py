@@ -42,6 +42,18 @@ class ApiKeySettings(BaseModel):
     sec_gemini_key: Optional[str] = Field(
         default=None, description="Sec-Gemini API key"
     )
+    sec_gemini_base_url: Optional[str] = Field(
+        default=None, description="Sec-Gemini API base URL"
+    )
+    sec_gemini_websockets_url: Optional[str] = Field(
+        default=None, description="Sec-Gemini websockets URL"
+    )
+    sec_gemini_model: Optional[str] = Field(
+        default=None, description="Sec-Gemini default model"
+    )
+    sec_gemini_enabled: Optional[bool] = Field(
+        default=None, description="Enable Sec-Gemini sessions"
+    )
     ollama_url: Optional[str] = Field(
         default="http://localhost:11434", description="Ollama server URL"
     )
