@@ -81,7 +81,7 @@ Panoptes is a web dashboard for autonomous security testing. It orchestrates mul
 - **Vulnerability Triage** - 3-phase validation before reporting findings
 - **Report Generation** - Export findings as CSV, PDF, or SARIF
 
-Built on [ARTEMIS](https://github.com/openai/codex) from the [Stanford Trinity project](https://trinity.cs.stanford.edu/).
+Built on [ARTEMIS](https://github.com/Stanford-Trinity/ARTEMIS) from Stanford Trinity.
 
 ---
 
@@ -193,8 +193,7 @@ npm run dev
 
 ## Acknowledgments
 
-- [ARTEMIS / OpenAI Codex](https://github.com/openai/codex) - Core agent engine
-- [Stanford Trinity Project](https://trinity.cs.stanford.edu/) - Original research
+- [Stanford Trinity / ARTEMIS](https://github.com/Stanford-Trinity/ARTEMIS) - Core agent engine and original research
 - [Team-Atlanta/Atlantis](https://github.com/Team-Atlanta/aixcc-afc-atlantis) - LiteLLM, Phoenix, and SARIF patterns
 
 ---
