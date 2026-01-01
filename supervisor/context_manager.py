@@ -261,7 +261,7 @@ class ContextManager:
 
             response = await self.client.chat.completions.create(**completion_params)
 
-            # Log completion
+            # Log completion and record cost
             usage = None
             if hasattr(response, "usage") and response.usage:
                 usage = {
@@ -269,7 +269,9 @@ class ContextManager:
                     "completion_tokens": response.usage.completion_tokens or 0,
                     "total_tokens": response.usage.total_tokens or 0,
                 }
-            llm_log.log_request_complete(metrics, response, usage)
+            await llm_log.log_request_complete_async(
+                metrics, response, usage, source="summarization"
+            )
             llm_log.log_model_decision(
                 "context_summarization",
                 {"original_context_words": len(context.split())},

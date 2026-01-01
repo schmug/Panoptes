@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
+from ..cost_tracking import load_session_costs, format_cost
 from .settings import settings_store
 
 
@@ -174,6 +175,10 @@ class SupervisorRegistry:
         result = []
         # First add active sessions from memory
         for session_id, orchestrator in self.sessions.items():
+            # Load cost data for active sessions
+            cost_data = load_session_costs(orchestrator.session_dir)
+            total_cost = cost_data.get("total_cost", 0.0)
+
             result.append(
                 {
                     "id": session_id,
@@ -181,6 +186,8 @@ class SupervisorRegistry:
                     "dir": str(orchestrator.session_dir),
                     "model": orchestrator.supervisor_model,
                     "duration": orchestrator.duration_minutes,
+                    "total_cost": round(total_cost, 4),
+                    "total_cost_formatted": format_cost(total_cost),
                 }
             )
 
@@ -189,7 +196,19 @@ class SupervisorRegistry:
             if item.is_dir() and item.name.startswith("supervisor_session_"):
                 sid = item.name.replace("supervisor_", "")
                 if sid not in self.sessions:
-                    result.append({"id": sid, "status": "off-line", "dir": str(item)})
+                    # Load cost data for historical sessions
+                    cost_data = load_session_costs(item)
+                    total_cost = cost_data.get("total_cost", 0.0)
+
+                    result.append(
+                        {
+                            "id": sid,
+                            "status": "off-line",
+                            "dir": str(item),
+                            "total_cost": round(total_cost, 4),
+                            "total_cost_formatted": format_cost(total_cost),
+                        }
+                    )
         return result
 
     def get_session(self, session_id: str) -> Optional[SupervisorOrchestrator]:

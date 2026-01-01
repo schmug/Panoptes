@@ -38,6 +38,7 @@ from .prompts import (
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
+from ..cost_tracking import load_session_costs, format_cost, format_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -602,6 +603,108 @@ async def get_sarif_output(session_id: str):
             "Content-Disposition": f'attachment; filename="{session_id}_findings.sarif"'
         },
     )
+
+
+# --- Costs ---
+
+
+@app.get("/sessions/{session_id}/costs", tags=["Costs"])
+async def get_session_costs(session_id: str):
+    """
+    Get detailed cost breakdown for a session.
+
+    Returns:
+    - Total cost and token counts
+    - Breakdown by source (supervisor, summarization, triage, instances)
+    - Breakdown by model
+    - Breakdown by instance (for subagent calls)
+    - Full call history with timestamps
+    """
+    session_dir = _get_session_dir(session_id)
+
+    # For active sessions, get live data from cost tracker
+    orchestrator = registry.get_session(session_id)
+    if orchestrator and hasattr(orchestrator, "cost_tracker"):
+        cost_data = await orchestrator.cost_tracker.get_session_costs()
+    else:
+        # For historical sessions, load from disk
+        cost_data = load_session_costs(session_dir)
+
+    # Add formatted versions for display
+    cost_data["total_cost_formatted"] = format_cost(cost_data.get("total_cost", 0.0))
+    cost_data["total_tokens_formatted"] = format_tokens(
+        cost_data.get("total_tokens", 0)
+    )
+
+    return cost_data
+
+
+@app.get("/costs/summary", tags=["Costs"])
+async def get_costs_summary():
+    """
+    Get cost summary across all sessions.
+
+    Returns aggregated cost data for:
+    - All sessions
+    - Active sessions
+    - Recent sessions (last 7 days)
+    """
+    logs_dir = Path("./logs")
+    if not logs_dir.exists():
+        return {
+            "total_cost": 0.0,
+            "total_tokens": 0,
+            "session_count": 0,
+            "sessions": [],
+        }
+
+    sessions_data = []
+    total_cost = 0.0
+    total_tokens = 0
+
+    # Scan all session directories
+    for session_dir in logs_dir.iterdir():
+        if not session_dir.is_dir():
+            continue
+        if not session_dir.name.startswith("supervisor_"):
+            continue
+
+        cost_data = load_session_costs(session_dir)
+        session_cost = cost_data.get("total_cost", 0.0)
+        session_tokens = cost_data.get("total_tokens", 0)
+
+        total_cost += session_cost
+        total_tokens += session_tokens
+
+        # Extract session ID from directory name
+        session_id = session_dir.name
+        if session_id.startswith("supervisor_session_"):
+            session_id = session_id[len("supervisor_session_") :]
+        elif session_id.startswith("supervisor_"):
+            session_id = session_id[len("supervisor_") :]
+
+        sessions_data.append(
+            {
+                "session_id": session_id,
+                "total_cost": round(session_cost, 4),
+                "total_cost_formatted": format_cost(session_cost),
+                "total_tokens": session_tokens,
+                "total_tokens_formatted": format_tokens(session_tokens),
+                "call_count": cost_data.get("call_count", 0),
+            }
+        )
+
+    # Sort by cost descending
+    sessions_data.sort(key=lambda x: x["total_cost"], reverse=True)
+
+    return {
+        "total_cost": round(total_cost, 4),
+        "total_cost_formatted": format_cost(total_cost),
+        "total_tokens": total_tokens,
+        "total_tokens_formatted": format_tokens(total_tokens),
+        "session_count": len(sessions_data),
+        "sessions": sessions_data,
+    }
 
 
 # --- Reports ---
