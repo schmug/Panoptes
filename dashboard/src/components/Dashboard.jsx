@@ -168,6 +168,12 @@ const Dashboard = ({ sessions, onSelectSession }) => {
         .btn-icon {
           color: var(--accent-primary);
         }
+
+        @media (max-width: 768px) {
+          .stats-grid { grid-template-columns: 1fr; }
+          .session-grid { grid-template-columns: 1fr; }
+          .session-card h4 { font-size: 0.9rem; word-break: break-word; }
+        }
       `}</style>
     </div>
   );
