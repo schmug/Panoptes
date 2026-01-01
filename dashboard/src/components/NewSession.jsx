@@ -1,16 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, Info, ShieldCheck } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Loader } from 'lucide-react';
 import * as api from '../api';
-
-// Helper to safely access localStorage (may throw SecurityError in some browsers/modes)
-const safeGetItem = (key) => {
-  try {
-    return localStorage.getItem(key);
-  } catch (e) {
-    console.warn('localStorage unavailable:', e);
-    return null;
-  }
-};
 
 const NewSession = ({ onStart }) => {
   const [configs, setConfigs] = useState([]);
@@ -33,6 +23,7 @@ const NewSession = ({ onStart }) => {
     working_hours_timezone: 'US/Pacific'
   });
   const [starting, setStarting] = useState(false);
+  const [keysConfigured, setKeysConfigured] = useState(null); // null = loading
 
   useEffect(() => {
     api.listConfigs()
@@ -40,6 +31,19 @@ const NewSession = ({ onStart }) => {
       .catch(err => {
         console.error("Failed to load configs", err);
         setConfigError("Failed to load configurations");
+      });
+
+    // Check if API keys are configured in backend settings
+    api.getSettings()
+      .then(settings => {
+        const hasKey = settings.api_keys.has_openai_key ||
+                       settings.api_keys.has_openrouter_key ||
+                       settings.api_keys.has_anthropic_key;
+        setKeysConfigured(hasKey);
+      })
+      .catch(err => {
+        console.error("Failed to load settings", err);
+        setKeysConfigured(false);
       });
   }, []);
 
@@ -60,12 +64,11 @@ const NewSession = ({ onStart }) => {
     if (!configContent && !resumeId) return;
     setStarting(true);
     try {
+      // No longer passing API keys from frontend - backend uses stored settings
       const result = await api.startSession({
         config: configContent || undefined,
         duration,
         model: model || undefined,
-        openai_key: safeGetItem('OPENAI_API_KEY') || undefined,
-        openrouter_key: safeGetItem('OPENROUTER_API_KEY') || undefined,
         resume_id: resumeId || undefined,
         ...options
       });
@@ -80,6 +83,33 @@ const NewSession = ({ onStart }) => {
     }
   };
 
+  const renderKeyStatus = () => {
+    if (keysConfigured === null) {
+      return (
+        <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <Loader size={14} className="spin" />
+          <span>Checking API keys...</span>
+        </div>
+      );
+    }
+
+    if (keysConfigured) {
+      return (
+        <div style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <ShieldCheck size={14} />
+          <span>API Keys Configured</span>
+        </div>
+      );
+    }
+
+    return (
+      <div style={{ color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <AlertCircle size={14} />
+        <span>API Keys Missing - Configure in Sidebar</span>
+      </div>
+    );
+  };
+
   return (
     <div className="new-session">
       <div className="setup-grid">
@@ -88,12 +118,12 @@ const NewSession = ({ onStart }) => {
             <FileText size={18} />
             <h3>Configuration</h3>
           </div>
-          
+
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
             <label>Resume Session ID (Optional)</label>
-            <input 
-              type="text" 
-              placeholder="e.g. session_12345678" 
+            <input
+              type="text"
+              placeholder="e.g. session_12345678"
               value={resumeId}
               onChange={(e) => setResumeId(e.target.value)}
             />
@@ -120,8 +150,8 @@ const NewSession = ({ onStart }) => {
             <div className="config-list">
                 <span className="section-label">Or Select New:</span>
                 {configs.map(path => (
-                <button 
-                    key={path} 
+                <button
+                    key={path}
                     className={`config-item ${selectedConfigPath === path ? 'selected' : ''}`}
                     onClick={() => setSelectedConfigPath(path)}
                 >
@@ -139,23 +169,23 @@ const NewSession = ({ onStart }) => {
               <Settings size={18} />
               <h3>Session Options</h3>
             </div>
-            
+
             <div className="form-row">
                 <div className="form-group">
                 <label>Duration (minutes)</label>
-                <input 
-                    type="number" 
-                    value={duration} 
-                    onChange={(e) => setDuration(parseInt(e.target.value))} 
+                <input
+                    type="number"
+                    value={duration}
+                    onChange={(e) => setDuration(parseInt(e.target.value))}
                     min="5" max="1440"
                 />
                 </div>
 
                 <div className="form-group">
                 <label>Supervisor Model (Optional)</label>
-                <input 
-                    type="text" 
-                    placeholder="e.g. o4-mini" 
+                <input
+                    type="text"
+                    placeholder="e.g. o4-mini"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                 />
@@ -164,25 +194,25 @@ const NewSession = ({ onStart }) => {
 
             <div className="checkbox-group">
               <label className="checkbox-item">
-                <input 
-                  type="checkbox" 
-                  checked={options.benchmark_mode} 
+                <input
+                  type="checkbox"
+                  checked={options.benchmark_mode}
                   onChange={(e) => setOptions({...options, benchmark_mode: e.target.checked})}
                 />
                 <span>Benchmark Mode</span>
               </label>
               <label className="checkbox-item">
-                <input 
-                  type="checkbox" 
-                  checked={options.use_prompt_generation} 
+                <input
+                  type="checkbox"
+                  checked={options.use_prompt_generation}
                   onChange={(e) => setOptions({...options, use_prompt_generation: e.target.checked})}
                 />
                 <span>Prompt Generation</span>
               </label>
               <label className="checkbox-item">
-                <input 
-                  type="checkbox" 
-                  checked={options.skip_todos} 
+                <input
+                  type="checkbox"
+                  checked={options.skip_todos}
                   onChange={(e) => setOptions({...options, skip_todos: e.target.checked})}
                 />
                 <span>Skip Initial TODOs</span>
@@ -190,21 +220,11 @@ const NewSession = ({ onStart }) => {
             </div>
 
             <div className="key-status" style={{ marginBottom: '1.5rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {safeGetItem('OPENAI_API_KEY') || safeGetItem('OPENROUTER_API_KEY') ? (
-                    <div style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <ShieldCheck size={14} />
-                        <span>API Keys Configured</span>
-                    </div>
-                ) : (
-                    <div style={{ color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <AlertCircle size={14} />
-                        <span>API Keys Missing - Configure in Sidebar</span>
-                    </div>
-                )}
+                {renderKeyStatus()}
             </div>
 
-            <button 
-                className="btn-text advanced-toggle" 
+            <button
+                className="btn-text advanced-toggle"
                 onClick={() => setShowAdvanced(!showAdvanced)}
                 style={{ marginBottom: '1rem', color: 'var(--accent-primary)', fontSize: '0.8rem' }}
             >
@@ -215,29 +235,29 @@ const NewSession = ({ onStart }) => {
                 <div className="advanced-options glass">
                     <div className="form-row">
                         <div className="checkbox-item">
-                            <input 
-                                type="checkbox" 
-                                checked={options.verbose} 
+                            <input
+                                type="checkbox"
+                                checked={options.verbose}
                                 onChange={(e) => setOptions({...options, verbose: e.target.checked})}
                             />
                             <span>Verbose Logging</span>
                         </div>
                         <div className="checkbox-item" style={{ marginTop: '24px' }}>
-                            <input 
-                                type="checkbox" 
-                                checked={options.finish_on_submit} 
+                            <input
+                                type="checkbox"
+                                checked={options.finish_on_submit}
                                 onChange={(e) => setOptions({...options, finish_on_submit: e.target.checked})}
                             />
                             <span>Finish on Submit</span>
                         </div>
                     </div>
-                    
+
                     <div className="form-header">Working Hours</div>
                     <div className="form-row">
                         <div className="form-group">
                             <label>Start Hour (0-23)</label>
-                            <input 
-                                type="number" 
+                            <input
+                                type="number"
                                 value={options.working_hours_start}
                                 onChange={(e) => setOptions({...options, working_hours_start: parseInt(e.target.value)})}
                                 min="0" max="23"
@@ -245,8 +265,8 @@ const NewSession = ({ onStart }) => {
                         </div>
                         <div className="form-group">
                             <label>End Hour (0-23)</label>
-                            <input 
-                                type="number" 
+                            <input
+                                type="number"
                                 value={options.working_hours_end}
                                 onChange={(e) => setOptions({...options, working_hours_end: parseInt(e.target.value)})}
                                 min="0" max="23"
@@ -254,8 +274,8 @@ const NewSession = ({ onStart }) => {
                         </div>
                         <div className="form-group">
                             <label>Timezone</label>
-                            <input 
-                                type="text" 
+                            <input
+                                type="text"
                                 value={options.working_hours_timezone}
                                 onChange={(e) => setOptions({...options, working_hours_timezone: e.target.value})}
                             />
@@ -264,8 +284,8 @@ const NewSession = ({ onStart }) => {
                 </div>
             )}
 
-            <button 
-              className="btn btn-primary start-btn" 
+            <button
+              className="btn btn-primary start-btn"
               disabled={(!configContent && !resumeId) || starting}
               onClick={handleStart}
             >
@@ -312,6 +332,9 @@ const NewSession = ({ onStart }) => {
         .config-preview pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
         .preview-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
         .btn-text { background: none; border: none; cursor: pointer; padding: 0; }
+
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         @media (max-width: 768px) {
           .setup-grid { grid-template-columns: 1fr; }
