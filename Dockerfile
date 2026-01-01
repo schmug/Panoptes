@@ -11,11 +11,19 @@ RUN apt-get update && \
 
 WORKDIR /app
 
-# Download pre-built codex binary from OpenAI releases
+# Download pre-built codex binary from OpenAI releases (architecture-aware)
 ARG CODEX_VERSION=0.78.0-alpha.9
-RUN curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-x86_64-unknown-linux-gnu.tar.gz" \
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "x86_64" ]; then \
+        CODEX_ARCH="x86_64-unknown-linux-gnu"; \
+    elif [ "$ARCH" = "aarch64" ]; then \
+        CODEX_ARCH="aarch64-unknown-linux-gnu"; \
+    else \
+        echo "Unsupported architecture: $ARCH" && exit 1; \
+    fi && \
+    curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-${CODEX_ARCH}.tar.gz" \
     | tar -xzf - -C /usr/local/bin/ \
-    && mv /usr/local/bin/codex-x86_64-unknown-linux-gnu /usr/local/bin/codex \
+    && mv /usr/local/bin/codex-${CODEX_ARCH} /usr/local/bin/codex \
     && chmod +x /usr/local/bin/codex
 
 COPY . /app/trinity/ARTEMIS
