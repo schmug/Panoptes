@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Loader, ChevronDown } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
@@ -9,7 +9,6 @@ const NewSession = ({ onStart }) => {
   const [duration, setDuration] = useState(60);
   const [model, setModel] = useState('');
   const [availableModels, setAvailableModels] = useState([]);
-  const [showModelInput, setShowModelInput] = useState(false);
   const [resumeId, setResumeId] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [configError, setConfigError] = useState(null);
@@ -26,6 +25,10 @@ const NewSession = ({ onStart }) => {
   });
   const [starting, setStarting] = useState(false);
   const [keysConfigured, setKeysConfigured] = useState(null); // null = loading
+
+  // Ollama state
+  const [ollamaStatus, setOllamaStatus] = useState({ available: false, models: [] });
+  const [showModelDropdown, setShowModelDropdown] = useState(false);
 
   useEffect(() => {
     api.listConfigs()
@@ -57,6 +60,13 @@ const NewSession = ({ onStart }) => {
         console.error("Failed to load models", err);
         // Silently fail - user can still enter model manually
       });
+
+    // Fetch Ollama status for local models
+    api.getOllamaStatus()
+      .then(setOllamaStatus)
+      .catch(err => {
+        console.error("Failed to check Ollama status", err);
+      });
   }, []);
 
   useEffect(() => {
@@ -71,6 +81,17 @@ const NewSession = ({ onStart }) => {
         });
     }
   }, [selectedConfigPath]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showModelDropdown && !event.target.closest('.model-selector-group')) {
+        setShowModelDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showModelDropdown]);
 
   const handleStart = async () => {
     if (!configContent && !resumeId) return;
@@ -193,50 +214,75 @@ const NewSession = ({ onStart }) => {
                 />
                 </div>
 
-                <div className="form-group">
+                <div className="form-group model-selector-group">
                 <label>Supervisor Model (Optional)</label>
-                {availableModels.length > 0 && !showModelInput ? (
-                  <div className="model-select-wrapper">
-                    <select
-                      value={model}
-                      onChange={(e) => {
-                        if (e.target.value === '__custom__') {
-                          setShowModelInput(true);
-                          setModel('');
-                        } else {
-                          setModel(e.target.value);
-                        }
-                      }}
-                    >
-                      <option value="">Use Default</option>
-                      {availableModels.map(m => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} ({m.provider})
-                        </option>
-                      ))}
-                      <option value="__custom__">Enter Custom...</option>
-                    </select>
-                    <ChevronDown size={16} className="select-icon" />
-                  </div>
-                ) : (
-                  <div className="model-input-wrapper">
+                <div className="model-selector">
                     <input
-                      type="text"
-                      placeholder="e.g. o4-mini"
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
+                        type="text"
+                        placeholder="Select or type model name"
+                        value={model}
+                        onChange={(e) => setModel(e.target.value)}
+                        onFocus={() => setShowModelDropdown(true)}
                     />
-                    {availableModels.length > 0 && (
-                      <button
+                    <button
                         type="button"
-                        className="btn-text select-toggle"
-                        onClick={() => { setShowModelInput(false); setModel(''); }}
-                      >
-                        Select from list
-                      </button>
+                        className="dropdown-toggle"
+                        onClick={() => setShowModelDropdown(!showModelDropdown)}
+                    >
+                        <ChevronDown size={16} />
+                    </button>
+                    {showModelDropdown && (
+                        <div className="model-dropdown">
+                            {availableModels.length > 0 && (
+                                <div className="model-section">
+                                    <div className="model-section-header">Cloud Models</div>
+                                    {availableModels.map(m => (
+                                        <button
+                                            key={m.id}
+                                            className="model-option"
+                                            onClick={() => { setModel(m.id); setShowModelDropdown(false); }}
+                                        >
+                                            <span className="model-name">{m.name}</span>
+                                            <span className="model-provider">{m.provider}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {ollamaStatus.available && ollamaStatus.models.length > 0 && (
+                                <div className="model-section">
+                                    <div className="model-section-header">
+                                        <Server size={14} />
+                                        <span>Ollama (Local)</span>
+                                    </div>
+                                    {ollamaStatus.models.map(m => (
+                                        <button
+                                            key={m.model}
+                                            className="model-option"
+                                            onClick={() => { setModel(m.model); setShowModelDropdown(false); }}
+                                        >
+                                            <span className="model-name">{m.name}</span>
+                                            <span className="model-meta">
+                                                {m.parameter_size && <span>{m.parameter_size}</span>}
+                                                {m.quantization_level && <span className="quant">{m.quantization_level}</span>}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {!ollamaStatus.available && (
+                                <div className="model-section ollama-unavailable">
+                                    <div className="model-section-header">
+                                        <Server size={14} />
+                                        <span>Ollama (Unavailable)</span>
+                                    </div>
+                                    <div className="ollama-hint">
+                                        Start Ollama to use local models
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     )}
-                  </div>
-                )}
+                </div>
                 </div>
             </div>
 
@@ -386,6 +432,69 @@ const NewSession = ({ onStart }) => {
         .config-preview pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
         .preview-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
         .btn-text { background: none; border: none; cursor: pointer; padding: 0; }
+
+        /* Model Selector Styles */
+        .model-selector-group { position: relative; }
+        .model-selector { display: flex; position: relative; }
+        .model-selector input { border-radius: 6px 0 0 6px; flex: 1; }
+        .model-selector .dropdown-toggle {
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-left: none;
+          border-radius: 0 6px 6px 0;
+          padding: 8px 10px;
+          cursor: pointer;
+          color: var(--text-secondary);
+          display: flex;
+          align-items: center;
+        }
+        .model-selector .dropdown-toggle:hover { background: var(--bg-secondary); }
+        .model-dropdown {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          background: var(--bg-secondary);
+          border: 1px solid var(--border-color);
+          border-radius: 8px;
+          margin-top: 4px;
+          max-height: 300px;
+          overflow-y: auto;
+          z-index: 100;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        .model-section { padding: 8px 0; }
+        .model-section:not(:last-child) { border-bottom: 1px solid var(--border-color); }
+        .model-section-header {
+          font-size: 0.7rem;
+          font-weight: 600;
+          color: var(--text-muted);
+          text-transform: uppercase;
+          padding: 4px 12px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .model-option {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          padding: 8px 12px;
+          background: none;
+          border: none;
+          cursor: pointer;
+          color: var(--text-primary);
+          font-size: 0.85rem;
+          text-align: left;
+        }
+        .model-option:hover { background: rgba(255, 255, 255, 0.05); }
+        .model-name { font-weight: 500; }
+        .model-provider { font-size: 0.75rem; color: var(--text-muted); }
+        .model-meta { display: flex; gap: 6px; font-size: 0.7rem; color: var(--text-muted); }
+        .model-meta .quant { color: var(--accent-primary); }
+        .ollama-unavailable { opacity: 0.6; }
+        .ollama-hint { font-size: 0.75rem; color: var(--text-muted); padding: 4px 12px 8px; }
 
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
