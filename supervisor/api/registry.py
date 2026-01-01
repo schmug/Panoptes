@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
+from ..cost_tracking import load_session_costs, format_cost
 from .settings import settings_store
 
 
@@ -51,6 +52,9 @@ class SupervisorRegistry:
         config: Optional[Dict[str, Any]] = None,
         duration: int = 60,
         model: Optional[str] = None,
+        supervisor_provider: Optional[str] = None,
+        subagent_model: Optional[str] = None,
+        subagent_provider: Optional[str] = None,
         skip_todos: bool = False,
         benchmark_mode: bool = False,
         use_prompt_generation: bool = False,
@@ -65,6 +69,8 @@ class SupervisorRegistry:
         working_hours_timezone: str = "US/Pacific",
         openai_key: Optional[str] = None,
         openrouter_key: Optional[str] = None,
+        sec_gemini_key: Optional[str] = None,
+        litellm_key: Optional[str] = None,
     ) -> str:
         if resume_id:
             session_id = resume_id
@@ -115,30 +121,145 @@ class SupervisorRegistry:
             openrouter_key if openrouter_key and openrouter_key.strip() else None
         )
         openai_key = openai_key if openai_key and openai_key.strip() else None
+        sec_gemini_key = (
+            sec_gemini_key if sec_gemini_key and sec_gemini_key.strip() else None
+        )
+        litellm_key = litellm_key if litellm_key and litellm_key.strip() else None
 
-        # Get effective API key using priority: request > backend settings > env vars
-        api_key, use_openrouter = settings_store.get_effective_api_key(
-            openai_key=openai_key, openrouter_key=openrouter_key
+        settings = settings_store.load()
+
+        def normalize_provider(value: Optional[str]) -> Optional[str]:
+            if not value:
+                return None
+            normalized = value.strip().lower()
+            return normalized or None
+
+        supervisor_provider = normalize_provider(
+            supervisor_provider
+        ) or normalize_provider(settings.session_defaults.supervisor_provider)
+        subagent_provider = normalize_provider(subagent_provider) or normalize_provider(
+            settings.session_defaults.subagent_provider
         )
 
-        if not api_key:
+        if not supervisor_provider:
+            if openrouter_key:
+                supervisor_provider = "openrouter"
+            elif openai_key:
+                supervisor_provider = "openai"
+            elif settings.api_keys.litellm_base_url or os.getenv("LITELLM_BASE_URL"):
+                supervisor_provider = "litellm"
+            elif settings.api_keys.openrouter_key or os.getenv("OPENROUTER_API_KEY"):
+                supervisor_provider = "openrouter"
+            else:
+                supervisor_provider = "openai"
+
+        if not subagent_provider:
+            subagent_provider = supervisor_provider
+
+        allowed_providers = {"litellm", "openai", "openrouter", "ollama"}
+        if supervisor_provider not in allowed_providers:
+            supervisor_provider = "openai"
+        if subagent_provider not in allowed_providers:
+            subagent_provider = supervisor_provider
+
+        litellm_base_url = settings.api_keys.litellm_base_url or os.getenv(
+            "LITELLM_BASE_URL"
+        )
+        ollama_url = settings.api_keys.ollama_url or os.getenv("OLLAMA_BASE_URL")
+
+        if not openrouter_key:
+            openrouter_key = settings.api_keys.openrouter_key or os.getenv(
+                "OPENROUTER_API_KEY"
+            )
+        if not openai_key:
+            openai_key = settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY")
+        if not litellm_key:
+            litellm_key = settings.api_keys.litellm_key or os.getenv("LITELLM_API_KEY")
+        if not sec_gemini_key:
+            sec_gemini_key = settings.api_keys.sec_gemini_key or os.getenv(
+                "SEC_GEMINI_API_KEY"
+            )
+
+        sec_gemini_base_url = settings.api_keys.sec_gemini_base_url or os.getenv(
+            "SEC_GEMINI_BASE_URL"
+        )
+        sec_gemini_websockets_url = (
+            settings.api_keys.sec_gemini_websockets_url
+            or os.getenv("SEC_GEMINI_WEBSOCKETS_URL")
+        )
+        sec_gemini_model = settings.api_keys.sec_gemini_model or os.getenv(
+            "SEC_GEMINI_MODEL"
+        )
+
+        api_key = None
+        use_openrouter = supervisor_provider in {"openrouter", "litellm", "ollama"}
+        llm_base_url = None
+        if supervisor_provider == "openrouter":
+            api_key = openrouter_key
+        elif supervisor_provider == "openai":
+            api_key = openai_key
+        elif supervisor_provider == "litellm":
+            api_key = litellm_key or openrouter_key or openai_key or "litellm"
+            llm_base_url = litellm_base_url
+        elif supervisor_provider == "ollama":
+            api_key = "ollama"
+            llm_base_url = ollama_url
+
+        if supervisor_provider in {"openai", "openrouter"} and not api_key:
             raise ValueError(
                 "API key not found (provide in request, configure in settings, "
                 "or set environment variables)"
             )
 
+        sec_gemini_enabled = settings.api_keys.sec_gemini_enabled
+        if sec_gemini_enabled is None:
+            sec_gemini_enabled_env = os.getenv("SEC_GEMINI_ENABLED", "").strip().lower()
+            if sec_gemini_enabled_env in {"1", "true", "yes", "on"}:
+                sec_gemini_enabled = True
+            elif sec_gemini_enabled_env in {"0", "false", "no", "off"}:
+                sec_gemini_enabled = False
+            elif sec_gemini_key:
+                sec_gemini_enabled = True
+
         if not model:
-            if use_openrouter:
+            model = settings.session_defaults.supervisor_model
+
+        if not model:
+            if supervisor_provider == "ollama":
+                model = "llama3.2"
+            elif use_openrouter:
                 model = "openai/o4-mini"
             else:
                 model = "o4-mini"
+
+        if not subagent_model:
+            subagent_model = settings.session_defaults.subagent_model or os.getenv(
+                "SUBAGENT_MODEL"
+            )
+
+        subagent_api_key = None
+        subagent_base_url = None
+        if subagent_provider == "openrouter":
+            subagent_api_key = openrouter_key
+        elif subagent_provider == "openai":
+            subagent_api_key = openai_key
+        elif subagent_provider == "litellm":
+            subagent_api_key = litellm_key or openrouter_key or openai_key or "litellm"
+            subagent_base_url = litellm_base_url
+        elif subagent_provider == "ollama":
+            subagent_base_url = ollama_url
 
         # Handle TODOs if not skipped
         todo_file = session_dir / "supervisor_todo.json"
         if not skip_todos and not (resume_id and todo_file.exists()):
             try:
                 config_content = yaml.dump(config, default_flow_style=False)
-                todo_generator = TodoGenerator(api_key, use_openrouter)
+                todo_generator = TodoGenerator(
+                    api_key,
+                    use_openrouter,
+                    provider=supervisor_provider,
+                    base_url=llm_base_url,
+                )
                 initial_todos = await todo_generator.generate_todos_from_config(
                     config_content
                 )
@@ -162,6 +283,17 @@ class SupervisorRegistry:
             working_hours_timezone=working_hours_timezone,
             api_key=api_key,
             use_openrouter=use_openrouter,
+            sec_gemini_api_key=sec_gemini_key,
+            sec_gemini_enabled=sec_gemini_enabled,
+            sec_gemini_base_url=sec_gemini_base_url,
+            sec_gemini_websockets_url=sec_gemini_websockets_url,
+            sec_gemini_model=sec_gemini_model,
+            llm_provider=supervisor_provider,
+            llm_base_url=llm_base_url,
+            subagent_provider=subagent_provider,
+            subagent_model=subagent_model,
+            subagent_api_key=subagent_api_key,
+            subagent_base_url=subagent_base_url,
         )
 
         self.sessions[session_id] = orchestrator
@@ -174,6 +306,10 @@ class SupervisorRegistry:
         result = []
         # First add active sessions from memory
         for session_id, orchestrator in self.sessions.items():
+            # Load cost data for active sessions
+            cost_data = load_session_costs(orchestrator.session_dir)
+            total_cost = cost_data.get("total_cost", 0.0)
+
             result.append(
                 {
                     "id": session_id,
@@ -181,6 +317,8 @@ class SupervisorRegistry:
                     "dir": str(orchestrator.session_dir),
                     "model": orchestrator.supervisor_model,
                     "duration": orchestrator.duration_minutes,
+                    "total_cost": round(total_cost, 4),
+                    "total_cost_formatted": format_cost(total_cost),
                 }
             )
 
@@ -189,7 +327,19 @@ class SupervisorRegistry:
             if item.is_dir() and item.name.startswith("supervisor_session_"):
                 sid = item.name.replace("supervisor_", "")
                 if sid not in self.sessions:
-                    result.append({"id": sid, "status": "off-line", "dir": str(item)})
+                    # Load cost data for historical sessions
+                    cost_data = load_session_costs(item)
+                    total_cost = cost_data.get("total_cost", 0.0)
+
+                    result.append(
+                        {
+                            "id": sid,
+                            "status": "off-line",
+                            "dir": str(item),
+                            "total_cost": round(total_cost, 4),
+                            "total_cost_formatted": format_cost(total_cost),
+                        }
+                    )
         return result
 
     def get_session(self, session_id: str) -> Optional[SupervisorOrchestrator]:

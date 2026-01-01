@@ -15,6 +15,8 @@ Environment Variables:
 - LLM_LOG_FORMAT: Set to "json" or "text" (default: json)
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import os
@@ -24,7 +26,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import IntEnum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .cost_tracking import CostTracker
 
 # Create a dedicated logger for LLM operations
 llm_logger = logging.getLogger("llm_debug")
@@ -137,6 +142,11 @@ class LLMLogger:
     def __init__(self, config: Optional[LLMLogConfig] = None):
         self.config = config or LLMLogConfig.from_env()
         self._setup_logger()
+        self._cost_tracker: Optional[CostTracker] = None
+
+    def set_cost_tracker(self, cost_tracker: CostTracker):
+        """Set the cost tracker for recording LLM call costs."""
+        self._cost_tracker = cost_tracker
 
     def _setup_logger(self):
         """Configure the LLM debug logger."""
@@ -223,13 +233,46 @@ class LLMLogger:
 
         return metrics
 
+    async def log_request_complete_async(
+        self,
+        metrics: LLMCallMetrics,
+        response: Any,
+        usage: Optional[Dict[str, int]] = None,
+        source: str = "supervisor",
+        instance_id: Optional[str] = None,
+        response_cost: Optional[float] = None,
+    ):
+        """Log completion of an LLM request and record cost (async version)."""
+        self._log_request_complete_internal(metrics, response, usage)
+
+        # Record cost asynchronously
+        if self._cost_tracker and usage:
+            await self._cost_tracker.record_call(
+                model=metrics.model,
+                prompt_tokens=usage.get("prompt_tokens", 0),
+                completion_tokens=usage.get("completion_tokens", 0),
+                source=source,
+                instance_id=instance_id,
+                latency_ms=metrics.latency_ms,
+                response_cost=response_cost,
+            )
+
     def log_request_complete(
         self,
         metrics: LLMCallMetrics,
         response: Any,
         usage: Optional[Dict[str, int]] = None,
     ):
-        """Log completion of an LLM request."""
+        """Log completion of an LLM request (sync version, no cost tracking)."""
+        self._log_request_complete_internal(metrics, response, usage)
+
+    def _log_request_complete_internal(
+        self,
+        metrics: LLMCallMetrics,
+        response: Any,
+        usage: Optional[Dict[str, int]] = None,
+    ):
+        """Internal method to log LLM request completion."""
         metrics.complete(success=True)
 
         if usage:

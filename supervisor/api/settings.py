@@ -3,11 +3,19 @@ Backend settings storage for API keys and configuration.
 
 Provides encrypted storage for sensitive values like API keys,
 with file-based persistence for Docker environments.
+
+Security Notes:
+- API keys are encrypted at rest using Fernet symmetric encryption
+- On Unix systems, key and settings files have restricted permissions (0o600)
+- On Windows, file permissions are not enforced; ensure the settings directory
+  has appropriate ACLs configured manually for production use
 """
 
 import json
 import logging
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -25,6 +33,25 @@ class ApiKeySettings(BaseModel):
         default=None, description="OpenRouter API key"
     )
     anthropic_key: Optional[str] = Field(default=None, description="Anthropic API key")
+    litellm_key: Optional[str] = Field(default=None, description="LiteLLM API key")
+    litellm_base_url: Optional[str] = Field(
+        default=None, description="LiteLLM gateway base URL"
+    )
+    sec_gemini_key: Optional[str] = Field(
+        default=None, description="Sec-Gemini API key"
+    )
+    sec_gemini_base_url: Optional[str] = Field(
+        default=None, description="Sec-Gemini API base URL"
+    )
+    sec_gemini_websockets_url: Optional[str] = Field(
+        default=None, description="Sec-Gemini websockets URL"
+    )
+    sec_gemini_model: Optional[str] = Field(
+        default=None, description="Sec-Gemini default model"
+    )
+    sec_gemini_enabled: Optional[bool] = Field(
+        default=None, description="Enable Sec-Gemini sessions"
+    )
     ollama_url: Optional[str] = Field(
         default="http://localhost:11434", description="Ollama server URL"
     )
@@ -34,8 +61,16 @@ class SessionDefaults(BaseModel):
     """Default settings for new sessions."""
 
     duration: int = Field(default=60, ge=5, le=1440, description="Duration in minutes")
+    supervisor_provider: Optional[str] = Field(
+        default=None,
+        description="Default supervisor provider (litellm, openai, openrouter, ollama)",
+    )
     supervisor_model: Optional[str] = Field(
         default=None, description="Default supervisor model"
+    )
+    subagent_provider: Optional[str] = Field(
+        default=None,
+        description="Default subagent provider (litellm, openai, openrouter, ollama)",
     )
     subagent_model: Optional[str] = Field(
         default=None, description="Default subagent model"
@@ -69,7 +104,13 @@ class SettingsStore:
     and stored in the settings directory.
     """
 
-    SENSITIVE_FIELDS = {"openai_key", "openrouter_key", "anthropic_key"}
+    SENSITIVE_FIELDS = {
+        "openai_key",
+        "openrouter_key",
+        "anthropic_key",
+        "litellm_key",
+        "sec_gemini_key",
+    }
 
     def __init__(self, settings_dir: Optional[Path] = None):
         """
@@ -115,7 +156,12 @@ class SettingsStore:
         try:
             os.chmod(self.key_file, 0o600)
         except OSError:
-            pass  # Windows doesn't support chmod
+            # Windows doesn't support chmod - log warning for production awareness
+            logger.warning(
+                "Could not set restrictive permissions on encryption key file. "
+                "On Windows, ensure the settings directory has appropriate ACLs "
+                "to protect sensitive data."
+            )
         self._fernet = Fernet(key)
         logger.info("Generated new encryption key for settings")
         return self._fernet
@@ -177,22 +223,54 @@ class SettingsStore:
             return Settings()
 
     def save(self, settings: Settings) -> None:
-        """Save settings to disk, encrypting sensitive values."""
+        """
+        Save settings to disk, encrypting sensitive values.
+
+        Uses atomic write (write to temp file, then rename) to prevent
+        data corruption from concurrent writes or crashes.
+        """
         data = settings.model_dump()
         encrypted_data = self._encrypt_sensitive_data(data)
 
+        # Use atomic write: write to temp file, then move
+        fd = None
+        tmp_path = None
         try:
-            with open(self.settings_file, "w") as f:
+            fd, tmp_path = tempfile.mkstemp(
+                dir=str(self.settings_dir),
+                prefix=".settings_",
+                suffix=".tmp",
+            )
+            with os.fdopen(fd, "w") as f:
+                fd = None  # Prevent double-close
                 json.dump(encrypted_data, f, indent=2)
+
+            # Atomic move (same filesystem, so rename is atomic)
+            shutil.move(tmp_path, self.settings_file)
+            tmp_path = None  # Prevent cleanup on success
+
             # Restrict permissions on settings file (Unix only)
             try:
                 os.chmod(self.settings_file, 0o600)
             except OSError:
                 pass
+
             logger.info("Settings saved successfully")
         except Exception as e:
             logger.error(f"Failed to save settings: {e}")
             raise
+        finally:
+            # Clean up temp file on error
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     def update_api_keys(self, api_keys: ApiKeySettings) -> Settings:
         """Update only the API keys section."""
@@ -214,6 +292,8 @@ class SettingsStore:
             "openai": settings.api_keys.openai_key,
             "openrouter": settings.api_keys.openrouter_key,
             "anthropic": settings.api_keys.anthropic_key,
+            "litellm": settings.api_keys.litellm_key,
+            "sec_gemini": settings.api_keys.sec_gemini_key,
         }
         return key_map.get(provider.lower())
 

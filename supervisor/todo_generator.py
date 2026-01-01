@@ -10,26 +10,35 @@ import asyncio
 from pathlib import Path
 from typing import Dict, Any, List
 from datetime import datetime, timezone
-from openai import AsyncOpenAI
 
-from .llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from .llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
 class TodoGenerator:
-    def __init__(self, api_key: str, use_openrouter: bool = None):
+    def __init__(
+        self,
+        api_key: str,
+        use_openrouter: bool = None,
+        provider: str = None,
+        base_url: str = None,
+    ):
         """Initialize TODO generator with API key."""
         # Track explicit key for LiteLLM bypass
         self._explicit_api_key = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
         resolved_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(use_openrouter, resolved_key)
-
-        # Set up client (routes through LiteLLM if configured, unless explicit key)
-        base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        self.use_openrouter = should_use_openrouter(
+            use_openrouter, resolved_key, provider=provider
         )
-        self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url)
+
+        # Set up client (routes through LiteLLM if configured)
+        self.client, self.use_openrouter = create_llm_client(
+            api_key=resolved_key,
+            use_openrouter=self.use_openrouter,
+            provider=provider,
+            base_url_override=base_url,
+        )
 
         # Set model based on provider with environment variable override
         if self.use_openrouter:

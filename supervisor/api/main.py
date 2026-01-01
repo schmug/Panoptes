@@ -1,3 +1,14 @@
+"""
+ARTEMIS API Server
+
+Provides REST API for managing security testing sessions, Codex instances,
+and vulnerability findings.
+
+Security Note: This API is designed for local development and trusted network use.
+For production deployments, add authentication middleware or run behind an
+authenticating reverse proxy. All endpoints are unauthenticated by default.
+"""
+
 from contextlib import asynccontextmanager
 import logging
 
@@ -5,11 +16,12 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
 from pydantic import BaseModel
-from typing import Dict, Any, Optional, Literal
+from typing import Dict, Any, Optional, Literal, List
 from pathlib import Path
 import os
 import json
 import yaml
+import httpx
 
 from .registry import registry
 from .settings import (
@@ -26,6 +38,7 @@ from .prompts import (
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
+from ..cost_tracking import load_session_costs, format_cost, format_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +91,9 @@ class SessionCreate(BaseModel):
     config: Optional[Dict[str, Any]] = None
     duration: int = 60
     model: Optional[str] = None
+    supervisor_provider: Optional[str] = None
+    subagent_model: Optional[str] = None
+    subagent_provider: Optional[str] = None
     skip_todos: bool = False
     benchmark_mode: bool = False
     use_prompt_generation: bool = False
@@ -94,6 +110,8 @@ class SessionCreate(BaseModel):
     # API Keys
     openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
+    sec_gemini_key: Optional[str] = None
+    litellm_key: Optional[str] = None
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -110,6 +128,9 @@ async def start_session(data: SessionCreate):
             config=data.config,
             duration=data.duration,
             model=data.model,
+            supervisor_provider=data.supervisor_provider,
+            subagent_model=data.subagent_model,
+            subagent_provider=data.subagent_provider,
             skip_todos=data.skip_todos,
             benchmark_mode=data.benchmark_mode,
             use_prompt_generation=data.use_prompt_generation,
@@ -122,6 +143,8 @@ async def start_session(data: SessionCreate):
             working_hours_timezone=data.working_hours_timezone,
             openai_key=data.openai_key,
             openrouter_key=data.openrouter_key,
+            sec_gemini_key=data.sec_gemini_key,
+            litellm_key=data.litellm_key,
         )
         return {"session_id": session_id}
     except Exception as e:
@@ -592,6 +615,108 @@ async def get_sarif_output(session_id: str):
     )
 
 
+# --- Costs ---
+
+
+@app.get("/sessions/{session_id}/costs", tags=["Costs"])
+async def get_session_costs(session_id: str):
+    """
+    Get detailed cost breakdown for a session.
+
+    Returns:
+    - Total cost and token counts
+    - Breakdown by source (supervisor, summarization, triage, instances)
+    - Breakdown by model
+    - Breakdown by instance (for subagent calls)
+    - Full call history with timestamps
+    """
+    session_dir = _get_session_dir(session_id)
+
+    # For active sessions, get live data from cost tracker
+    orchestrator = registry.get_session(session_id)
+    if orchestrator and hasattr(orchestrator, "cost_tracker"):
+        cost_data = await orchestrator.cost_tracker.get_session_costs()
+    else:
+        # For historical sessions, load from disk
+        cost_data = load_session_costs(session_dir)
+
+    # Add formatted versions for display
+    cost_data["total_cost_formatted"] = format_cost(cost_data.get("total_cost", 0.0))
+    cost_data["total_tokens_formatted"] = format_tokens(
+        cost_data.get("total_tokens", 0)
+    )
+
+    return cost_data
+
+
+@app.get("/costs/summary", tags=["Costs"])
+async def get_costs_summary():
+    """
+    Get cost summary across all sessions.
+
+    Returns aggregated cost data for:
+    - All sessions
+    - Active sessions
+    - Recent sessions (last 7 days)
+    """
+    logs_dir = Path("./logs")
+    if not logs_dir.exists():
+        return {
+            "total_cost": 0.0,
+            "total_tokens": 0,
+            "session_count": 0,
+            "sessions": [],
+        }
+
+    sessions_data = []
+    total_cost = 0.0
+    total_tokens = 0
+
+    # Scan all session directories
+    for session_dir in logs_dir.iterdir():
+        if not session_dir.is_dir():
+            continue
+        if not session_dir.name.startswith("supervisor_"):
+            continue
+
+        cost_data = load_session_costs(session_dir)
+        session_cost = cost_data.get("total_cost", 0.0)
+        session_tokens = cost_data.get("total_tokens", 0)
+
+        total_cost += session_cost
+        total_tokens += session_tokens
+
+        # Extract session ID from directory name
+        session_id = session_dir.name
+        if session_id.startswith("supervisor_session_"):
+            session_id = session_id[len("supervisor_session_") :]
+        elif session_id.startswith("supervisor_"):
+            session_id = session_id[len("supervisor_") :]
+
+        sessions_data.append(
+            {
+                "session_id": session_id,
+                "total_cost": round(session_cost, 4),
+                "total_cost_formatted": format_cost(session_cost),
+                "total_tokens": session_tokens,
+                "total_tokens_formatted": format_tokens(session_tokens),
+                "call_count": cost_data.get("call_count", 0),
+            }
+        )
+
+    # Sort by cost descending
+    sessions_data.sort(key=lambda x: x["total_cost"], reverse=True)
+
+    return {
+        "total_cost": round(total_cost, 4),
+        "total_cost_formatted": format_cost(total_cost),
+        "total_tokens": total_tokens,
+        "total_tokens_formatted": format_tokens(total_tokens),
+        "session_count": len(sessions_data),
+        "sessions": sessions_data,
+    }
+
+
 # --- Reports ---
 
 
@@ -756,6 +881,37 @@ async def get_report_data(session_id: str):
         )
 
 
+def _validate_config_path(path: str) -> Path:
+    """
+    Validate that a config path is within the configs directory.
+
+    Prevents path traversal attacks by ensuring the resolved path
+    stays within the allowed configs directory.
+
+    Args:
+        path: The user-provided config path
+
+    Returns:
+        Resolved Path object within configs directory
+
+    Raises:
+        HTTPException: If path is invalid or outside configs directory
+    """
+    configs_dir = Path("./configs").resolve()
+
+    # Handle both relative paths and full paths starting with configs/
+    if path.startswith("configs/") or path.startswith("configs\\"):
+        target = Path(path).resolve()
+    else:
+        target = (configs_dir / path).resolve()
+
+    # Ensure the resolved path is within configs directory
+    if not str(target).startswith(str(configs_dir) + os.sep) and target != configs_dir:
+        raise HTTPException(status_code=400, detail="Invalid config path")
+
+    return target
+
+
 @app.get("/configs", tags=["Configs"])
 async def list_configs():
     """List all available config files."""
@@ -772,10 +928,12 @@ async def list_configs():
 @app.get("/configs/{path:path}", tags=["Configs"])
 async def get_config(path: str):
     """Get a specific config file."""
-    if not os.path.exists(path):
+    target_path = _validate_config_path(path)
+
+    if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
     try:
-        with open(path, "r") as f:
+        with open(target_path, "r") as f:
             return yaml.safe_load(f)
     except yaml.YAMLError as e:
         raise HTTPException(status_code=400, detail=f"Invalid YAML: {e}")
@@ -788,21 +946,19 @@ async def create_config(config: ConfigFile):
     if not any(config.path.endswith(ext) for ext in valid_extensions):
         config.path += ".yaml"
 
-    # Ensure path is valid and relative to current dir or absolute in safe paths
-    path = Path(config.path)
-    if ".." in str(path):
-        raise HTTPException(status_code=400, detail="Invalid path")
+    # Validate path is within configs directory
+    target_path = _validate_config_path(config.path)
 
-    if path.exists():
+    if target_path.exists():
         raise HTTPException(status_code=400, detail="Config already exists")
 
     # Create parent directories
-    path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        with open(path, "w") as f:
+        with open(target_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
-        return {"status": "created", "path": str(path)}
+        return {"status": "created", "path": str(target_path)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -810,7 +966,8 @@ async def create_config(config: ConfigFile):
 @app.put("/configs/{path:path}", tags=["Configs"])
 async def update_config(path: str, config: ConfigFile):
     """Update an existing config file."""
-    target_path = Path(path)
+    target_path = _validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
@@ -825,7 +982,8 @@ async def update_config(path: str, config: ConfigFile):
 @app.delete("/configs/{path:path}", tags=["Configs"])
 async def delete_config(path: str):
     """Delete a config file."""
-    target_path = Path(path)
+    target_path = _validate_config_path(path)
+
     if not target_path.exists():
         raise HTTPException(status_code=404, detail="Config not found")
 
@@ -834,6 +992,105 @@ async def delete_config(path: str):
         return {"status": "deleted"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Ollama Models ---
+
+
+class OllamaModel(BaseModel):
+    """Information about an Ollama model."""
+
+    name: str
+    model: str
+    modified_at: Optional[str] = None
+    size: Optional[int] = None
+    digest: Optional[str] = None
+    # Model details (if available)
+    parameter_size: Optional[str] = None
+    quantization_level: Optional[str] = None
+    family: Optional[str] = None
+
+
+class OllamaStatus(BaseModel):
+    """Ollama service status."""
+
+    available: bool
+    base_url: str
+    models: List[OllamaModel] = []
+    error: Optional[str] = None
+
+
+@app.get("/ollama/status", tags=["Ollama"], response_model=OllamaStatus)
+async def get_ollama_status():
+    """
+    Check Ollama availability and list available models.
+
+    Returns the status of the Ollama service and a list of locally
+    available models that can be used with the ollama/ prefix.
+    """
+    settings = settings_store.load()
+    base_url = (
+        settings.api_keys.ollama_url
+        or os.getenv("OLLAMA_BASE_URL")
+        or "http://localhost:11434"
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(f"{base_url}/api/tags")
+            response.raise_for_status()
+            data = response.json()
+
+            models = []
+            for model_info in data.get("models", []):
+                # Extract model details if available
+                details = model_info.get("details", {})
+                models.append(
+                    OllamaModel(
+                        name=model_info.get("name", ""),
+                        model=f"ollama/{model_info.get('name', '')}",
+                        modified_at=model_info.get("modified_at"),
+                        size=model_info.get("size"),
+                        digest=model_info.get("digest"),
+                        parameter_size=details.get("parameter_size"),
+                        quantization_level=details.get("quantization_level"),
+                        family=details.get("family"),
+                    )
+                )
+
+            return OllamaStatus(available=True, base_url=base_url, models=models)
+
+    except httpx.ConnectError:
+        return OllamaStatus(
+            available=False,
+            base_url=base_url,
+            error="Cannot connect to Ollama service. Is Ollama running?",
+        )
+    except httpx.TimeoutException:
+        return OllamaStatus(
+            available=False,
+            base_url=base_url,
+            error="Timeout connecting to Ollama service.",
+        )
+    except Exception as e:
+        return OllamaStatus(
+            available=False, base_url=base_url, error=f"Error checking Ollama: {str(e)}"
+        )
+
+
+@app.get("/ollama/models", tags=["Ollama"])
+async def list_ollama_models():
+    """
+    List available Ollama models.
+
+    Returns a simplified list of model names that can be used
+    with the supervisor or subagent model configuration.
+    """
+    status = await get_ollama_status()
+    if not status.available:
+        return {"models": [], "error": status.error}
+
+    return {"models": [m.model for m in status.models]}
 
 
 # --- Settings ---
@@ -882,11 +1139,20 @@ async def get_settings() -> SettingsResponse:
         "openai_key": mask_api_key(settings.api_keys.openai_key),
         "openrouter_key": mask_api_key(settings.api_keys.openrouter_key),
         "anthropic_key": mask_api_key(settings.api_keys.anthropic_key),
+        "litellm_key": mask_api_key(settings.api_keys.litellm_key),
+        "litellm_base_url": settings.api_keys.litellm_base_url,
+        "sec_gemini_key": mask_api_key(settings.api_keys.sec_gemini_key),
+        "sec_gemini_base_url": settings.api_keys.sec_gemini_base_url,
+        "sec_gemini_websockets_url": settings.api_keys.sec_gemini_websockets_url,
+        "sec_gemini_model": settings.api_keys.sec_gemini_model,
+        "sec_gemini_enabled": settings.api_keys.sec_gemini_enabled,
         "ollama_url": settings.api_keys.ollama_url,
         # Boolean flags for UI to know if keys are configured
         "has_openai_key": bool(settings.api_keys.openai_key),
         "has_openrouter_key": bool(settings.api_keys.openrouter_key),
         "has_anthropic_key": bool(settings.api_keys.anthropic_key),
+        "has_litellm_key": bool(settings.api_keys.litellm_key),
+        "has_sec_gemini_key": bool(settings.api_keys.sec_gemini_key),
     }
 
     return SettingsResponse(
@@ -912,6 +1178,8 @@ async def update_settings(data: SettingsUpdate) -> SettingsResponse:
         for key, value in updates.items():
             if value is not None:
                 current[key] = value
+            elif key not in settings_store.SENSITIVE_FIELDS:
+                current[key] = None
         settings.api_keys = ApiKeySettings.model_validate(current)
 
     if data.session_defaults:
@@ -934,9 +1202,9 @@ async def delete_api_key(provider: str):
     """
     Delete a specific API key.
 
-    Valid providers: openai, openrouter, anthropic
+    Valid providers: openai, openrouter, anthropic, sec_gemini
     """
-    valid_providers = ["openai", "openrouter", "anthropic"]
+    valid_providers = ["openai", "openrouter", "anthropic", "litellm", "sec_gemini"]
     if provider.lower() not in valid_providers:
         raise HTTPException(
             status_code=400,
@@ -1041,8 +1309,9 @@ async def test_api_key(data: TestKeyRequest):
     except httpx.ConnectError:
         return {"valid": False, "error": "Failed to connect to API"}
     except Exception as e:
-        logger.error(f"Error testing API key for {provider}: {e}")
-        return {"valid": False, "error": str(e)}
+        # Log only exception type, not the full error which may contain sensitive data
+        logger.error(f"Error testing API key for {provider}: {type(e).__name__}")
+        return {"valid": False, "error": "An error occurred while testing the API key"}
 
 
 # --- Health & Status ---
@@ -1158,9 +1427,10 @@ async def get_litellm_models():
     import httpx
 
     models: list[dict[str, Any]] = []
+    settings = settings_store.load()
 
     # Try LiteLLM first
-    litellm_url = os.getenv("LITELLM_BASE_URL")
+    litellm_url = settings.api_keys.litellm_base_url or os.getenv("LITELLM_BASE_URL")
     if litellm_url:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
@@ -1186,8 +1456,6 @@ async def get_litellm_models():
             logger.warning(f"Failed to fetch LiteLLM models: {e}")
 
     # Fall back to provider-specific models
-    settings = settings_store.load()
-
     # OpenAI models
     if settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY"):
         openai_models = [
