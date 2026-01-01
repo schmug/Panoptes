@@ -17,6 +17,12 @@ from .settings import (
     SessionDefaults,
     settings_store,
 )
+from .prompts import (
+    PromptInfo,
+    PromptContent,
+    PromptUpdate,
+    prompt_store,
+)
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
@@ -1054,6 +1060,266 @@ async def health_check():
             "initialized": is_tracing_initialized(),
             "endpoint": get_collector_endpoint() if is_tracing_enabled() else None,
         },
+    }
+
+
+# --- Prompts ---
+
+
+@app.get("/prompts", tags=["Prompts"], response_model=list[PromptInfo])
+async def list_prompts():
+    """
+    List all available prompts with metadata.
+
+    Returns prompts organized by category (supervisor, triage, specialist)
+    with information about which have custom overrides.
+    """
+    return prompt_store.list_prompts()
+
+
+@app.get("/prompts/{prompt_id}", tags=["Prompts"], response_model=PromptContent)
+async def get_prompt(prompt_id: str):
+    """
+    Get a specific prompt's content.
+
+    Returns the custom override if one exists, otherwise the default.
+    Includes variable placeholders and metadata.
+    """
+    try:
+        return prompt_store.get_prompt(prompt_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.put("/prompts/{prompt_id}", tags=["Prompts"], response_model=PromptContent)
+async def update_prompt(prompt_id: str, data: PromptUpdate):
+    """
+    Update a prompt with custom content.
+
+    The custom content will be used instead of the default.
+    Use POST /prompts/{id}/reset to restore the default.
+    """
+    try:
+        return prompt_store.update_prompt(prompt_id, data.content)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to update prompt {prompt_id}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/prompts/{prompt_id}/reset", tags=["Prompts"], response_model=PromptContent)
+async def reset_prompt(prompt_id: str):
+    """
+    Reset a prompt to its default content.
+
+    Removes any custom override and returns the default prompt.
+    """
+    try:
+        return prompt_store.reset_prompt(prompt_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# --- LiteLLM Models ---
+
+
+class LiteLLMModel(BaseModel):
+    """Model information from LiteLLM."""
+
+    id: str
+    name: str
+    provider: Optional[str] = None
+    available: bool = True
+
+
+class LiteLLMModelAlias(BaseModel):
+    """Model alias configuration."""
+
+    alias: str
+    model_id: str
+    provider: Optional[str] = None
+
+
+class LiteLLMFallbackChain(BaseModel):
+    """Fallback chain configuration."""
+
+    models: list[str]
+
+
+@app.get("/litellm/models", tags=["LiteLLM"])
+async def get_litellm_models():
+    """
+    Get available models from LiteLLM or configured providers.
+
+    Attempts to fetch from LiteLLM if configured, otherwise returns
+    a list of common models for configured API keys.
+    """
+    import httpx
+
+    models: list[dict[str, Any]] = []
+
+    # Try LiteLLM first
+    litellm_url = os.getenv("LITELLM_BASE_URL")
+    if litellm_url:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.get(f"{litellm_url}/model/info")
+                if response.status_code == 200:
+                    data = response.json()
+                    # LiteLLM returns model info in a specific format
+                    if isinstance(data, dict) and "data" in data:
+                        for model in data["data"]:
+                            models.append(
+                                {
+                                    "id": model.get("id", model.get("model_name")),
+                                    "name": model.get(
+                                        "model_name", model.get("id", "Unknown")
+                                    ),
+                                    "provider": model.get("litellm_provider"),
+                                    "available": True,
+                                    "source": "litellm",
+                                }
+                            )
+                        return {"models": models, "source": "litellm"}
+        except Exception as e:
+            logger.warning(f"Failed to fetch LiteLLM models: {e}")
+
+    # Fall back to provider-specific models
+    settings = settings_store.load()
+
+    # OpenAI models
+    if settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY"):
+        openai_models = [
+            {"id": "gpt-4o", "name": "GPT-4o", "provider": "openai"},
+            {"id": "gpt-4o-mini", "name": "GPT-4o Mini", "provider": "openai"},
+            {"id": "gpt-4-turbo", "name": "GPT-4 Turbo", "provider": "openai"},
+            {"id": "o1", "name": "o1", "provider": "openai"},
+            {"id": "o1-mini", "name": "o1 Mini", "provider": "openai"},
+            {"id": "o1-preview", "name": "o1 Preview", "provider": "openai"},
+            {"id": "o4-mini", "name": "o4 Mini", "provider": "openai"},
+        ]
+        for m in openai_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(openai_models)
+
+    # OpenRouter models
+    if settings.api_keys.openrouter_key or os.getenv("OPENROUTER_API_KEY"):
+        openrouter_models = [
+            {
+                "id": "anthropic/claude-sonnet-4-20250514",
+                "name": "Claude Sonnet 4",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "anthropic/claude-3.5-sonnet",
+                "name": "Claude 3.5 Sonnet",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "anthropic/claude-3-opus",
+                "name": "Claude 3 Opus",
+                "provider": "openrouter/anthropic",
+            },
+            {
+                "id": "openai/gpt-4o",
+                "name": "GPT-4o (via OpenRouter)",
+                "provider": "openrouter/openai",
+            },
+            {
+                "id": "openai/o4-mini",
+                "name": "o4 Mini (via OpenRouter)",
+                "provider": "openrouter/openai",
+            },
+            {
+                "id": "google/gemini-pro-1.5",
+                "name": "Gemini Pro 1.5",
+                "provider": "openrouter/google",
+            },
+            {
+                "id": "meta-llama/llama-3.1-405b-instruct",
+                "name": "Llama 3.1 405B",
+                "provider": "openrouter/meta",
+            },
+        ]
+        for m in openrouter_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(openrouter_models)
+
+    # Anthropic models (direct)
+    if settings.api_keys.anthropic_key or os.getenv("ANTHROPIC_API_KEY"):
+        anthropic_models = [
+            {
+                "id": "claude-sonnet-4-20250514",
+                "name": "Claude Sonnet 4",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-5-sonnet-20241022",
+                "name": "Claude 3.5 Sonnet",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-opus-20240229",
+                "name": "Claude 3 Opus",
+                "provider": "anthropic",
+            },
+            {
+                "id": "claude-3-haiku-20240307",
+                "name": "Claude 3 Haiku",
+                "provider": "anthropic",
+            },
+        ]
+        for m in anthropic_models:
+            m["available"] = True
+            m["source"] = "config"
+        models.extend(anthropic_models)
+
+    return {"models": models, "source": "config"}
+
+
+@app.post("/litellm/test", tags=["LiteLLM"])
+async def test_litellm_model(
+    model_id: str = Query(..., description="Model ID to test"),
+):
+    """
+    Test if a model is available and working.
+
+    Makes a minimal API call to verify the model can be used.
+    """
+    import httpx
+
+    # Try LiteLLM first
+    litellm_url = os.getenv("LITELLM_BASE_URL")
+    if litellm_url:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(
+                    f"{litellm_url}/chat/completions",
+                    json={
+                        "model": model_id,
+                        "messages": [{"role": "user", "content": "test"}],
+                        "max_tokens": 1,
+                    },
+                )
+                if response.status_code == 200:
+                    return {"valid": True, "model": model_id, "source": "litellm"}
+                else:
+                    return {
+                        "valid": False,
+                        "model": model_id,
+                        "error": f"HTTP {response.status_code}",
+                    }
+        except Exception as e:
+            return {"valid": False, "model": model_id, "error": str(e)}
+
+    # Without LiteLLM, we can't easily test models
+    return {
+        "valid": None,
+        "model": model_id,
+        "message": "Cannot test without LiteLLM. Configure LITELLM_BASE_URL to enable.",
     }
 
 

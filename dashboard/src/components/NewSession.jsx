@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Loader } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Loader, ChevronDown } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
@@ -8,6 +8,8 @@ const NewSession = ({ onStart }) => {
   const [configContent, setConfigContent] = useState(null);
   const [duration, setDuration] = useState(60);
   const [model, setModel] = useState('');
+  const [availableModels, setAvailableModels] = useState([]);
+  const [showModelInput, setShowModelInput] = useState(false);
   const [resumeId, setResumeId] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [configError, setConfigError] = useState(null);
@@ -44,6 +46,16 @@ const NewSession = ({ onStart }) => {
       .catch(err => {
         console.error("Failed to load settings", err);
         setKeysConfigured(false);
+      });
+
+    // Load available models from LiteLLM
+    api.getLiteLLMModels()
+      .then(data => {
+        setAvailableModels(data.models || []);
+      })
+      .catch(err => {
+        console.error("Failed to load models", err);
+        // Silently fail - user can still enter model manually
       });
   }, []);
 
@@ -183,12 +195,48 @@ const NewSession = ({ onStart }) => {
 
                 <div className="form-group">
                 <label>Supervisor Model (Optional)</label>
-                <input
-                    type="text"
-                    placeholder="e.g. o4-mini"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                />
+                {availableModels.length > 0 && !showModelInput ? (
+                  <div className="model-select-wrapper">
+                    <select
+                      value={model}
+                      onChange={(e) => {
+                        if (e.target.value === '__custom__') {
+                          setShowModelInput(true);
+                          setModel('');
+                        } else {
+                          setModel(e.target.value);
+                        }
+                      }}
+                    >
+                      <option value="">Use Default</option>
+                      {availableModels.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.provider})
+                        </option>
+                      ))}
+                      <option value="__custom__">Enter Custom...</option>
+                    </select>
+                    <ChevronDown size={16} className="select-icon" />
+                  </div>
+                ) : (
+                  <div className="model-input-wrapper">
+                    <input
+                      type="text"
+                      placeholder="e.g. o4-mini"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                    />
+                    {availableModels.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-text select-toggle"
+                        onClick={() => { setShowModelInput(false); setModel(''); }}
+                      >
+                        Select from list
+                      </button>
+                    )}
+                  </div>
+                )}
                 </div>
             </div>
 
@@ -318,6 +366,12 @@ const NewSession = ({ onStart }) => {
         .form-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
         .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; width: 100%; min-width: 0; }
+        .form-group select { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; width: 100%; min-width: 0; appearance: none; cursor: pointer; }
+        .model-select-wrapper { position: relative; }
+        .model-select-wrapper .select-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+        .model-input-wrapper { display: flex; flex-direction: column; gap: 4px; }
+        .select-toggle { font-size: 0.75rem; color: var(--accent-primary); text-align: left; }
+        .select-toggle:hover { text-decoration: underline; }
         .hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
 
         .checkbox-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.5rem; }
