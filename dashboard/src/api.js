@@ -227,3 +227,15 @@ export async function downloadSarif(sessionId) {
     }
   }
 }
+
+export async function getSessionCosts(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/costs`);
+  await checkResponse(res, 'Get session costs');
+  return res.json();
+}
+
+export async function getCostsSummary() {
+  const res = await fetch(`${API_BASE}/costs/summary`);
+  await checkResponse(res, 'Get costs summary');
+  return res.json();
+}

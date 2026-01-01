@@ -17,6 +17,7 @@ from ..context_manager import ContextManager
 from ..working_hours import WorkingHoursManager
 from ..llm_logging import get_llm_logger, LLMCallMetrics
 from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from ..cost_tracking import CostTracker
 
 from .instance_manager import InstanceManager
 from .log_reader import LogReader
@@ -123,12 +124,22 @@ class SupervisorOrchestrator:
 
         self.prompt = SupervisorPrompt()
 
+        # Initialize cost tracking
+        self.cost_tracker = CostTracker(
+            session_dir=session_dir,
+            session_id=session_dir.name,
+            enabled=True,
+        )
+
         logging.info(f"🎯 Supervisor initialized with model: {supervisor_model}")
 
     async def run_loop(self):
         """Main supervisor loop."""
         self.running = True
         llm_log = get_llm_logger()
+
+        # Set cost tracker on the LLM logger for automatic cost recording
+        llm_log.set_cost_tracker(self.cost_tracker)
 
         system_prompt = self.prompt.get_system_prompt(skip_todos=self.skip_todos)
         self.conversation_history.append(
@@ -376,6 +387,7 @@ class SupervisorOrchestrator:
 
         summary_prompt = get_summarization_prompt(formatted_content)
 
+        llm_log = get_llm_logger()
         try:
             # Use correct parameters based on API provider
             completion_params = {
@@ -390,8 +402,26 @@ class SupervisorOrchestrator:
             else:
                 completion_params["max_completion_tokens"] = 10000
 
+            # Log request start
+            metrics = llm_log.log_request_start(
+                model=self.context_manager.summarization_model,
+                messages=[{"role": "user", "content": summary_prompt}],
+            )
+
             response = await self.context_manager.client.chat.completions.create(
                 **completion_params
+            )
+
+            # Log completion and record cost
+            usage = None
+            if hasattr(response, "usage") and response.usage:
+                usage = {
+                    "prompt_tokens": response.usage.prompt_tokens or 0,
+                    "completion_tokens": response.usage.completion_tokens or 0,
+                    "total_tokens": response.usage.total_tokens or 0,
+                }
+            await llm_log.log_request_complete_async(
+                metrics, response, usage, source="continuation"
             )
 
             return response.choices[0].message.content or "Summary generation failed"
@@ -652,6 +682,9 @@ class SupervisorOrchestrator:
                 if i["status"] in ["failed", "timeout", "error"]
             )
 
+            # Get cost summary
+            cost_summary = await self.cost_tracker.get_cost_summary()
+
             metadata["runtime_stats"].update(
                 {
                     "total_iterations": iteration,
@@ -659,6 +692,9 @@ class SupervisorOrchestrator:
                     "total_instances_completed": completed,
                     "total_instances_failed": failed,
                     "last_updated": datetime.now(timezone.utc).isoformat(),
+                    "total_cost": cost_summary.get("total_cost", 0.0),
+                    "total_tokens": cost_summary.get("total_tokens", 0),
+                    "llm_call_count": cost_summary.get("call_count", 0),
                 }
             )
 
@@ -902,7 +938,7 @@ class SupervisorOrchestrator:
 
             response = await self.client.chat.completions.create(**completion_params)
 
-            # Log LLM request completion
+            # Log LLM request completion and record cost
             usage = None
             if hasattr(response, "usage") and response.usage:
                 usage = {
@@ -910,7 +946,9 @@ class SupervisorOrchestrator:
                     "completion_tokens": response.usage.completion_tokens or 0,
                     "total_tokens": response.usage.total_tokens or 0,
                 }
-            llm_log.log_request_complete(metrics, response, usage)
+            await llm_log.log_request_complete_async(
+                metrics, response, usage, source="supervisor"
+            )
 
             message = response.choices[0].message
             content = message.content or ""

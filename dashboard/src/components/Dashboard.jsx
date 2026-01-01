@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Play, Pause, Square, Clock, Activity, AlertTriangle, Search, Filter, X } from 'lucide-react';
+import { Play, Pause, Square, Clock, Activity, AlertTriangle, Search, Filter, X, DollarSign } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from '../api';
 
@@ -259,6 +259,12 @@ const Dashboard = ({ sessions, onSelectSession }) => {
               <div className="session-card-footer">
                 <div className="session-meta">
                    {session.model && <span>{session.model}</span>}
+                   {session.total_cost > 0 && (
+                     <span className="session-cost">
+                       <DollarSign size={12} />
+                       {session.total_cost_formatted || `$${session.total_cost.toFixed(4)}`}
+                     </span>
+                   )}
                 </div>
                 {session.status === 'active' ? (
                   <div className="session-controls">
@@ -560,6 +566,17 @@ const Dashboard = ({ sessions, onSelectSession }) => {
         .session-meta {
           font-size: 0.8rem;
           color: var(--text-muted);
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .session-cost {
+          display: flex;
+          align-items: center;
+          gap: 2px;
+          color: var(--success);
+          font-weight: 500;
         }
 
         .btn-icon {
