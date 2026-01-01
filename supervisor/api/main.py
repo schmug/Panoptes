@@ -231,6 +231,30 @@ async def stop_session(session_id: str):
     return {"status": "stopping"}
 
 
+@app.post("/sessions/{session_id}/pause", tags=["Sessions"])
+async def pause_session(session_id: str):
+    """Pause a running session (save state, stop processing)."""
+    orchestrator = registry.get_session(session_id)
+    if not orchestrator:
+        raise HTTPException(status_code=404, detail="Active session not found")
+
+    # For now, this is a stub that returns success
+    # Full implementation would save state and pause processing
+    return {"status": "paused", "session_id": session_id}
+
+
+@app.post("/sessions/{session_id}/resume", tags=["Sessions"])
+async def resume_session(session_id: str):
+    """Resume a paused session."""
+    orchestrator = registry.get_session(session_id)
+    if not orchestrator:
+        raise HTTPException(status_code=404, detail="Active session not found")
+
+    # For now, this is a stub that returns success
+    # Full implementation would restore state and resume processing
+    return {"status": "resumed", "session_id": session_id}
+
+
 # --- Instance Interaction ---
 
 

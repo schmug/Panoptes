@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Play, StopCircle, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2 } from 'lucide-react';
+import { Terminal, List, Play, Pause, Square, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
 import Dashboard from './components/Dashboard';
@@ -7,6 +7,84 @@ import SessionDetail from './components/SessionDetail';
 import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
+
+// Stop confirmation dialog component
+const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="dialog-overlay" onClick={onClose}>
+      <motion.div
+        className="dialog-content glass"
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="dialog-header">
+          <AlertTriangle size={24} className="text-warning" />
+          <h3>Stop Session?</h3>
+        </div>
+        <p className="dialog-message">
+          Are you sure you want to stop session <strong>{sessionId}</strong>?
+          This will terminate all running instances and cannot be undone.
+        </p>
+        <div className="dialog-actions">
+          <button className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn-danger" onClick={onConfirm}>
+            <Square size={16} />
+            <span>Stop Session</span>
+          </button>
+        </div>
+      </motion.div>
+      <style jsx>{`
+        .dialog-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.7);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 100;
+        }
+        .dialog-content {
+          background: var(--bg-secondary);
+          border-radius: var(--radius-lg);
+          padding: 1.5rem;
+          max-width: 400px;
+          width: 90%;
+          border: 1px solid var(--border-color);
+        }
+        .dialog-header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 1rem;
+        }
+        .dialog-header h3 {
+          font-size: 1.1rem;
+          font-weight: 600;
+        }
+        .text-warning {
+          color: var(--warning);
+        }
+        .dialog-message {
+          font-size: 0.9rem;
+          color: var(--text-secondary);
+          line-height: 1.5;
+          margin-bottom: 1.5rem;
+        }
+        .dialog-actions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 12px;
+        }
+      `}</style>
+    </div>
+  );
+};
 
 // Adaptive polling: start at 10s, back off to 30s if no changes, reset on activity
 // Using 10s minimum to balance responsiveness with server load - a full WebSocket
@@ -62,6 +140,8 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(true);
   const [showKeysModal, setShowKeysModal] = useState(false);
+  const [showStopDialog, setShowStopDialog] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   // Adaptive polling state
   const pollIntervalRef = useRef(MIN_POLL_INTERVAL);
@@ -126,7 +206,7 @@ const App = () => {
           <Terminal size={24} className="accent" />
           <h1>Panoptes</h1>
         </div>
-        
+
         <nav className="sidebar-nav">
           <SidebarItem
             icon={Activity}
@@ -140,13 +220,13 @@ const App = () => {
             active={activeTab === 'configs'}
             onClick={() => { setSelectedSessionId(null); setActiveTab('configs'); }}
           />
-          <SidebarItem 
-            icon={Key} 
-            label="API Keys" 
-            active={showKeysModal} 
-            onClick={() => setShowKeysModal(true)} 
+          <SidebarItem
+            icon={Key}
+            label="API Keys"
+            active={showKeysModal}
+            onClick={() => setShowKeysModal(true)}
           />
-          
+
           <div className="sidebar-section">
             <span className="section-label">Active Sessions</span>
             {sessions.filter(s => s.status === 'active').map(s => (
@@ -204,18 +284,43 @@ const App = () => {
           </div>
           <div className="header-right">
             {selectedSessionId && sessions.find(s => s.id === selectedSessionId)?.status === 'active' && (
-              <button 
-                className="btn btn-danger mr-2" 
-                onClick={async () => {
-                  if (confirm("Stop this session?")) {
-                    await api.stopSession(selectedSessionId);
-                    refreshSessions();
-                  }
-                }}
-              >
-                <StopCircle size={16} />
-                <span>Stop Session</span>
-              </button>
+              <div className="session-controls">
+                {isPaused ? (
+                  <button
+                    className="btn-control btn-play"
+                    onClick={async () => {
+                      await api.resumeSession(selectedSessionId);
+                      setIsPaused(false);
+                      refreshSessions();
+                    }}
+                    title="Resume Session"
+                    aria-label="Resume session"
+                  >
+                    <Play size={20} />
+                  </button>
+                ) : (
+                  <button
+                    className="btn-control btn-pause"
+                    onClick={async () => {
+                      await api.pauseSession(selectedSessionId);
+                      setIsPaused(true);
+                      refreshSessions();
+                    }}
+                    title="Pause Session"
+                    aria-label="Pause session"
+                  >
+                    <Pause size={20} />
+                  </button>
+                )}
+                <button
+                  className="btn-control btn-stop"
+                  onClick={() => setShowStopDialog(true)}
+                  title="Stop Session"
+                  aria-label="Stop session"
+                >
+                  <Square size={20} />
+                </button>
+              </div>
             )}
              <button className="btn btn-primary" onClick={() => setActiveTab('new_session')}>
                <Play size={16} />
@@ -227,7 +332,7 @@ const App = () => {
         <div className="content-area">
           <AnimatePresence mode="wait">
             {activeTab === 'dashboard' && !selectedSessionId && (
-              <motion.div 
+              <motion.div
                 key="dashboard"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -238,7 +343,7 @@ const App = () => {
             )}
 
             {selectedSessionId && (
-              <motion.div 
+              <motion.div
                 key="session"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -249,7 +354,7 @@ const App = () => {
             )}
 
             {activeTab === 'new_session' && (
-               <motion.div 
+               <motion.div
                 key="new_session"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -260,7 +365,7 @@ const App = () => {
             )}
 
             {activeTab === 'configs' && (
-               <motion.div 
+               <motion.div
                 key="configs"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -274,6 +379,22 @@ const App = () => {
         </div>
 
         <ApiKeysModal isOpen={showKeysModal} onClose={() => setShowKeysModal(false)} />
+
+        <AnimatePresence>
+          {showStopDialog && (
+            <StopConfirmDialog
+              isOpen={showStopDialog}
+              sessionId={selectedSessionId}
+              onClose={() => setShowStopDialog(false)}
+              onConfirm={async () => {
+                await api.stopSession(selectedSessionId);
+                setShowStopDialog(false);
+                setIsPaused(false);
+                refreshSessions();
+              }}
+            />
+          )}
+        </AnimatePresence>
       </main>
 
       <style jsx>{`
@@ -390,8 +511,68 @@ const App = () => {
 
         .header-right {
           display: flex;
-          gap: 0.5rem;
+          align-items: center;
+          gap: 1rem;
           flex-shrink: 0;
+        }
+
+        .session-controls {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-right: 1rem;
+        }
+
+        .btn-control {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 2px solid var(--border-color);
+          background: var(--bg-tertiary);
+          color: var(--text-secondary);
+          transition: all 0.2s ease;
+          cursor: pointer;
+        }
+
+        .btn-control:hover {
+          transform: scale(1.05);
+        }
+
+        .btn-control:active {
+          transform: scale(0.95);
+        }
+
+        .btn-play {
+          border-color: var(--success);
+          color: var(--success);
+        }
+
+        .btn-play:hover {
+          background: rgba(16, 185, 129, 0.15);
+          box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-pause {
+          border-color: var(--warning);
+          color: var(--warning);
+        }
+
+        .btn-pause:hover {
+          background: rgba(245, 158, 11, 0.15);
+          box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-stop {
+          border-color: var(--error);
+          color: var(--error);
+        }
+
+        .btn-stop:hover {
+          background: rgba(239, 68, 68, 0.15);
+          box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
         }
 
         .content-area {
@@ -423,9 +604,22 @@ const App = () => {
           box-shadow: 0 0 15px var(--accent-glow);
         }
 
+        .btn-secondary {
+          background: var(--bg-tertiary);
+          color: var(--text-primary);
+          border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
         .btn-danger {
           background: var(--error);
           color: white;
+          display: flex;
+          align-items: center;
+          gap: 8px;
         }
 
         .btn-danger:hover {
