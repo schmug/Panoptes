@@ -322,9 +322,7 @@ class SecGeminiInstanceManager:
                         f"📎 Attached file to Sec-Gemini session: {attachment_path}"
                     )
                 except Exception as exc:
-                    logging.error(
-                        f"❌ Failed to attach file {attachment_path}: {exc}"
-                    )
+                    logging.error(f"❌ Failed to attach file {attachment_path}: {exc}")
             else:
                 logging.warning("⚠️  Sec-Gemini session does not support attachments")
                 break

@@ -4,7 +4,6 @@ Unit tests for the TodoGenerator class.
 These tests verify TODO parsing, validation, and normalization logic.
 """
 
-import json
 from unittest.mock import MagicMock, AsyncMock, patch
 
 import pytest

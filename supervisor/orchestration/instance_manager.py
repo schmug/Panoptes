@@ -182,9 +182,7 @@ class InstanceManager:
                 )
             )
         elif provider == "litellm":
-            litellm_base_url = (
-                subagent_base_url or os.getenv("LITELLM_BASE_URL") or ""
-            )
+            litellm_base_url = subagent_base_url or os.getenv("LITELLM_BASE_URL") or ""
             if subagent_key:
                 env["LITELLM_API_KEY"] = subagent_key
             if litellm_base_url:

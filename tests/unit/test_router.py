@@ -16,7 +16,9 @@ def mock_llm_client():
     def _factory(*args, **kwargs):
         return client, kwargs.get("use_openrouter", False)
 
-    with patch("supervisor.orchestration.router.create_llm_client", side_effect=_factory):
+    with patch(
+        "supervisor.orchestration.router.create_llm_client", side_effect=_factory
+    ):
         yield client
 
 

@@ -33,9 +33,7 @@ class ApiKeySettings(BaseModel):
         default=None, description="OpenRouter API key"
     )
     anthropic_key: Optional[str] = Field(default=None, description="Anthropic API key")
-    litellm_key: Optional[str] = Field(
-        default=None, description="LiteLLM API key"
-    )
+    litellm_key: Optional[str] = Field(default=None, description="LiteLLM API key")
     litellm_base_url: Optional[str] = Field(
         default=None, description="LiteLLM gateway base URL"
     )
@@ -64,13 +62,15 @@ class SessionDefaults(BaseModel):
 
     duration: int = Field(default=60, ge=5, le=1440, description="Duration in minutes")
     supervisor_provider: Optional[str] = Field(
-        default=None, description="Default supervisor provider (litellm, openai, openrouter, ollama)"
+        default=None,
+        description="Default supervisor provider (litellm, openai, openrouter, ollama)",
     )
     supervisor_model: Optional[str] = Field(
         default=None, description="Default supervisor model"
     )
     subagent_provider: Optional[str] = Field(
-        default=None, description="Default subagent provider (litellm, openai, openrouter, ollama)"
+        default=None,
+        description="Default subagent provider (litellm, openai, openrouter, ollama)",
     )
     subagent_model: Optional[str] = Field(
         default=None, description="Default subagent model"

@@ -14,23 +14,48 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "🐍 Python Checks"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
+run_with_venv() {
+    if [[ -x ".venv/bin/python" ]]; then
+        .venv/bin/python -m "$@"
+        return $?
+    fi
+    return 1
+}
+
+run_uv_or_venv() {
+    local label="$1"
+    shift
+
+    if uv run "$@"; then
+        return 0
+    fi
+
+    echo "⚠️  uv failed for ${label}; falling back to .venv" >&2
+    if run_with_venv "$@"; then
+        return 0
+    fi
+
+    echo "❌ ${label} failed (uv + .venv fallback)" >&2
+    return 1
+}
+
 if $FIX_MODE; then
     echo "→ Fixing lint issues..."
-    uv run ruff check . --fix || true
+    run_uv_or_venv "ruff check --fix" ruff check . --fix || true
     echo "→ Formatting..."
-    uv run ruff format .
+    run_uv_or_venv "ruff format" ruff format .
 else
     echo "→ Checking lint..."
-    uv run ruff check .
+    run_uv_or_venv "ruff check" ruff check .
     echo "→ Checking format..."
-    uv run ruff format --check .
+    run_uv_or_venv "ruff format --check" ruff format --check .
 fi
 
 echo "→ Type checking..."
-uv run mypy supervisor/ --ignore-missing-imports
+run_uv_or_venv "mypy" mypy supervisor/ --ignore-missing-imports
 
 echo "→ Running tests..."
-uv run pytest -v --tb=short
+run_uv_or_venv "pytest" pytest -v --tb=short
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

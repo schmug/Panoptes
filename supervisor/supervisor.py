@@ -213,9 +213,7 @@ async def main():
                 os.getenv("OPENROUTER_API_KEY") or os.getenv("LITELLM_BASE_URL")
             )
             provider = "litellm" if os.getenv("LITELLM_BASE_URL") else None
-            todo_generator = TodoGenerator(
-                api_key, use_openrouter, provider=provider
-            )
+            todo_generator = TodoGenerator(api_key, use_openrouter, provider=provider)
             initial_todos = await todo_generator.generate_todos_from_config(
                 config_content
             )

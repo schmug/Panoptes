@@ -134,9 +134,9 @@ class SupervisorRegistry:
             normalized = value.strip().lower()
             return normalized or None
 
-        supervisor_provider = normalize_provider(supervisor_provider) or normalize_provider(
-            settings.session_defaults.supervisor_provider
-        )
+        supervisor_provider = normalize_provider(
+            supervisor_provider
+        ) or normalize_provider(settings.session_defaults.supervisor_provider)
         subagent_provider = normalize_provider(subagent_provider) or normalize_provider(
             settings.session_defaults.subagent_provider
         )
@@ -233,9 +233,8 @@ class SupervisorRegistry:
                 model = "o4-mini"
 
         if not subagent_model:
-            subagent_model = (
-                settings.session_defaults.subagent_model
-                or os.getenv("SUBAGENT_MODEL")
+            subagent_model = settings.session_defaults.subagent_model or os.getenv(
+                "SUBAGENT_MODEL"
             )
 
         subagent_api_key = None
