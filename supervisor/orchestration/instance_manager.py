@@ -246,7 +246,8 @@ class InstanceManager:
                 f"🚀 Spawned codex instance {instance_id} (PID: {process.pid})"
             )
 
-            asyncio.create_task(self._monitor_instance(instance_id))
+            task = asyncio.create_task(self._monitor_instance(instance_id))
+            self.instances[instance_id]["monitor_task"] = task
 
             return True
 
