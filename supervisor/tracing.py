@@ -4,18 +4,26 @@
 import logging
 import os
 
+logger = logging.getLogger(__name__)
+
 # Flag to track if tracing has been initialized
 _tracing_initialized = False
 
 
 def is_tracing_enabled() -> bool:
     """Check if Phoenix tracing is enabled via environment variable."""
-    return os.getenv("PHOENIX_ENABLED", "").lower() in ("true", "1", "yes")
+    enabled = os.getenv("PHOENIX_ENABLED", "").lower() in ("true", "1", "yes")
+    logger.debug(
+        f"Phoenix tracing enabled check: PHOENIX_ENABLED={os.getenv('PHOENIX_ENABLED')!r} -> {enabled}"
+    )
+    return enabled
 
 
 def get_collector_endpoint() -> str:
     """Get the Phoenix collector endpoint from environment."""
-    return os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:4317")
+    endpoint = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:4317")
+    logger.debug(f"Phoenix collector endpoint: {endpoint}")
+    return endpoint
 
 
 def init_tracing(service_name: str = "artemis-supervisor") -> bool:
@@ -34,14 +42,15 @@ def init_tracing(service_name: str = "artemis-supervisor") -> bool:
     global _tracing_initialized
 
     if _tracing_initialized:
-        logging.debug("Tracing already initialized, skipping")
+        logger.debug("Tracing already initialized, skipping")
         return True
 
     if not is_tracing_enabled():
-        logging.info("Phoenix tracing disabled (PHOENIX_ENABLED not set)")
+        logger.info("Phoenix tracing disabled (PHOENIX_ENABLED not set)")
         return False
 
     try:
+        logger.debug("Importing OpenTelemetry dependencies...")
         from opentelemetry import trace
         from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
             OTLPSpanExporter,
@@ -51,32 +60,44 @@ def init_tracing(service_name: str = "artemis-supervisor") -> bool:
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
         from openinference.instrumentation.openai import OpenAIInstrumentor
 
+        logger.debug("OpenTelemetry imports successful")
+
         endpoint = get_collector_endpoint()
 
+        logger.debug(f"Creating tracer provider with service name: {service_name}")
         resource = Resource.create({"service.name": service_name})
         tracer_provider = TracerProvider(resource=resource)
 
+        logger.debug(f"Creating OTLP exporter for endpoint: {endpoint}")
         otlp_exporter = OTLPSpanExporter(endpoint=endpoint, insecure=True)
         span_processor = BatchSpanProcessor(otlp_exporter)
         tracer_provider.add_span_processor(span_processor)
 
+        logger.debug("Setting global tracer provider")
         trace.set_tracer_provider(tracer_provider)
 
-        OpenAIInstrumentor().instrument()
+        logger.debug("Instrumenting OpenAI client...")
+        instrumentor = OpenAIInstrumentor()
+        # Check if already instrumented to avoid double instrumentation
+        if not instrumentor.is_instrumented_by_opentelemetry:
+            instrumentor.instrument(tracer_provider=tracer_provider)
+            logger.debug("OpenAI instrumentation applied successfully")
+        else:
+            logger.debug("OpenAI already instrumented, skipping")
 
         _tracing_initialized = True
-        logging.info(f"Phoenix tracing initialized, sending to {endpoint}")
+        logger.info(f"Phoenix tracing initialized, sending to {endpoint}")
         return True
 
     except ImportError as e:
-        logging.warning(
+        logger.warning(
             f"Tracing dependencies not installed: {e}. "
             "Install with: pip install opentelemetry-sdk opentelemetry-exporter-otlp "
             "openinference-instrumentation-openai"
         )
         return False
     except Exception as e:
-        logging.error(f"Failed to initialize Phoenix tracing: {e}")
+        logger.error(f"Failed to initialize Phoenix tracing: {e}", exc_info=True)
         return False
 
 
@@ -85,6 +106,7 @@ def shutdown_tracing() -> None:
     global _tracing_initialized
 
     if not _tracing_initialized:
+        logger.debug("Tracing not initialized, nothing to shutdown")
         return
 
     try:
@@ -93,8 +115,15 @@ def shutdown_tracing() -> None:
         provider = trace.get_tracer_provider()
         if hasattr(provider, "shutdown"):
             provider.shutdown()
-            logging.info("Phoenix tracing shutdown complete")
+            logger.info("Phoenix tracing shutdown complete")
+        else:
+            logger.debug("Tracer provider does not have shutdown method")
     except Exception as e:
-        logging.error(f"Error shutting down tracing: {e}")
+        logger.error(f"Error shutting down tracing: {e}")
     finally:
         _tracing_initialized = False
+
+
+def is_tracing_initialized() -> bool:
+    """Check if tracing has been successfully initialized."""
+    return _tracing_initialized
