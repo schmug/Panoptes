@@ -63,3 +63,4 @@ general_settings:
   master_key: null  # Set via LITELLM_MASTER_KEY env var for auth
   drop_params: true  # Drop unsupported params instead of failing
   forward_client_api_key: true  # Forward the client's API key to providers
+  forward_client_headers_to_llm_api: true  # Forward all client headers including auth

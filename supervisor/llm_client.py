@@ -49,8 +49,8 @@ def get_api_key(api_key: Optional[str] = None) -> Optional[str]:
     """
     Get the API key for LLM calls.
 
-    When using LiteLLM, the API key can be any value (LiteLLM handles auth).
-    Otherwise, prefer OPENROUTER_API_KEY, then OPENAI_API_KEY.
+    When using LiteLLM with forward_client_api_key enabled, the actual API key
+    must be passed through so LiteLLM can forward it to the provider.
 
     Args:
         api_key: Explicitly provided API key (takes precedence).
@@ -58,18 +58,11 @@ def get_api_key(api_key: Optional[str] = None) -> Optional[str]:
     Returns:
         The API key to use.
     """
+    # Explicit API key always takes precedence
     if api_key:
         return api_key
 
-    # When using LiteLLM, we can use any API key as LiteLLM handles auth internally
-    if is_using_litellm():
-        # Return any available key, or a placeholder
-        return (
-            os.getenv("OPENROUTER_API_KEY")
-            or os.getenv("OPENAI_API_KEY")
-            or "litellm-internal"
-        )
-
+    # Fall back to environment variables
     return os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
 
 
