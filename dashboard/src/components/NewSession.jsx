@@ -132,8 +132,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-session-id">Resume Session ID (Optional)</label>
             <input
+              id="resume-session-id"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -184,8 +185,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
                 <div className="form-group">
-                <label>Duration (minutes)</label>
+                <label htmlFor="session-duration">Duration (minutes)</label>
                 <input
+                    id="session-duration"
                     type="number"
                     value={duration}
                     onChange={(e) => setDuration(parseInt(e.target.value))}
@@ -194,10 +196,11 @@ const NewSession = ({ onStart }) => {
                 </div>
 
                 <div className="form-group">
-                <label>Supervisor Model (Optional)</label>
+                <label htmlFor="supervisor-model">Supervisor Model (Optional)</label>
                 {availableModels.length > 0 && !showModelInput ? (
                   <div className="model-select-wrapper">
                     <select
+                      id="supervisor-model"
                       value={model}
                       onChange={(e) => {
                         if (e.target.value === '__custom__') {
@@ -221,6 +224,7 @@ const NewSession = ({ onStart }) => {
                 ) : (
                   <div className="model-input-wrapper">
                     <input
+                      id="supervisor-model"
                       type="text"
                       placeholder="e.g. o4-mini"
                       value={model}
@@ -303,8 +307,9 @@ const NewSession = ({ onStart }) => {
                     <div className="form-header">Working Hours</div>
                     <div className="form-row">
                         <div className="form-group">
-                            <label>Start Hour (0-23)</label>
+                            <label htmlFor="work-start-hour">Start Hour (0-23)</label>
                             <input
+                                id="work-start-hour"
                                 type="number"
                                 value={options.working_hours_start}
                                 onChange={(e) => setOptions({...options, working_hours_start: parseInt(e.target.value)})}
@@ -312,8 +317,9 @@ const NewSession = ({ onStart }) => {
                             />
                         </div>
                         <div className="form-group">
-                            <label>End Hour (0-23)</label>
+                            <label htmlFor="work-end-hour">End Hour (0-23)</label>
                             <input
+                                id="work-end-hour"
                                 type="number"
                                 value={options.working_hours_end}
                                 onChange={(e) => setOptions({...options, working_hours_end: parseInt(e.target.value)})}
@@ -321,8 +327,9 @@ const NewSession = ({ onStart }) => {
                             />
                         </div>
                         <div className="form-group">
-                            <label>Timezone</label>
+                            <label htmlFor="work-timezone">Timezone</label>
                             <input
+                                id="work-timezone"
                                 type="text"
                                 value={options.working_hours_timezone}
                                 onChange={(e) => setOptions({...options, working_hours_timezone: e.target.value})}
