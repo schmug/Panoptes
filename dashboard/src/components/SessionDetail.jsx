@@ -183,30 +183,33 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
 const NotesPanel = ({ sessionId }) => {
   const [notes, setNotes] = useState([]);
   const [newNote, setNewNote] = useState('');
+  const [error, setError] = useState(null);
 
   const fetchNotes = useCallback(async () => {
     try {
+      setError(null);
       const data = await api.getNotes(sessionId);
       setNotes(data.notes || []);
     } catch (err) {
       console.error("Failed to fetch notes", err);
+      setError("Failed to load notes");
     }
   }, [sessionId]);
 
   useEffect(() => {
-    // Use void to explicitly handle the promise without awaiting
-    // fetchNotes already has its own error handling via try/catch
-    void fetchNotes();
+    fetchNotes();
   }, [fetchNotes]);
 
   const handleAddNote = async () => {
     if (!newNote.trim()) return;
     try {
+        setError(null);
         await api.createNote(sessionId, newNote);
         setNewNote('');
-        fetchNotes();
+        await fetchNotes();
     } catch (err) {
         console.error("Failed to add note", err);
+        setError("Failed to add note");
     }
   };
 
@@ -216,13 +219,19 @@ const NotesPanel = ({ sessionId }) => {
         <FileText size={18} />
         <h3>Supervisor Notes</h3>
       </div>
+      {error && (
+        <div className="error-message">
+          {error}
+          <button className="btn-text" onClick={fetchNotes}>Retry</button>
+        </div>
+      )}
       <div className="notes-list card">
         {notes.map((note, i) => (
           <div key={i} className="note-item">
             <div className="note-content">{note.content}</div>
           </div>
         ))}
-        {notes.length === 0 && <div className="empty-state">No notes yet</div>}
+        {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
       </div>
       <div className="note-input">
         <textarea 
@@ -237,6 +246,8 @@ const NotesPanel = ({ sessionId }) => {
         .note-item { padding: 8px; background: rgba(255,255,255,0.03); border-radius: 4px; font-size: 0.85rem; }
         .note-input { display: flex; flex-direction: column; gap: 8px; }
         .note-input textarea { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; padding: 8px; font-size: 0.85rem; color: var(--text-primary); resize: vertical; min-height: 60px; }
+        .error-message { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; margin-bottom: 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; color: var(--error); font-size: 0.85rem; }
+        .error-message .btn-text { background: none; border: none; color: var(--error); font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
       `}</style>
     </div>
   );
@@ -476,14 +487,15 @@ const SessionDetail = ({ sessionId }) => {
       <style jsx>{`
         .session-detail { display: flex; flex-direction: column; gap: 2rem; }
         .detail-grid { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
-        .main-column { display: flex; flex-direction: column; gap: 2rem; }
-        .side-column { display: flex; flex-direction: column; gap: 2rem; }
+        .main-column { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
+        .side-column { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
         .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; }
         .section-header h3 { font-size: 1rem; font-weight: 600; }
-        .instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
         .todo-container { padding: 1rem; border-radius: var(--radius-md); max-height: 600px; overflow-y: auto; }
         .empty-state { padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border-color); border-radius: var(--radius-md); }
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; gap: 1rem; }
+        .info-row span:last-child { text-align: right; word-break: break-word; }
         .text-success { color: var(--success); }
         .text-warning { color: var(--warning); }
         .export-actions { padding: 1rem; }
@@ -492,6 +504,15 @@ const SessionDetail = ({ sessionId }) => {
         .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent-primary); }
         .btn-block { display: block; width: 100%; }
         .export-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center; }
+
+        @media (max-width: 1024px) {
+          .detail-grid { grid-template-columns: 1fr; }
+          .side-column { order: -1; }
+        }
+
+        @media (max-width: 768px) {
+          .instance-grid { grid-template-columns: 1fr; }
+        }
       `}</style>
     </div>
   );

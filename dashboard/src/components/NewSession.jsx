@@ -296,29 +296,35 @@ const NewSession = ({ onStart }) => {
         .setup-grid { display: grid; grid-template-columns: 320px 1fr; gap: 2rem; }
         .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; }
         .config-list { display: flex; flex-direction: column; gap: 4px; }
-        .config-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; color: var(--text-secondary); border: 1px solid transparent; text-align: left; background: none; cursor: pointer; }
+        .config-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; color: var(--text-secondary); border: 1px solid transparent; text-align: left; background: none; cursor: pointer; word-break: break-word; }
         .config-item:hover { background: rgba(255,255,255,0.05); }
         .config-item.selected { background: rgba(59, 130, 246, 0.1); border-color: var(--accent-primary); color: var(--accent-primary); }
         .section-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; }
-        
-        .options-panel { display: flex; flex-direction: column; gap: 1.5rem; }
-        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-        .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+        .options-panel { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
-        .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; }
+        .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; width: 100%; min-width: 0; }
         .hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
 
         .checkbox-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.5rem; }
         .checkbox-item { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; cursor: pointer; color: var(--text-secondary); }
-        .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); }
+        .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); flex-shrink: 0; }
 
         .advanced-options { padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid var(--border-color); }
         .form-header { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin: 1rem 0 0.5rem; text-transform: uppercase; }
 
         .start-btn { width: 100%; justify-content: center; padding: 0.75rem; font-size: 1rem; margin-top: 1rem; }
-        .config-preview { font-family: monospace; font-size: 0.8rem; max-height: 300px; overflow-y: auto; padding: 1rem; border: 1px solid var(--border-color); }
+        .config-preview { font-family: monospace; font-size: 0.8rem; max-height: 300px; overflow-y: auto; overflow-x: auto; padding: 1rem; border: 1px solid var(--border-color); }
+        .config-preview pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
         .preview-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
         .btn-text { background: none; border: none; cursor: pointer; padding: 0; }
+
+        @media (max-width: 768px) {
+          .setup-grid { grid-template-columns: 1fr; }
+          .form-row { grid-template-columns: 1fr; }
+        }
       `}</style>
     </div>
   );
