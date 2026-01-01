@@ -564,14 +564,15 @@ const SessionDetail = ({ sessionId }) => {
       <style jsx>{`
         .session-detail { display: flex; flex-direction: column; gap: 2rem; }
         .detail-grid { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
-        .main-column { display: flex; flex-direction: column; gap: 2rem; }
-        .side-column { display: flex; flex-direction: column; gap: 2rem; }
+        .main-column { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
+        .side-column { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
         .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; }
         .section-header h3 { font-size: 1rem; font-weight: 600; }
-        .instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
         .todo-container { padding: 1rem; border-radius: var(--radius-md); max-height: 600px; overflow-y: auto; }
         .empty-state { padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.9rem; border: 1px dashed var(--border-color); border-radius: var(--radius-md); }
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; gap: 1rem; }
+        .info-row span:last-child { text-align: right; word-break: break-word; }
         .text-success { color: var(--success); }
         .text-warning { color: var(--warning); }
         .export-actions { padding: 1rem; }
@@ -580,6 +581,15 @@ const SessionDetail = ({ sessionId }) => {
         .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent-primary); }
         .btn-block { display: block; width: 100%; }
         .export-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center; }
+
+        @media (max-width: 1024px) {
+          .detail-grid { grid-template-columns: 1fr; }
+          .side-column { order: -1; }
+        }
+
+        @media (max-width: 768px) {
+          .instance-grid { grid-template-columns: 1fr; }
+        }
       `}</style>
     </div>
   );
