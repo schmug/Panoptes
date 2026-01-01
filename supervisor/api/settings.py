@@ -33,6 +33,15 @@ class ApiKeySettings(BaseModel):
         default=None, description="OpenRouter API key"
     )
     anthropic_key: Optional[str] = Field(default=None, description="Anthropic API key")
+    litellm_key: Optional[str] = Field(
+        default=None, description="LiteLLM API key"
+    )
+    litellm_base_url: Optional[str] = Field(
+        default=None, description="LiteLLM gateway base URL"
+    )
+    sec_gemini_key: Optional[str] = Field(
+        default=None, description="Sec-Gemini API key"
+    )
     ollama_url: Optional[str] = Field(
         default="http://localhost:11434", description="Ollama server URL"
     )
@@ -42,8 +51,14 @@ class SessionDefaults(BaseModel):
     """Default settings for new sessions."""
 
     duration: int = Field(default=60, ge=5, le=1440, description="Duration in minutes")
+    supervisor_provider: Optional[str] = Field(
+        default=None, description="Default supervisor provider (litellm, openai, openrouter, ollama)"
+    )
     supervisor_model: Optional[str] = Field(
         default=None, description="Default supervisor model"
+    )
+    subagent_provider: Optional[str] = Field(
+        default=None, description="Default subagent provider (litellm, openai, openrouter, ollama)"
     )
     subagent_model: Optional[str] = Field(
         default=None, description="Default subagent model"
@@ -77,7 +92,13 @@ class SettingsStore:
     and stored in the settings directory.
     """
 
-    SENSITIVE_FIELDS = {"openai_key", "openrouter_key", "anthropic_key"}
+    SENSITIVE_FIELDS = {
+        "openai_key",
+        "openrouter_key",
+        "anthropic_key",
+        "litellm_key",
+        "sec_gemini_key",
+    }
 
     def __init__(self, settings_dir: Optional[Path] = None):
         """
@@ -259,6 +280,8 @@ class SettingsStore:
             "openai": settings.api_keys.openai_key,
             "openrouter": settings.api_keys.openrouter_key,
             "anthropic": settings.api_keys.anthropic_key,
+            "litellm": settings.api_keys.litellm_key,
+            "sec_gemini": settings.api_keys.sec_gemini_key,
         }
         return key_map.get(provider.lower())
 

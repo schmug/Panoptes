@@ -8,6 +8,11 @@ const NewSession = ({ onStart }) => {
   const [configContent, setConfigContent] = useState(null);
   const [duration, setDuration] = useState(60);
   const [model, setModel] = useState('');
+  const [providerOverrides, setProviderOverrides] = useState({
+    supervisor_provider: '',
+    subagent_provider: '',
+    subagent_model: ''
+  });
   const [availableModels, setAvailableModels] = useState([]);
   const [resumeId, setResumeId] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -43,8 +48,30 @@ const NewSession = ({ onStart }) => {
       .then(settings => {
         const hasKey = settings.api_keys.has_openai_key ||
                        settings.api_keys.has_openrouter_key ||
-                       settings.api_keys.has_anthropic_key;
+                       settings.api_keys.has_anthropic_key ||
+                       settings.api_keys.has_litellm_key ||
+                       !!settings.api_keys.litellm_base_url;
         setKeysConfigured(hasKey);
+
+        if (settings.session_defaults) {
+          if (settings.session_defaults.duration) {
+            setDuration(settings.session_defaults.duration);
+          }
+          setModel(settings.session_defaults.supervisor_model || '');
+          setProviderOverrides({
+            supervisor_provider: settings.session_defaults.supervisor_provider || '',
+            subagent_provider: settings.session_defaults.subagent_provider || '',
+            subagent_model: settings.session_defaults.subagent_model || ''
+          });
+          setOptions(prev => ({
+            ...prev,
+            benchmark_mode: settings.session_defaults.benchmark_mode || false,
+            skip_todos: settings.session_defaults.skip_todos || false,
+            working_hours_start: settings.session_defaults.working_hours_start || 9,
+            working_hours_end: settings.session_defaults.working_hours_end || 17,
+            working_hours_timezone: settings.session_defaults.working_hours_timezone || 'US/Pacific'
+          }));
+        }
       })
       .catch(err => {
         console.error("Failed to load settings", err);
@@ -102,6 +129,9 @@ const NewSession = ({ onStart }) => {
         config: configContent || undefined,
         duration,
         model: model || undefined,
+        supervisor_provider: providerOverrides.supervisor_provider || undefined,
+        subagent_provider: providerOverrides.subagent_provider || undefined,
+        subagent_model: providerOverrides.subagent_model || undefined,
         resume_id: resumeId || undefined,
         ...options
       });
@@ -284,6 +314,49 @@ const NewSession = ({ onStart }) => {
                     )}
                 </div>
                 </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label>Supervisor Provider (Optional)</label>
+                <select
+                  value={providerOverrides.supervisor_provider}
+                  onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
+                >
+                  <option value="">Default (Settings)</option>
+                  <option value="litellm">LiteLLM</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="ollama">Ollama</option>
+                </select>
+                <span className="hint">Overrides the default provider for this session.</span>
+              </div>
+
+              <div className="form-group">
+                <label>Subagent Provider (Optional)</label>
+                <select
+                  value={providerOverrides.subagent_provider}
+                  onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
+                >
+                  <option value="">Match Supervisor</option>
+                  <option value="litellm">LiteLLM</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="ollama">Ollama</option>
+                </select>
+                <span className="hint">Controls which provider Codex subagents use.</span>
+              </div>
+
+              <div className="form-group">
+                <label>Subagent Model (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Default (Settings)"
+                  value={providerOverrides.subagent_model}
+                  onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_model: e.target.value })}
+                />
+                <span className="hint">Overrides the subagent model for this session.</span>
+              </div>
             </div>
 
             <div className="checkbox-group">

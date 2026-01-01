@@ -6,15 +6,21 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
   const [keys, setKeys] = useState({
     openai_key: '',
     openrouter_key: '',
-    anthropic_key: ''
+    anthropic_key: '',
+    litellm_key: '',
+    sec_gemini_key: ''
   });
   const [serverStatus, setServerStatus] = useState({
     has_openai_key: false,
     has_openrouter_key: false,
     has_anthropic_key: false,
+    has_litellm_key: false,
+    has_sec_gemini_key: false,
     openai_key_masked: null,
     openrouter_key_masked: null,
-    anthropic_key_masked: null
+    anthropic_key_masked: null,
+    litellm_key_masked: null,
+    sec_gemini_key_masked: null
   });
   const [testResults, setTestResults] = useState({});
   const [testing, setTesting] = useState({});
@@ -35,15 +41,21 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         has_openai_key: settings.api_keys.has_openai_key,
         has_openrouter_key: settings.api_keys.has_openrouter_key,
         has_anthropic_key: settings.api_keys.has_anthropic_key,
+        has_litellm_key: settings.api_keys.has_litellm_key,
+        has_sec_gemini_key: settings.api_keys.has_sec_gemini_key,
         openai_key_masked: settings.api_keys.openai_key,
         openrouter_key_masked: settings.api_keys.openrouter_key,
-        anthropic_key_masked: settings.api_keys.anthropic_key
+        anthropic_key_masked: settings.api_keys.anthropic_key,
+        litellm_key_masked: settings.api_keys.litellm_key,
+        sec_gemini_key_masked: settings.api_keys.sec_gemini_key
       });
       // Reset input fields (user needs to enter new keys to update)
       setKeys({
         openai_key: '',
         openrouter_key: '',
-        anthropic_key: ''
+        anthropic_key: '',
+        litellm_key: '',
+        sec_gemini_key: ''
       });
       setTestResults({});
     } catch (err) {
@@ -102,6 +114,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
       if (keys.anthropic_key.trim()) {
         apiKeysUpdate.anthropic_key = keys.anthropic_key.trim();
       }
+      if (keys.litellm_key.trim()) {
+        apiKeysUpdate.litellm_key = keys.litellm_key.trim();
+      }
+      if (keys.sec_gemini_key.trim()) {
+        apiKeysUpdate.sec_gemini_key = keys.sec_gemini_key.trim();
+      }
 
       // Only update if there are changes
       if (Object.keys(apiKeysUpdate).length > 0) {
@@ -149,7 +167,8 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     );
   };
 
-  const renderTestButton = (provider, key) => {
+  const renderTestButton = (provider, key, supportsTest = true) => {
+    if (!supportsTest) return null;
     const result = testResults[provider];
     const isTesting = testing[provider];
 
@@ -186,8 +205,17 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const hasAnyKey = serverStatus.has_openai_key || serverStatus.has_openrouter_key || serverStatus.has_anthropic_key;
-  const hasNewKeys = keys.openai_key.trim() || keys.openrouter_key.trim() || keys.anthropic_key.trim();
+  const hasAnyKey =
+    serverStatus.has_openai_key ||
+    serverStatus.has_openrouter_key ||
+    serverStatus.has_anthropic_key ||
+    serverStatus.has_litellm_key;
+  const hasNewKeys =
+    keys.openai_key.trim() ||
+    keys.openrouter_key.trim() ||
+    keys.anthropic_key.trim() ||
+    keys.litellm_key.trim() ||
+    keys.sec_gemini_key.trim();
 
   return (
     <div className="modal-overlay">
@@ -251,6 +279,21 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
+                <label>LiteLLM API Key</label>
+                {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
+                <div className="input-with-button">
+                  <input
+                    type="password"
+                    placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
+                    value={keys.litellm_key}
+                    onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
+                  />
+                  {renderTestButton('litellm', keys.litellm_key, false)}
+                </div>
+                <span className="hint">Used for LiteLLM gateway access when configured.</span>
+              </div>
+
+              <div className="form-group">
                 <label>Anthropic API Key</label>
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
@@ -262,6 +305,21 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                   />
                   {renderTestButton('anthropic', keys.anthropic_key)}
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label>Sec-Gemini API Key</label>
+                {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
+                <div className="input-with-button">
+                  <input
+                    type="password"
+                    placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
+                    value={keys.sec_gemini_key}
+                    onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
+                  />
+                  {renderTestButton('sec_gemini', keys.sec_gemini_key, false)}
+                </div>
+                <span className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
               </div>
 
               {!hasAnyKey && !hasNewKeys && (
