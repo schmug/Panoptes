@@ -1,3 +1,6 @@
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
@@ -11,9 +14,30 @@ import yaml
 from .registry import registry
 from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
+from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
+
+logger = logging.getLogger(__name__)
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Handle application startup and shutdown."""
+    # Startup: Initialize Phoenix tracing before any OpenAI clients are created
+    if init_tracing():
+        logger.info("Phoenix tracing enabled for API server")
+    else:
+        logger.info("Phoenix tracing not enabled (set PHOENIX_ENABLED=true to enable)")
+
+    yield
+
+    # Shutdown: Clean up tracing
+    if is_tracing_initialized():
+        shutdown_tracing()
+        logger.info("Phoenix tracing shutdown complete")
+
 
 app = FastAPI(
     title="Panoptes API",
@@ -22,6 +46,7 @@ app = FastAPI(
     version="0.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -798,6 +823,24 @@ async def delete_config(path: str):
         return {"status": "deleted"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Health & Status ---
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Health check endpoint with tracing status."""
+    from ..tracing import get_collector_endpoint, is_tracing_enabled
+
+    return {
+        "status": "healthy",
+        "tracing": {
+            "enabled": is_tracing_enabled(),
+            "initialized": is_tracing_initialized(),
+            "endpoint": get_collector_endpoint() if is_tracing_enabled() else None,
+        },
+    }
 
 
 if __name__ == "__main__":
