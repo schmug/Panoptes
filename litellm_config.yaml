@@ -40,10 +40,10 @@ model_list:
   # OpenRouter Passthrough - supports ANY OpenRouter model
   # Use model names like: openrouter/xiaomi/mimo-v2-flash:free
   # or: openrouter/anthropic/claude-sonnet-4
-  # Note: Uses forwarded client API key (forward_client_api_key: true)
   - model_name: openrouter/*
     litellm_params:
       model: openrouter/*
+      api_key: os.environ/OPENROUTER_API_KEY
 
   # Azure OpenAI (optional - requires AZURE_API_KEY and AZURE_API_BASE)
   # - model_name: azure/gpt-4o

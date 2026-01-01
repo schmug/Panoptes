@@ -16,6 +16,9 @@ class TaskRouter:
         api_key: str = None,
         use_openrouter: bool = False,
     ):
+        # Track explicit key for LiteLLM bypass
+        self._explicit_api_key = api_key
+
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
         self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
@@ -35,8 +38,10 @@ class TaskRouter:
         else:
             self.router_model = router_model
 
-        # Set up client (routes through LiteLLM if configured)
-        base_url = get_llm_base_url(self.use_openrouter)
+        # Set up client (routes through LiteLLM if configured, unless explicit key)
+        base_url = get_llm_base_url(
+            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        )
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
 
         # Custom specialist agents
