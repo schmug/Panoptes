@@ -227,3 +227,26 @@ export async function downloadSarif(sessionId) {
     }
   }
 }
+
+// --- Ollama ---
+
+export async function getOllamaStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/status`);
+    await checkResponse(res, 'Get Ollama status');
+    return res.json();
+  } catch (err) {
+    // Return unavailable status on error (API might not be reachable)
+    return { available: false, base_url: '', models: [], error: err.message };
+  }
+}
+
+export async function getOllamaModels() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/models`);
+    await checkResponse(res, 'Get Ollama models');
+    return res.json();
+  } catch (err) {
+    return { models: [], error: err.message };
+  }
+}

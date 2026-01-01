@@ -146,14 +146,18 @@ TRIAGE SYSTEM (optional, for vulnerabilities)
 Required:
 - `OPENROUTER_API_KEY` or `OPENAI_API_KEY` - LLM API access
 - `OPENAI_API_KEY` - Also required for `web_search` tool (even with OpenRouter)
-- `SUBAGENT_MODEL` - Model for Codex instances (e.g., `anthropic/claude-sonnet-4`)
+- `SUBAGENT_MODEL` - Model for Codex instances (e.g., `anthropic/claude-sonnet-4` or `ollama/codellama`)
 
 Optional model overrides:
 - `SUPERVISOR_MODEL`, `SUMMARIZATION_MODEL`, `ROUTER_MODEL`
 - `TODO_GENERATOR_OPENROUTER_MODEL`, `PROMPT_GENERATOR_MODEL`
 - `OPENROUTER_AVAILABLE_MODELS` - For model switching during continuation
 
-**Format requirement**: Model IDs must match your API key. If using OpenRouter, use `provider/model` format (e.g., `openai/o4-mini`). If using OpenAI only, use direct model names (e.g., `o4-mini`).
+Ollama (local models):
+- `OLLAMA_BASE_URL` - Ollama API endpoint (default: `http://localhost:11434`)
+- Use `ollama/` prefix for models (e.g., `ollama/llama3.2`, `ollama/codellama`)
+
+**Format requirement**: Model IDs must match your API key. If using OpenRouter, use `provider/model` format (e.g., `openai/o4-mini`). If using OpenAI only, use direct model names (e.g., `o4-mini`). If using Ollama, use `ollama/model` format.
 
 ## Configuration Files
 
