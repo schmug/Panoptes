@@ -120,6 +120,18 @@ export async function stopSession(id) {
   return res.json();
 }
 
+export async function pauseSession(id) {
+  const res = await fetch(`${API_BASE}/sessions/${id}/pause`, { method: 'POST' });
+  await checkResponse(res, 'Pause session');
+  return res.json();
+}
+
+export async function resumeSession(id) {
+  const res = await fetch(`${API_BASE}/sessions/${id}/resume`, { method: 'POST' });
+  await checkResponse(res, 'Resume session');
+  return res.json();
+}
+
 export async function listConfigs() {
   const res = await fetch(`${API_BASE}/configs`);
   await checkResponse(res, 'List configs');
