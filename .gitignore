@@ -93,3 +93,6 @@ __pycache__/
 .coverage
 .pytest_cache/
 htmlcov/
+
+# research
+research/
