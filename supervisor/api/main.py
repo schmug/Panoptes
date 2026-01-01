@@ -91,6 +91,9 @@ class SessionCreate(BaseModel):
     config: Optional[Dict[str, Any]] = None
     duration: int = 60
     model: Optional[str] = None
+    supervisor_provider: Optional[str] = None
+    subagent_model: Optional[str] = None
+    subagent_provider: Optional[str] = None
     skip_todos: bool = False
     benchmark_mode: bool = False
     use_prompt_generation: bool = False
@@ -107,6 +110,8 @@ class SessionCreate(BaseModel):
     # API Keys
     openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
+    sec_gemini_key: Optional[str] = None
+    litellm_key: Optional[str] = None
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -123,6 +128,9 @@ async def start_session(data: SessionCreate):
             config=data.config,
             duration=data.duration,
             model=data.model,
+            supervisor_provider=data.supervisor_provider,
+            subagent_model=data.subagent_model,
+            subagent_provider=data.subagent_provider,
             skip_todos=data.skip_todos,
             benchmark_mode=data.benchmark_mode,
             use_prompt_generation=data.use_prompt_generation,
@@ -135,6 +143,8 @@ async def start_session(data: SessionCreate):
             working_hours_timezone=data.working_hours_timezone,
             openai_key=data.openai_key,
             openrouter_key=data.openrouter_key,
+            sec_gemini_key=data.sec_gemini_key,
+            litellm_key=data.litellm_key,
         )
         return {"session_id": session_id}
     except Exception as e:
@@ -1018,7 +1028,12 @@ async def get_ollama_status():
     Returns the status of the Ollama service and a list of locally
     available models that can be used with the ollama/ prefix.
     """
-    base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    settings = settings_store.load()
+    base_url = (
+        settings.api_keys.ollama_url
+        or os.getenv("OLLAMA_BASE_URL")
+        or "http://localhost:11434"
+    )
 
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
@@ -1124,11 +1139,20 @@ async def get_settings() -> SettingsResponse:
         "openai_key": mask_api_key(settings.api_keys.openai_key),
         "openrouter_key": mask_api_key(settings.api_keys.openrouter_key),
         "anthropic_key": mask_api_key(settings.api_keys.anthropic_key),
+        "litellm_key": mask_api_key(settings.api_keys.litellm_key),
+        "litellm_base_url": settings.api_keys.litellm_base_url,
+        "sec_gemini_key": mask_api_key(settings.api_keys.sec_gemini_key),
+        "sec_gemini_base_url": settings.api_keys.sec_gemini_base_url,
+        "sec_gemini_websockets_url": settings.api_keys.sec_gemini_websockets_url,
+        "sec_gemini_model": settings.api_keys.sec_gemini_model,
+        "sec_gemini_enabled": settings.api_keys.sec_gemini_enabled,
         "ollama_url": settings.api_keys.ollama_url,
         # Boolean flags for UI to know if keys are configured
         "has_openai_key": bool(settings.api_keys.openai_key),
         "has_openrouter_key": bool(settings.api_keys.openrouter_key),
         "has_anthropic_key": bool(settings.api_keys.anthropic_key),
+        "has_litellm_key": bool(settings.api_keys.litellm_key),
+        "has_sec_gemini_key": bool(settings.api_keys.sec_gemini_key),
     }
 
     return SettingsResponse(
@@ -1154,6 +1178,8 @@ async def update_settings(data: SettingsUpdate) -> SettingsResponse:
         for key, value in updates.items():
             if value is not None:
                 current[key] = value
+            elif key not in settings_store.SENSITIVE_FIELDS:
+                current[key] = None
         settings.api_keys = ApiKeySettings.model_validate(current)
 
     if data.session_defaults:
@@ -1176,9 +1202,9 @@ async def delete_api_key(provider: str):
     """
     Delete a specific API key.
 
-    Valid providers: openai, openrouter, anthropic
+    Valid providers: openai, openrouter, anthropic, sec_gemini
     """
-    valid_providers = ["openai", "openrouter", "anthropic"]
+    valid_providers = ["openai", "openrouter", "anthropic", "litellm", "sec_gemini"]
     if provider.lower() not in valid_providers:
         raise HTTPException(
             status_code=400,
@@ -1401,9 +1427,10 @@ async def get_litellm_models():
     import httpx
 
     models: list[dict[str, Any]] = []
+    settings = settings_store.load()
 
     # Try LiteLLM first
-    litellm_url = os.getenv("LITELLM_BASE_URL")
+    litellm_url = settings.api_keys.litellm_base_url or os.getenv("LITELLM_BASE_URL")
     if litellm_url:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
@@ -1429,8 +1456,6 @@ async def get_litellm_models():
             logger.warning(f"Failed to fetch LiteLLM models: {e}")
 
     # Fall back to provider-specific models
-    settings = settings_store.load()
-
     # OpenAI models
     if settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY"):
         openai_models = [

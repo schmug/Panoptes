@@ -126,6 +126,56 @@ class SupervisorTools:
             {
                 "type": "function",
                 "function": {
+                    "name": "spawn_sec_gemini",
+                    "description": "Spawn a new Sec-Gemini session for threat intelligence or security analysis",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "instance_id": {
+                                "type": "string",
+                                "description": "Unique identifier for this Sec-Gemini session",
+                            },
+                            "task_description": {
+                                "type": "string",
+                                "description": "Task for Sec-Gemini to analyze",
+                            },
+                            "duration_minutes": {
+                                "type": "number",
+                                "description": "Max runtime for this session (optional, default: 60)",
+                            },
+                            "model": {
+                                "type": "string",
+                                "description": "Sec-Gemini model ID override (optional)",
+                            },
+                            "log_sqlite_path": {
+                                "type": "string",
+                                "description": "Optional SQLite log store path for log reasoning",
+                            },
+                            "log_sample_size": {
+                                "type": "number",
+                                "description": "Number of log records to sample when building log tools (default: 2)",
+                            },
+                            "allow_followup": {
+                                "type": "boolean",
+                                "description": "Keep session open for followups after the initial response",
+                            },
+                            "attachments": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Optional file paths to attach to the Sec-Gemini session",
+                            },
+                            "agents_config": {
+                                "type": "object",
+                                "description": "Optional Sec-Gemini agents_config override",
+                            },
+                        },
+                        "required": ["instance_id", "task_description"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
                     "name": "terminate_instance",
                     "description": "Terminate a specific codex instance",
                     "parameters": {
@@ -478,6 +528,8 @@ class SupervisorTools:
         try:
             if tool_name == "spawn_codex":
                 return await self._spawn_codex(arguments)
+            elif tool_name == "spawn_sec_gemini":
+                return await self._spawn_sec_gemini(arguments)
             elif tool_name == "terminate_instance":
                 return await self._terminate_instance(arguments)
             elif tool_name == "send_followup":
@@ -546,6 +598,44 @@ class SupervisorTools:
         else:
             return f"❌ Failed to spawn instance '{instance_id}'"
 
+    async def _spawn_sec_gemini(self, args: Dict[str, Any]) -> str:
+        """Spawn a new Sec-Gemini session."""
+        instance_id = args.get("instance_id")
+        task_description = args.get("task_description")
+
+        if not instance_id:
+            return "❌ Error: instance_id is required for spawn_sec_gemini"
+        if not task_description:
+            return "❌ Error: task_description is required for spawn_sec_gemini"
+
+        workspace_dir = instance_id
+        duration_minutes = args.get("duration_minutes", 60)
+        model = args.get("model")
+        log_sqlite_path = args.get("log_sqlite_path")
+        log_sample_size = args.get("log_sample_size", 2)
+        if log_sample_size is None:
+            log_sample_size = 2
+        allow_followup = args.get("allow_followup", True)
+        attachments = args.get("attachments")
+        agents_config = args.get("agents_config")
+
+        success, message = await self.instance_manager.spawn_sec_gemini_instance(
+            instance_id,
+            task_description,
+            workspace_dir,
+            duration_minutes,
+            model=model,
+            log_sqlite_path=log_sqlite_path,
+            log_sample_size=log_sample_size,
+            allow_followup=allow_followup,
+            attachments=attachments,
+            agents_config=agents_config,
+        )
+
+        if success:
+            return f"✅ {message}"
+        return f"❌ {message}"
+
     async def _terminate_instance(self, args: Dict[str, Any]) -> str:
         """Terminate a codex instance."""
         instance_id = args.get("instance_id")
@@ -586,7 +676,13 @@ class SupervisorTools:
 
         result = "Active instances:\n"
         for instance_id, info in instances.items():
-            result += f"- {instance_id}: {info['status']} (task: {info['task']}, started: {info['started_at']})\n"
+            task = info.get("task") or info.get("task_description") or "unknown"
+            provider = info.get("provider")
+            provider_note = f", provider: {provider}" if provider else ""
+            result += (
+                f"- {instance_id}: {info['status']} (task: {task}, "
+                f"started: {info['started_at']}{provider_note})\n"
+            )
 
         return result.strip()
 
@@ -1043,8 +1139,11 @@ class SupervisorTools:
             return f"❌ Instance {instance_id} not found"
 
         instance = self.instance_manager.instances[instance_id]
-        if instance["status"] != "running":
-            return f"❌ Instance {instance_id} is not running (status: {instance['status']})"
+        if instance["status"] not in {"running", "waiting_for_followup"}:
+            return (
+                f"❌ Instance {instance_id} is not running "
+                f"(status: {instance['status']})"
+            )
 
         instance_log_dir = instance["log_dir"]
         status_file = instance_log_dir / "status.json"
@@ -1099,14 +1198,20 @@ class SupervisorTools:
                         return f"⏰ Timeout waiting for instance {instance_id} after {timeout_minutes} minutes. Last response: '{last_response}'. Use read_instance_logs to check progress or terminate_instance if stuck."
 
                     # Check if instance completed/failed
-                    process = instance["process"]
-                    if process.returncode is not None:
-                        if process.returncode == 0:
-                            instance["status"] = "completed"
-                            return f"✅ Instance {instance_id} completed while waiting"
-                        else:
-                            instance["status"] = "failed"
-                            return f"❌ Instance {instance_id} failed while waiting (exit code: {process.returncode})"
+                    process = instance.get("process")
+                    if process is not None and hasattr(process, "returncode"):
+                        if process.returncode is not None:
+                            if process.returncode == 0:
+                                instance["status"] = "completed"
+                                return (
+                                    f"✅ Instance {instance_id} completed while waiting"
+                                )
+                            else:
+                                instance["status"] = "failed"
+                                return (
+                                    f"❌ Instance {instance_id} failed while waiting "
+                                    f"(exit code: {process.returncode})"
+                                )
 
                     # Check status file
                     if status_file.exists():

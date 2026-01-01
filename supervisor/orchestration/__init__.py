@@ -4,9 +4,18 @@
 from .orchestrator import SupervisorOrchestrator
 
 from .instance_manager import InstanceManager
+from .sec_gemini_manager import SecGeminiInstanceManager
+from .hybrid_instance_manager import HybridInstanceManager
 
 from .log_reader import LogReader
 
 from .router import TaskRouter
 
-__all__ = ["InstanceManager", "LogReader", "SupervisorOrchestrator", "TaskRouter"]
+__all__ = [
+    "InstanceManager",
+    "SecGeminiInstanceManager",
+    "HybridInstanceManager",
+    "LogReader",
+    "SupervisorOrchestrator",
+    "TaskRouter",
+]

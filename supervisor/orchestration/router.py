@@ -2,9 +2,8 @@
 import json
 import logging
 import os
-from typing import Dict, Any
-from openai import AsyncOpenAI
-from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from typing import Dict, Any, Optional
+from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
 class TaskRouter:
@@ -15,13 +14,18 @@ class TaskRouter:
         router_model: str = None,
         api_key: str = None,
         use_openrouter: bool = False,
+        provider: str = None,
+        base_url: str = None,
+        sec_gemini_enabled: Optional[bool] = None,
     ):
         # Track explicit key for LiteLLM bypass
         self._explicit_api_key = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
+        self.use_openrouter = should_use_openrouter(
+            use_openrouter, self.api_key, provider=provider
+        )
 
         # Use environment variable or default model
         if router_model is None:
@@ -38,11 +42,15 @@ class TaskRouter:
         else:
             self.router_model = router_model
 
-        # Set up client (routes through LiteLLM if configured, unless explicit key)
-        base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        # Set up client (routes through LiteLLM if configured)
+        self.client, self.use_openrouter = create_llm_client(
+            api_key=self.api_key,
+            use_openrouter=self.use_openrouter,
+            provider=provider,
+            base_url_override=base_url,
         )
-        self.client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
+
+        self.sec_gemini_enabled = sec_gemini_enabled
 
         # Custom specialist agents
         self.specialists = [
@@ -55,6 +63,16 @@ class TaskRouter:
             "web",
             "windows-privesc",
         ]
+        if self._sec_gemini_enabled():
+            self.specialists.append("sec-gemini")
+
+    def _sec_gemini_enabled(self) -> bool:
+        if self.sec_gemini_enabled is not None:
+            return self.sec_gemini_enabled
+        value = os.getenv("SEC_GEMINI_ENABLED", "")
+        if value.strip().lower() not in {"1", "true", "yes", "on"}:
+            return False
+        return bool(os.getenv("SEC_GEMINI_API_KEY"))
 
     async def route_task(self, task_description: str) -> Dict[str, Any]:
         """Route a task to the appropriate specialist instance."""

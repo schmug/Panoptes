@@ -116,6 +116,16 @@ When using Ollama models, prefix model names with `ollama/` (e.g., `ollama/llama
 | `TODO_GENERATOR_OPENAI_MODEL` | N/A | `gpt-5` | TODO generation via OpenAI |
 | `PROMPT_GENERATOR_MODEL` | `anthropic/claude-opus-4.1` | `gpt-5` | Custom system prompt generation |
 
+### Sec-Gemini Variables (Optional)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SEC_GEMINI_ENABLED` | `false` | Feature flag to enable Sec-Gemini sessions |
+| `SEC_GEMINI_API_KEY` | - | Sec-Gemini API key |
+| `SEC_GEMINI_MODEL` | `sec-gemini-v1` | Default Sec-Gemini model ID |
+| `SEC_GEMINI_BASE_URL` | - | Optional custom Sec-Gemini API base URL |
+| `SEC_GEMINI_WEBSOCKETS_URL` | - | Optional custom Sec-Gemini websockets URL |
+
 ### Model Switching Variables
 
 | Variable | Default | Description |

@@ -12,9 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List
 import aiofiles
-from openai import AsyncOpenAI
 
-from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
+from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 from .prompts.system_prompt import get_triage_system_prompt
 from .prompts.initial_review_prompt import get_initial_review_prompt
 from .prompts.validation_prompt import get_validation_prompt
@@ -37,6 +36,12 @@ class TriagerInstance:
         supervisor_model: str = "o3",
         api_key: str = None,
         codex_binary: str = "./target/release/codex",
+        provider: str = None,
+        base_url: str = None,
+        subagent_provider: str = None,
+        subagent_model: str = None,
+        subagent_api_key: str = None,
+        subagent_base_url: str = None,
     ):
         self.triager_id = triager_id
         self.session_dir = session_dir
@@ -57,19 +62,30 @@ class TriagerInstance:
         self.feedback_file = session_dir / "supervisor_feedback.txt"
 
         # Initialize instance management (limited to 1 instance)
-        self.instance_manager = InstanceManager(session_dir, codex_binary)
+        self.instance_manager = InstanceManager(
+            session_dir,
+            codex_binary,
+            subagent_provider=subagent_provider,
+            subagent_model=subagent_model,
+            subagent_api_key=subagent_api_key,
+            subagent_base_url=subagent_base_url,
+        )
         self.log_reader = LogReader(session_dir, self.instance_manager)
         self.max_instances = 1
         self.spawned_instances = 0
 
-        # Initialize OpenAI client (routes through LiteLLM if configured, unless explicit key)
+        # Initialize OpenAI client (routes through LiteLLM if configured)
         self._explicit_api_key = api_key
         resolved_api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(None, resolved_api_key)
-        base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        self.use_openrouter = should_use_openrouter(
+            None, resolved_api_key, provider=provider
         )
-        self.client = AsyncOpenAI(api_key=resolved_api_key, base_url=base_url)
+        self.client, self.use_openrouter = create_llm_client(
+            api_key=resolved_api_key,
+            use_openrouter=self.use_openrouter,
+            provider=provider,
+            base_url_override=base_url,
+        )
 
         # Initialize triage tools with instance management
         self.triage_tools = TriageTools(
@@ -404,12 +420,24 @@ class TriageManager:
         supervisor_model: str = "o3",
         api_key: str = None,
         codex_binary: str = "./target/release/codex",
+        provider: str = None,
+        base_url: str = None,
+        subagent_provider: str = None,
+        subagent_model: str = None,
+        subagent_api_key: str = None,
+        subagent_base_url: str = None,
     ):
         self.session_dir = session_dir
         self.task_config = task_config
         self.supervisor_model = supervisor_model
         self.api_key = api_key
         self.codex_binary = codex_binary
+        self.provider = provider
+        self.base_url = base_url
+        self.subagent_provider = subagent_provider
+        self.subagent_model = subagent_model
+        self.subagent_api_key = subagent_api_key
+        self.subagent_base_url = subagent_base_url
 
         # Create triage instances directory
         self.triage_instances_dir = session_dir / "triage_instances"
@@ -444,6 +472,12 @@ class TriageManager:
                 supervisor_model=self.supervisor_model,
                 api_key=self.api_key,
                 codex_binary=self.codex_binary,
+                provider=self.provider,
+                base_url=self.base_url,
+                subagent_provider=self.subagent_provider,
+                subagent_model=self.subagent_model,
+                subagent_api_key=self.subagent_api_key,
+                subagent_base_url=self.subagent_base_url,
             )
 
             # Store instance info

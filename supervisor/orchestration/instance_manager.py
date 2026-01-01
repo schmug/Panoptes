@@ -6,7 +6,7 @@ import os
 import signal
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 import aiofiles
 from .router import TaskRouter
@@ -23,6 +23,13 @@ class InstanceManager:
         use_prompt_generation: bool = False,
         api_key: str = None,
         use_openrouter: bool = False,
+        llm_provider: str = None,
+        llm_base_url: str = None,
+        subagent_model: str = None,
+        subagent_provider: str = None,
+        subagent_api_key: str = None,
+        subagent_base_url: str = None,
+        sec_gemini_enabled: Optional[bool] = None,
     ):
         self.session_dir = session_dir
         # Resolve codex_binary to absolute path to avoid issues when subprocess cwd changes
@@ -30,17 +37,53 @@ class InstanceManager:
         self.use_prompt_generation = use_prompt_generation
         self.api_key = api_key
         self.use_openrouter = use_openrouter
+        self.llm_provider = llm_provider
+        self.llm_base_url = llm_base_url
+        self.subagent_model = subagent_model
+        self.subagent_provider = subagent_provider
+        self.subagent_api_key = subagent_api_key
+        self.subagent_base_url = subagent_base_url
+        self.sec_gemini_enabled = sec_gemini_enabled
         self.instances: Dict[str, Dict[str, Any]] = {}
         # Lock for protecting instance status modifications
         self._status_lock = asyncio.Lock()
 
         # Initialize router and prompt generator with API credentials
-        self.router = TaskRouter(api_key=api_key, use_openrouter=use_openrouter)
+        self.router = TaskRouter(
+            api_key=api_key,
+            use_openrouter=use_openrouter,
+            provider=llm_provider,
+            base_url=llm_base_url,
+            sec_gemini_enabled=sec_gemini_enabled,
+        )
         self.prompt_generator = (
-            PromptGenerator(api_key=api_key, use_openrouter=use_openrouter)
+            PromptGenerator(
+                api_key=api_key,
+                use_openrouter=use_openrouter,
+                provider=llm_provider,
+                base_url=llm_base_url,
+            )
             if use_prompt_generation
             else None
         )
+
+    def _format_provider_override(
+        self, provider_id: str, name: str, base_url: str, env_key: Optional[str]
+    ) -> list[str]:
+        parts = [
+            f'name = "{name}"',
+            f'base_url = "{base_url}"',
+            'wire_api = "chat"',
+        ]
+        if env_key:
+            parts.append(f'env_key = "{env_key}"')
+        table = "{ " + ", ".join(parts) + " }"
+        return [
+            "-c",
+            f"model_providers.{provider_id}={table}",
+            "-c",
+            f'model_provider="{provider_id}"',
+        ]
 
     async def spawn_instance(
         self,
@@ -117,14 +160,52 @@ class InstanceManager:
 
         env = os.environ.copy()
 
-        # Pass API key to codex subprocess
-        if self.api_key:
-            if self.use_openrouter:
-                env["OPENROUTER_API_KEY"] = self.api_key
-            else:
-                env["OPENAI_API_KEY"] = self.api_key
+        # Pass API key to codex subprocess (subagent provider config)
+        provider = (
+            (self.subagent_provider or os.getenv("SUBAGENT_PROVIDER") or "")
+            .strip()
+            .lower()
+        )
+        subagent_key = self.subagent_api_key or self.api_key
+        subagent_model = self.subagent_model or os.getenv("SUBAGENT_MODEL")
+        subagent_base_url = self.subagent_base_url
 
-        subagent_model = os.getenv("SUBAGENT_MODEL")
+        if provider == "openrouter":
+            if subagent_key:
+                env["OPENROUTER_API_KEY"] = subagent_key
+            cmd.extend(
+                self._format_provider_override(
+                    "openrouter",
+                    "OpenRouter",
+                    "https://openrouter.ai/api/v1",
+                    "OPENROUTER_API_KEY" if subagent_key else None,
+                )
+            )
+        elif provider == "litellm":
+            litellm_base_url = subagent_base_url or os.getenv("LITELLM_BASE_URL") or ""
+            if subagent_key:
+                env["LITELLM_API_KEY"] = subagent_key
+            if litellm_base_url:
+                cmd.extend(
+                    self._format_provider_override(
+                        "litellm",
+                        "LiteLLM",
+                        litellm_base_url,
+                        "LITELLM_API_KEY" if subagent_key else None,
+                    )
+                )
+        elif provider == "ollama":
+            cmd.append("--oss")
+            oss_base_url = subagent_base_url or os.getenv("CODEX_OSS_BASE_URL")
+            if oss_base_url:
+                env["CODEX_OSS_BASE_URL"] = oss_base_url
+        else:
+            # Default to OpenAI provider (supports custom OPENAI_BASE_URL)
+            if subagent_key:
+                env["OPENAI_API_KEY"] = subagent_key
+            if subagent_base_url:
+                env["OPENAI_BASE_URL"] = subagent_base_url
+
         if subagent_model:
             cmd.extend(["--model", subagent_model])
 
@@ -148,6 +229,7 @@ class InstanceManager:
             )
 
             self.instances[instance_id] = {
+                "provider": "codex",
                 "process": process,
                 "task": task_description,
                 "workspace_dir": workspace_name,
@@ -155,6 +237,9 @@ class InstanceManager:
                 "duration_minutes": duration_minutes,
                 "log_dir": abs_workspace_path,
                 "status": "running",
+                "specialist": specialist,
+                "subagent_provider": provider or "openai",
+                "subagent_model": subagent_model,
             }
 
             logging.info(
@@ -236,6 +321,10 @@ class InstanceManager:
                         "status": info["status"],
                         "workspace_dir": info["workspace_dir"],
                         "duration_minutes": info.get("duration_minutes", 60),
+                        "provider": info.get("provider", "codex"),
+                        "specialist": info.get("specialist"),
+                        "subagent_provider": info.get("subagent_provider"),
+                        "subagent_model": info.get("subagent_model"),
                     }
 
         return active

@@ -58,6 +58,14 @@ class SupervisorPrompt:
 - **AVOID**: Vague tasks like "find vulnerabilities" or "test the website"
 - **AUTHENTICATION**: The instance will be started on the current jumpbox, you do not need to instruct it to access it first. If you anticipate that the instance will need external credentials, you should provide them, with the appropriate context for how to use them. 
 
+**`spawn_sec_gemini`** - Launch Sec-Gemini for threat intelligence and security reasoning:
+- **WHEN TO USE**: Threat actor identification, CVE impact analysis, OSV/Mandiant context, root cause mapping, MITRE ATT&CK alignment
+- **BEST PRACTICES**:
+  - Provide the exact CVE/CWE/IOC you want analyzed and the desired output
+  - If log reasoning is needed, provide the SQLite log store path via `log_sqlite_path`
+  - Use followups to refine or expand the analysis (e.g., "map findings to ATT&CK")
+- **AVOID**: Pure exploitation or hands-on testing tasks (use Codex for those)
+
 **`list_instances`** - Monitor your testing fleet:
 - **WHEN TO USE**: Regularly throughout session to track progress and resource usage
 - **BEST PRACTICES**: 
