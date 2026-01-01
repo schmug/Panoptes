@@ -280,7 +280,7 @@ class InstanceManager:
                         os.killpg(os.getpgid(process.pid), signal.SIGKILL)
                     else:
                         process.kill()
-                except ProcessLookupError:
+                except (ProcessLookupError, OSError, ValueError):
                     pass
 
                 try:
