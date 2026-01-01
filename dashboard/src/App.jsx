@@ -8,8 +8,10 @@ import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
 
-// Adaptive polling: start at 5s, back off to 30s if no changes, reset on activity
-const MIN_POLL_INTERVAL = 5000;
+// Adaptive polling: start at 10s, back off to 30s if no changes, reset on activity
+// Using 10s minimum to balance responsiveness with server load - a full WebSocket
+// implementation would be ideal for real-time updates (see issue #39)
+const MIN_POLL_INTERVAL = 10000;
 const MAX_POLL_INTERVAL = 30000;
 const BACKOFF_MULTIPLIER = 1.5;
 
