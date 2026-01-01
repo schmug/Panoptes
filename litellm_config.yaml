@@ -37,20 +37,12 @@ model_list:
       model: anthropic/claude-opus-4-20250514
       api_key: os.environ/ANTHROPIC_API_KEY
 
-  # OpenRouter Models (provider-prefixed for clarity)
-  - model_name: openrouter/claude-sonnet-4
+  # OpenRouter Passthrough - supports ANY OpenRouter model
+  # Use model names like: openrouter/xiaomi/mimo-v2-flash:free
+  # or: openrouter/anthropic/claude-sonnet-4
+  - model_name: openrouter/*
     litellm_params:
-      model: openrouter/anthropic/claude-sonnet-4
-      api_key: os.environ/OPENROUTER_API_KEY
-
-  - model_name: openrouter/gpt-4o
-    litellm_params:
-      model: openrouter/openai/gpt-4o
-      api_key: os.environ/OPENROUTER_API_KEY
-
-  - model_name: openrouter/gemini-2.5-pro
-    litellm_params:
-      model: openrouter/google/gemini-2.5-pro-preview-06-05
+      model: openrouter/*
       api_key: os.environ/OPENROUTER_API_KEY
 
   # Azure OpenAI (optional - requires AZURE_API_KEY and AZURE_API_BASE)
