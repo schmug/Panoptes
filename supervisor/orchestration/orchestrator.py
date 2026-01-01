@@ -304,19 +304,37 @@ class SupervisorOrchestrator:
 
     async def _create_continuation_summary(self) -> str:
         """Create a summary for continuation by truncating and summarizing conversation content."""
-        if len(self.conversation_history) <= 2:
+        if len(self.conversation_history) == 0:
             logging.warning(
-                f"⚠️ Short conversation history ({len(self.conversation_history)} messages) - "
-                "skipping summarization for continuation"
+                "⚠️ Empty conversation history - no context for continuation"
             )
-            return "No significant conversation history to summarize."
+            return "No conversation history available for summarization."
 
-        # Skip system + initial user messages
+        if len(self.conversation_history) <= 2:
+            # With only system + initial user messages, extract initial task context
+            logging.info(
+                f"ℹ️ Short conversation history ({len(self.conversation_history)} messages) - "
+                "extracting initial task context for continuation"
+            )
+            # Extract useful context from initial messages
+            initial_context_parts = []
+            for msg in self.conversation_history:
+                if msg.get("role") == "user":
+                    content = msg.get("content", "")
+                    # Truncate if too long, but preserve key info
+                    if len(content) > 2000:
+                        content = content[:2000] + "... [truncated]"
+                    initial_context_parts.append(f"Initial task context: {content}")
+            if initial_context_parts:
+                return "\n".join(initial_context_parts)
+            return "Session started but no significant progress was made before continuation."
+
+        # Skip system + initial user messages for summarization
         conversation_content = self.conversation_history[2:]
 
         if not conversation_content:
-            logging.warning("⚠️ No conversation content after skipping system messages")
-            return "No conversation content available for summarization."
+            logging.info("ℹ️ No conversation content after initial messages")
+            return "Session started but no significant progress was made before continuation."
 
         truncated_content = await self._truncate_to_token_limit(conversation_content)
 

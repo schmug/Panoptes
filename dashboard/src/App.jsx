@@ -86,8 +86,10 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
   );
 };
 
-// Adaptive polling: start at 5s, back off to 30s if no changes, reset on activity
-const MIN_POLL_INTERVAL = 5000;
+// Adaptive polling: start at 10s, back off to 30s if no changes, reset on activity
+// Using 10s minimum to balance responsiveness with server load - a full WebSocket
+// implementation would be ideal for real-time updates (see issue #39)
+const MIN_POLL_INTERVAL = 10000;
 const MAX_POLL_INTERVAL = 30000;
 const BACKOFF_MULTIPLIER = 1.5;
 
@@ -195,16 +197,16 @@ const App = () => {
     pollIntervalRef.current = MIN_POLL_INTERVAL;
   }, []);
 
-  if (loading) return <div className="loading">Loading Supervisor...</div>;
+  if (loading) return <div className="loading">Loading Panoptes...</div>;
 
   return (
     <div className="app-container">
       <aside className="sidebar glass">
         <div className="sidebar-header">
           <Terminal size={24} className="accent" />
-          <h1>Supervisor</h1>
+          <h1>Panoptes</h1>
         </div>
-        
+
         <nav className="sidebar-nav">
           <SidebarItem
             icon={Activity}
@@ -218,13 +220,13 @@ const App = () => {
             active={activeTab === 'configs'}
             onClick={() => { setSelectedSessionId(null); setActiveTab('configs'); }}
           />
-          <SidebarItem 
-            icon={Key} 
-            label="API Keys" 
-            active={showKeysModal} 
-            onClick={() => setShowKeysModal(true)} 
+          <SidebarItem
+            icon={Key}
+            label="API Keys"
+            active={showKeysModal}
+            onClick={() => setShowKeysModal(true)}
           />
-          
+
           <div className="sidebar-section">
             <span className="section-label">Active Sessions</span>
             {sessions.filter(s => s.status === 'active').map(s => (
@@ -330,7 +332,7 @@ const App = () => {
         <div className="content-area">
           <AnimatePresence mode="wait">
             {activeTab === 'dashboard' && !selectedSessionId && (
-              <motion.div 
+              <motion.div
                 key="dashboard"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -341,7 +343,7 @@ const App = () => {
             )}
 
             {selectedSessionId && (
-              <motion.div 
+              <motion.div
                 key="session"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -352,7 +354,7 @@ const App = () => {
             )}
 
             {activeTab === 'new_session' && (
-               <motion.div 
+               <motion.div
                 key="new_session"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -363,7 +365,7 @@ const App = () => {
             )}
 
             {activeTab === 'configs' && (
-               <motion.div 
+               <motion.div
                 key="configs"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -399,18 +401,21 @@ const App = () => {
         .app-container {
           display: flex;
           height: 100vh;
-          width: 100vw;
+          width: 100%;
+          max-width: 100%;
           overflow: hidden;
           background: var(--bg-primary);
         }
 
         .sidebar {
           width: 260px;
+          min-width: 260px;
           height: 100%;
           border-right: 1px solid var(--border-color);
           display: flex;
           flex-direction: column;
           z-index: 10;
+          flex-shrink: 0;
         }
 
         .sidebar-header {
@@ -480,54 +485,35 @@ const App = () => {
           flex-direction: column;
           height: 100%;
           overflow: hidden;
+          min-width: 0;
         }
 
         .main-header {
-          height: 64px;
+          min-height: 64px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 0 2rem;
+          padding: 0 1.5rem;
           border-bottom: 1px solid var(--border-color);
           z-index: 5;
+          gap: 1rem;
+          flex-wrap: wrap;
         }
 
         .main-header h2 {
           font-size: 1.1rem;
           font-weight: 600;
-        }
-
-        .content-area {
-          flex: 1;
-          padding: 2rem;
-          overflow-y: auto;
-        }
-
-        .btn {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 0.5rem 1rem;
-          border-radius: var(--radius-sm);
-          font-size: 0.9rem;
-          font-weight: 500;
-          transition: all 0.2s ease;
-        }
-
-        .btn-primary {
-          background: var(--accent-primary);
-          color: white;
-        }
-
-        .btn-primary:hover {
-          background: var(--accent-secondary);
-          box-shadow: 0 0 15px var(--accent-glow);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          min-width: 0;
         }
 
         .header-right {
           display: flex;
           align-items: center;
           gap: 1rem;
+          flex-shrink: 0;
         }
 
         .session-controls {
@@ -589,6 +575,35 @@ const App = () => {
           box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
         }
 
+        .content-area {
+          flex: 1;
+          padding: 1.5rem;
+          overflow-y: auto;
+          overflow-x: hidden;
+        }
+
+        .btn {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 0.5rem 1rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.9rem;
+          font-weight: 500;
+          transition: all 0.2s ease;
+          white-space: nowrap;
+        }
+
+        .btn-primary {
+          background: var(--accent-primary);
+          color: white;
+        }
+
+        .btn-primary:hover {
+          background: var(--accent-secondary);
+          box-shadow: 0 0 15px var(--accent-glow);
+        }
+
         .btn-secondary {
           background: var(--bg-tertiary);
           color: var(--text-primary);
@@ -608,7 +623,11 @@ const App = () => {
         }
 
         .btn-danger:hover {
-          background: #dc2626;
+          opacity: 0.9;
+        }
+
+        .mr-2 {
+          margin-right: 0.5rem;
         }
 
         @keyframes spin {
@@ -617,6 +636,55 @@ const App = () => {
         }
         .spin {
           animation: spin 1s linear infinite;
+        }
+
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+          .app-container {
+            flex-direction: column;
+          }
+
+          .sidebar {
+            width: 100%;
+            min-width: 100%;
+            height: auto;
+            max-height: 40vh;
+            border-right: none;
+            border-bottom: 1px solid var(--border-color);
+          }
+
+          .sidebar-header {
+            padding: 1rem 1.5rem;
+          }
+
+          .sidebar-nav {
+            padding: 0 0.75rem 0.75rem;
+          }
+
+          .sidebar-section {
+            margin-top: 1rem;
+          }
+
+          .main-header {
+            padding: 0.75rem 1rem;
+            min-height: auto;
+          }
+
+          .main-header h2 {
+            font-size: 1rem;
+          }
+
+          .content-area {
+            padding: 1rem;
+          }
+
+          .btn span {
+            display: none;
+          }
+
+          .btn {
+            padding: 0.5rem;
+          }
         }
       `}</style>
     </div>
