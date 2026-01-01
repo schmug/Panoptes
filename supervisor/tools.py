@@ -1048,7 +1048,10 @@ class SupervisorTools:
                     return f"✅ Completed todo item '{todo_item['description']}'"
 
                 elif action == "remove":
-                    parent_list.remove(todo_item)
+                    try:
+                        parent_list.remove(todo_item)
+                    except ValueError:
+                        return "❌ Todo item not found in parent list"
                     await self._save_todo_list(todos)
                     return f"✅ Removed todo item '{todo_item['description']}'"
 
