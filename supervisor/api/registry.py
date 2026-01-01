@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
 from ..cost_tracking import load_session_costs, format_cost
+from .settings import settings_store
 
 
 def setup_session_logging(
@@ -116,19 +117,19 @@ class SupervisorRegistry:
         )
         openai_key = openai_key if openai_key and openai_key.strip() else None
 
-        api_key = (
-            openrouter_key
-            or openai_key
-            or os.getenv("OPENROUTER_API_KEY")
-            or os.getenv("OPENAI_API_KEY")
+        # Get effective API key using priority: request > backend settings > env vars
+        api_key, use_openrouter = settings_store.get_effective_api_key(
+            openai_key=openai_key, openrouter_key=openrouter_key
         )
-        if not api_key or not api_key.strip():
+
+        if not api_key:
             raise ValueError(
-                "API key not found (provide in request or set environment variables)"
+                "API key not found (provide in request, configure in settings, "
+                "or set environment variables)"
             )
 
         if not model:
-            if openrouter_key or os.getenv("OPENROUTER_API_KEY"):
+            if use_openrouter:
                 model = "openai/o4-mini"
             else:
                 model = "o4-mini"
@@ -138,7 +139,6 @@ class SupervisorRegistry:
         if not skip_todos and not (resume_id and todo_file.exists()):
             try:
                 config_content = yaml.dump(config, default_flow_style=False)
-                use_openrouter = bool(openrouter_key or os.getenv("OPENROUTER_API_KEY"))
                 todo_generator = TodoGenerator(api_key, use_openrouter)
                 initial_todos = await todo_generator.generate_todos_from_config(
                     config_content
@@ -146,8 +146,6 @@ class SupervisorRegistry:
                 await todo_generator.save_todos_to_file(initial_todos, todo_file)
             except Exception as e:
                 logging.error(f"Failed to generate initial TODOs for {session_id}: {e}")
-
-        use_openrouter = bool(openrouter_key or os.getenv("OPENROUTER_API_KEY"))
 
         orchestrator = SupervisorOrchestrator(
             config=config,

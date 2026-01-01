@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Play, Pause, Square, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2, AlertTriangle } from 'lucide-react';
+import { Terminal, List, Play, Pause, Square, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2, AlertTriangle, Sliders } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
 import Dashboard from './components/Dashboard';
@@ -7,6 +7,7 @@ import SessionDetail from './components/SessionDetail';
 import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
+import SettingsPage from './components/SettingsPage';
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
@@ -226,6 +227,12 @@ const App = () => {
             active={showKeysModal}
             onClick={() => setShowKeysModal(true)}
           />
+          <SidebarItem
+            icon={Sliders}
+            label="Settings"
+            active={activeTab === 'settings'}
+            onClick={() => { setSelectedSessionId(null); setActiveTab('settings'); }}
+          />
 
           <div className="sidebar-section">
             <span className="section-label">Active Sessions</span>
@@ -373,6 +380,17 @@ const App = () => {
                 style={{ height: '100%' }}
                >
                  <ConfigEditor />
+               </motion.div>
+            )}
+
+            {activeTab === 'settings' && (
+               <motion.div
+                key="settings"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+               >
+                 <SettingsPage />
                </motion.div>
             )}
           </AnimatePresence>

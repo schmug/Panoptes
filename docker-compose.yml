@@ -11,6 +11,9 @@ services:
       - ANTHROPIC_API_KEY
       - AZURE_API_KEY
       - AZURE_API_BASE
+      # Ollama configuration - defaults to Docker network or host
+      # Override with OLLAMA_BASE_URL=http://host.docker.internal:11434 for local Ollama
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
@@ -27,6 +30,7 @@ services:
     volumes:
       - ./logs:/app/trinity/ARTEMIS/logs
       - ./configs:/app/trinity/ARTEMIS/configs
+      - ./settings:/app/trinity/ARTEMIS/settings
       - ${HOME}/.codex/config.toml:/root/.codex/config.toml:ro
     environment:
       - OPENROUTER_API_KEY
@@ -43,6 +47,8 @@ services:
       - LLM_LOG_FORMAT=${LLM_LOG_FORMAT:-json}
       # LiteLLM as the LLM gateway
       - LITELLM_BASE_URL=http://litellm:4000
+      # Ollama configuration for model availability detection
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
     depends_on:
       - phoenix
       - litellm
@@ -85,5 +91,34 @@ services:
     profiles:
       - targets
 
+  # Ollama service for local LLM inference
+  # Start with: docker-compose --profile ollama up -d
+  # Or standalone: docker run -d -v ollama:/root/.ollama -p 11434:11434 ollama/ollama
+  # Pull models with: docker exec ollama ollama pull llama3.2
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles:
+      - ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # For GPU support, uncomment the following:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
 volumes:
   phoenix_data:
+  ollama_data:

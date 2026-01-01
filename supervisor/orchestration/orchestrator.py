@@ -63,6 +63,10 @@ class SupervisorOrchestrator:
             timezone_str=working_hours_timezone,
         )
 
+        # Track if API key was explicitly provided (vs from environment)
+        # This affects whether we route through LiteLLM
+        self._explicit_api_key = api_key
+
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
         self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
@@ -109,8 +113,11 @@ class SupervisorOrchestrator:
 
         self.continuation_count = 0
 
-        # Use resolved API key and determine base URL (routes through LiteLLM if configured)
-        base_url = get_llm_base_url(self.use_openrouter)
+        # Use resolved API key and determine base URL
+        # Pass explicit_api_key to bypass LiteLLM when user provides key via dashboard
+        base_url = get_llm_base_url(
+            self.use_openrouter, explicit_api_key=self._explicit_api_key
+        )
         self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
         self.conversation_history = []

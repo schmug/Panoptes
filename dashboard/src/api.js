@@ -239,3 +239,112 @@ export async function getCostsSummary() {
   await checkResponse(res, 'Get costs summary');
   return res.json();
 }
+
+// --- Ollama ---
+
+export async function getOllamaStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/status`);
+    await checkResponse(res, 'Get Ollama status');
+    return res.json();
+  } catch (err) {
+    // Return unavailable status on error (API might not be reachable)
+    return { available: false, base_url: '', models: [], error: err.message };
+  }
+}
+
+export async function getOllamaModels() {
+  try {
+    const res = await fetch(`${API_BASE}/ollama/models`);
+    await checkResponse(res, 'Get Ollama models');
+    return res.json();
+  } catch (err) {
+    return { models: [], error: err.message };
+  }
+}
+
+// --- Settings API ---
+
+export async function getSettings() {
+  const res = await fetch(`${API_BASE}/settings`);
+  await checkResponse(res, 'Get settings');
+  return res.json();
+}
+
+export async function updateSettings(data) {
+  const res = await fetch(`${API_BASE}/settings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  await checkResponse(res, 'Update settings');
+  return res.json();
+}
+
+export async function deleteApiKey(provider) {
+  const res = await fetch(`${API_BASE}/settings/api-keys/${provider}`, {
+    method: 'DELETE'
+  });
+  await checkResponse(res, 'Delete API key');
+  return res.json();
+}
+
+export async function testApiKey(provider, apiKey) {
+  const res = await fetch(`${API_BASE}/settings/test-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, api_key: apiKey })
+  });
+  await checkResponse(res, 'Test API key');
+  return res.json();
+}
+
+// --- Prompts API ---
+
+export async function listPrompts() {
+  const res = await fetch(`${API_BASE}/prompts`);
+  await checkResponse(res, 'List prompts');
+  return res.json();
+}
+
+export async function getPrompt(promptId) {
+  const res = await fetch(`${API_BASE}/prompts/${promptId}`);
+  await checkResponse(res, 'Get prompt');
+  return res.json();
+}
+
+export async function updatePrompt(promptId, content) {
+  const res = await fetch(`${API_BASE}/prompts/${promptId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content })
+  });
+  await checkResponse(res, 'Update prompt');
+  return res.json();
+}
+
+export async function resetPrompt(promptId) {
+  const res = await fetch(`${API_BASE}/prompts/${promptId}/reset`, {
+    method: 'POST'
+  });
+  await checkResponse(res, 'Reset prompt');
+  return res.json();
+}
+
+// --- LiteLLM API ---
+
+export async function getLiteLLMModels() {
+  const res = await fetch(`${API_BASE}/litellm/models`);
+  await checkResponse(res, 'Get LiteLLM models');
+  return res.json();
+}
+
+export async function testLiteLLMModel(modelId) {
+  const res = await fetch(`${API_BASE}/litellm/test?model_id=${encodeURIComponent(modelId)}`, {
+    method: 'POST'
+  });
+  await checkResponse(res, 'Test LiteLLM model');
+  return res.json();
+}
+  return res.json();
+}

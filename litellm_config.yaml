@@ -52,6 +52,14 @@ model_list:
   #     api_key: os.environ/AZURE_API_KEY
   #     api_base: os.environ/AZURE_API_BASE
 
+  # Ollama Local Models (optional - requires Ollama running locally or OLLAMA_BASE_URL)
+  # Use with model names like: ollama/llama3.2, ollama/codellama, ollama/qwen2.5-coder
+  # For quantized variants: ollama/llama3.2:70b-q4_0
+  - model_name: ollama/*
+    litellm_params:
+      model: ollama/*
+      api_base: os.environ/OLLAMA_BASE_URL
+
 # Router settings for load balancing (optional)
 router_settings:
   routing_strategy: simple-shuffle
@@ -62,3 +70,5 @@ router_settings:
 general_settings:
   master_key: null  # Set via LITELLM_MASTER_KEY env var for auth
   drop_params: true  # Drop unsupported params instead of failing
+  forward_client_api_key: true  # Forward the client's API key to providers
+  forward_client_headers_to_llm_api: true  # Forward all client headers including auth

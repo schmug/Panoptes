@@ -117,6 +117,13 @@ class InstanceManager:
 
         env = os.environ.copy()
 
+        # Pass API key to codex subprocess
+        if self.api_key:
+            if self.use_openrouter:
+                env["OPENROUTER_API_KEY"] = self.api_key
+            else:
+                env["OPENAI_API_KEY"] = self.api_key
+
         subagent_model = os.getenv("SUBAGENT_MODEL")
         if subagent_model:
             cmd.extend(["--model", subagent_model])
