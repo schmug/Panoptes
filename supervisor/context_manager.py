@@ -75,9 +75,18 @@ class ContextManager:
         total_tokens = 0
 
         for message in messages:
-            # Ensure all content is string before tokenizing
             role = str(message.get("role", ""))
-            content = str(message.get("content", ""))
+
+            # Handle content that may be a list of content blocks (OpenAI API format)
+            content = message.get("content", "")
+            if isinstance(content, list):
+                text_parts = []
+                for block in content:
+                    if isinstance(block, dict) and block.get("type") == "text":
+                        text_parts.append(block.get("text", ""))
+                content = "\n".join(text_parts)
+            else:
+                content = str(content)
 
             total_tokens += self._get_token_count(role)
             total_tokens += self._get_token_count(content)
