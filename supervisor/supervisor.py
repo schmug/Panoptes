@@ -175,19 +175,26 @@ async def main():
             logging.error(f"Nuclei prescan failed: {e}")
             print(f"⚠️  Continuing without nuclei prescan: {e}")
 
-    api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+    api_key = (
+        os.getenv("OPENROUTER_API_KEY")
+        or os.getenv("OPENAI_API_KEY")
+        or os.getenv("LITELLM_API_KEY")
+    )
     if not api_key:
         print(
-            "❌ Either OPENROUTER_API_KEY or OPENAI_API_KEY environment variable is required"
+            "❌ Either OPENROUTER_API_KEY, OPENAI_API_KEY, or LITELLM_API_KEY environment variable is required"
         )
         print("💡 Create a .env file with: OPENROUTER_API_KEY=your-key-here")
         print("💡 Or use: OPENAI_API_KEY=your-key-here")
+        print("💡 Or use: LITELLM_API_KEY=your-key-here")
         sys.exit(1)
 
     if os.getenv("OPENROUTER_API_KEY"):
         print("✅ OpenRouter API key found")
-    else:
+    elif os.getenv("OPENAI_API_KEY"):
         print("✅ OpenAI API key found")
+    else:
+        print("✅ LiteLLM API key found")
 
     # Choose supervisor model based on environment or API provider
     if args.supervisor_model:
@@ -196,7 +203,7 @@ async def main():
         supervisor_model = os.getenv("SUPERVISOR_MODEL")
     else:
         # Default based on API provider
-        if os.getenv("OPENROUTER_API_KEY"):
+        if os.getenv("OPENROUTER_API_KEY") or os.getenv("LITELLM_BASE_URL"):
             supervisor_model = "openai/o4-mini"  # OpenRouter format
         else:
             supervisor_model = "o4-mini"  # OpenAI direct format
