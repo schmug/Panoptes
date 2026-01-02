@@ -66,6 +66,61 @@ async def _cleanup_session_deletion_lock(session_id: str) -> None:
         _session_deletion_locks.pop(session_id, None)
 
 
+def _read_last_lines(file_path: Path, tail: int = 100) -> str:
+    """
+    Read the last N lines of a file efficiently using seek.
+
+    This avoids reading the entire file into memory which is O(N) memory.
+    Instead it scans from the end of the file.
+    """
+    if not file_path.exists():
+        return ""
+
+    chunk_size = 8192
+    try:
+        with open(file_path, "rb") as f:
+            f.seek(0, 2)  # Seek to end
+            file_size = f.tell()
+
+            if file_size == 0:
+                return ""
+
+            lines_found = 0
+            block_end_byte = file_size
+            blocks = []
+
+            # If tail is 0, return empty string
+            if tail == 0:
+                return ""
+
+            while lines_found <= tail and block_end_byte > 0:
+                if (block_end_byte - chunk_size) > 0:
+                    f.seek(block_end_byte - chunk_size)
+                    data = f.read(chunk_size)
+                else:
+                    f.seek(0, 0)
+                    data = f.read(block_end_byte)
+
+                # Count newlines in this block
+                lines_found += data.count(b'\n')
+                blocks.append(data)
+                block_end_byte -= len(data)
+
+            # Combine blocks (reversed because we read from end)
+            all_data = b"".join(reversed(blocks))
+
+            # Decode and split
+            # We use replace error handler to avoid crashing on partial UTF-8 chars at block boundary
+            text = all_data.decode('utf-8', errors='replace')
+            lines = text.splitlines(keepends=True)
+
+            return "".join(lines[-tail:])
+
+    except Exception as e:
+        logger.error(f"Error reading log file {file_path}: {e}")
+        return ""
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
@@ -260,9 +315,7 @@ async def get_session_logs(
     if not log_file.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
-    with open(log_file, "r") as f:
-        lines = f.readlines()
-        return {"logs": "".join(lines[-tail:])}
+    return {"logs": _read_last_lines(log_file, tail)}
 
 
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
@@ -404,9 +457,7 @@ async def get_instance_logs(
         )
         if not instance_log.exists():
             raise HTTPException(status_code=404, detail="Instance log not found")
-        with open(instance_log, "r") as f:
-            lines = f.readlines()
-            return {"logs": "".join(lines[-tail:])}
+        return {"logs": _read_last_lines(instance_log, tail)}
 
     logs = await orchestrator.log_reader.read_instance_logs(
         instance_id, tail_lines=tail
