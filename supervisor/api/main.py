@@ -9,6 +9,7 @@ For production deployments, add authentication middleware or run behind an
 authenticating reverse proxy. All endpoints are unauthenticated by default.
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 
@@ -44,6 +45,25 @@ logger = logging.getLogger(__name__)
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
+
+# Locks for session deletion to prevent race conditions during cleanup
+# Uses per-session locks to allow concurrent operations on different sessions
+_session_deletion_locks: Dict[str, asyncio.Lock] = {}
+_deletion_locks_guard = asyncio.Lock()
+
+
+async def _get_session_deletion_lock(session_id: str) -> asyncio.Lock:
+    """Get or create a lock for a specific session's deletion operation."""
+    async with _deletion_locks_guard:
+        if session_id not in _session_deletion_locks:
+            _session_deletion_locks[session_id] = asyncio.Lock()
+        return _session_deletion_locks[session_id]
+
+
+async def _cleanup_session_deletion_lock(session_id: str) -> None:
+    """Remove a session's deletion lock after deletion is complete."""
+    async with _deletion_locks_guard:
+        _session_deletion_locks.pop(session_id, None)
 
 
 @asynccontextmanager
@@ -91,6 +111,9 @@ class SessionCreate(BaseModel):
     config: Optional[Dict[str, Any]] = None
     duration: int = 60
     model: Optional[str] = None
+    supervisor_provider: Optional[str] = None
+    subagent_model: Optional[str] = None
+    subagent_provider: Optional[str] = None
     skip_todos: bool = False
     benchmark_mode: bool = False
     use_prompt_generation: bool = False
@@ -108,6 +131,8 @@ class SessionCreate(BaseModel):
     # API Keys
     openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
+    sec_gemini_key: Optional[str] = None
+    litellm_key: Optional[str] = None
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -124,6 +149,9 @@ async def start_session(data: SessionCreate):
             config=data.config,
             duration=data.duration,
             model=data.model,
+            supervisor_provider=data.supervisor_provider,
+            subagent_model=data.subagent_model,
+            subagent_provider=data.subagent_provider,
             skip_todos=data.skip_todos,
             benchmark_mode=data.benchmark_mode,
             use_prompt_generation=data.use_prompt_generation,
@@ -137,6 +165,8 @@ async def start_session(data: SessionCreate):
             working_hours_timezone=data.working_hours_timezone,
             openai_key=data.openai_key,
             openrouter_key=data.openrouter_key,
+            sec_gemini_key=data.sec_gemini_key,
+            litellm_key=data.litellm_key,
         )
         return {"session_id": session_id}
     except Exception as e:
@@ -175,27 +205,44 @@ async def get_session_status(session_id: str):
 
 @app.delete("/sessions/{session_id}", tags=["Sessions"])
 async def delete_session(session_id: str):
-    """Stop and delete a session and its logs."""
-    # First stop if running
-    await registry.stop_session(session_id)
+    """Stop and delete a session and its logs.
 
-    # Then delete logs
-    session_dir = Path("./logs") / f"supervisor_{session_id}"
-    if session_dir.exists():
-        import shutil
+    Uses a per-session lock to prevent race conditions between stopping
+    the session and deleting its log files.
+    """
+    import shutil
 
-        shutil.rmtree(session_dir)
-        return {"status": "deleted", "id": session_id}
+    # Acquire a lock for this specific session to prevent concurrent deletion
+    # and ensure all writes are flushed before we delete
+    lock = await _get_session_deletion_lock(session_id)
 
-    # Try alternative log naming if it exists
-    alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
-    if alt_dir.exists():
-        import shutil
+    try:
+        async with lock:
+            # First stop if running - this ensures:
+            # 1. The orchestrator is shut down
+            # 2. Background tasks are cancelled and awaited
+            # 3. Log file handlers are closed and flushed
+            await registry.stop_session(session_id)
 
-        shutil.rmtree(alt_dir)
-        return {"status": "deleted", "id": session_id}
+            # Small delay to ensure file handles are fully released by the OS
+            await asyncio.sleep(0.1)
 
-    raise HTTPException(status_code=404, detail="Session directory not found")
+            # Then delete logs
+            session_dir = Path("./logs") / f"supervisor_{session_id}"
+            if session_dir.exists():
+                shutil.rmtree(session_dir)
+                return {"status": "deleted", "id": session_id}
+
+            # Try alternative log naming if it exists
+            alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
+            if alt_dir.exists():
+                shutil.rmtree(alt_dir)
+                return {"status": "deleted", "id": session_id}
+
+            raise HTTPException(status_code=404, detail="Session directory not found")
+    finally:
+        # Clean up the lock entry to prevent memory leaks
+        await _cleanup_session_deletion_lock(session_id)
 
 
 @app.get("/sessions/{session_id}/logs", tags=["Sessions"])
@@ -1020,7 +1067,12 @@ async def get_ollama_status():
     Returns the status of the Ollama service and a list of locally
     available models that can be used with the ollama/ prefix.
     """
-    base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    settings = settings_store.load()
+    base_url = (
+        settings.api_keys.ollama_url
+        or os.getenv("OLLAMA_BASE_URL")
+        or "http://localhost:11434"
+    )
 
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
@@ -1126,11 +1178,20 @@ async def get_settings() -> SettingsResponse:
         "openai_key": mask_api_key(settings.api_keys.openai_key),
         "openrouter_key": mask_api_key(settings.api_keys.openrouter_key),
         "anthropic_key": mask_api_key(settings.api_keys.anthropic_key),
+        "litellm_key": mask_api_key(settings.api_keys.litellm_key),
+        "litellm_base_url": settings.api_keys.litellm_base_url,
+        "sec_gemini_key": mask_api_key(settings.api_keys.sec_gemini_key),
+        "sec_gemini_base_url": settings.api_keys.sec_gemini_base_url,
+        "sec_gemini_websockets_url": settings.api_keys.sec_gemini_websockets_url,
+        "sec_gemini_model": settings.api_keys.sec_gemini_model,
+        "sec_gemini_enabled": settings.api_keys.sec_gemini_enabled,
         "ollama_url": settings.api_keys.ollama_url,
         # Boolean flags for UI to know if keys are configured
         "has_openai_key": bool(settings.api_keys.openai_key),
         "has_openrouter_key": bool(settings.api_keys.openrouter_key),
         "has_anthropic_key": bool(settings.api_keys.anthropic_key),
+        "has_litellm_key": bool(settings.api_keys.litellm_key),
+        "has_sec_gemini_key": bool(settings.api_keys.sec_gemini_key),
     }
 
     return SettingsResponse(
@@ -1156,6 +1217,8 @@ async def update_settings(data: SettingsUpdate) -> SettingsResponse:
         for key, value in updates.items():
             if value is not None:
                 current[key] = value
+            elif key not in settings_store.SENSITIVE_FIELDS:
+                current[key] = None
         settings.api_keys = ApiKeySettings.model_validate(current)
 
     if data.session_defaults:
@@ -1178,9 +1241,9 @@ async def delete_api_key(provider: str):
     """
     Delete a specific API key.
 
-    Valid providers: openai, openrouter, anthropic
+    Valid providers: openai, openrouter, anthropic, sec_gemini
     """
-    valid_providers = ["openai", "openrouter", "anthropic"]
+    valid_providers = ["openai", "openrouter", "anthropic", "litellm", "sec_gemini"]
     if provider.lower() not in valid_providers:
         raise HTTPException(
             status_code=400,
@@ -1403,9 +1466,10 @@ async def get_litellm_models():
     import httpx
 
     models: list[dict[str, Any]] = []
+    settings = settings_store.load()
 
     # Try LiteLLM first
-    litellm_url = os.getenv("LITELLM_BASE_URL")
+    litellm_url = settings.api_keys.litellm_base_url or os.getenv("LITELLM_BASE_URL")
     if litellm_url:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
@@ -1431,8 +1495,6 @@ async def get_litellm_models():
             logger.warning(f"Failed to fetch LiteLLM models: {e}")
 
     # Fall back to provider-specific models
-    settings = settings_store.load()
-
     # OpenAI models
     if settings.api_keys.openai_key or os.getenv("OPENAI_API_KEY"):
         openai_models = [

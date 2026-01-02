@@ -174,7 +174,6 @@ async def main():
         except Exception as e:
             logging.error(f"Nuclei prescan failed: {e}")
             print(f"⚠️  Continuing without nuclei prescan: {e}")
-
     api_key = (
         os.getenv("OPENROUTER_API_KEY")
         or os.getenv("OPENAI_API_KEY")
@@ -233,8 +232,11 @@ async def main():
         try:
             config_content = yaml.dump(config, default_flow_style=False)
 
-            use_openrouter = bool(os.getenv("OPENROUTER_API_KEY"))
-            todo_generator = TodoGenerator(api_key, use_openrouter)
+            use_openrouter = bool(
+                os.getenv("OPENROUTER_API_KEY") or os.getenv("LITELLM_BASE_URL")
+            )
+            provider = "litellm" if os.getenv("LITELLM_BASE_URL") else None
+            todo_generator = TodoGenerator(api_key, use_openrouter, provider=provider)
             initial_todos = await todo_generator.generate_todos_from_config(
                 config_content
             )

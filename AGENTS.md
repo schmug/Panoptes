@@ -228,8 +228,41 @@ For full CLI options and advanced features (working hours, model switching, prom
 **Workflow**:
 1. Create feature branch from `main` before starting work
 2. Commit after each logical chunk of work (don't batch large changes)
-3. Create PR for review using `/commit-push-pr` skill when feature is complete
-4. Never commit directly to `main`
+3. Update `CHANGELOG.md` under the `[Unreleased]` section before creating a PR
+4. Create PR for review using `/commit-push-pr` skill when feature is complete
+5. Never commit directly to `main`
+
+## Changelog Maintenance
+
+**IMPORTANT**: Always update `CHANGELOG.md` when making changes that affect users or developers.
+
+### When to Update
+- **Before creating a PR**: Add your changes under the `[Unreleased]` section
+- Include PR/issue references: `([#123](https://github.com/schmug/Panoptes/pull/123))`
+
+### What to Document
+Use the appropriate category:
+- **Added**: New features, capabilities, or configuration options
+- **Changed**: Changes to existing functionality or behavior
+- **Deprecated**: Features marked for removal in future versions
+- **Removed**: Removed features or capabilities
+- **Fixed**: Bug fixes and patches
+- **Security**: Security vulnerabilities and fixes (always call out separately)
+
+### What to Skip
+- Internal refactorings that don't change behavior
+- Documentation-only changes (unless documenting new features)
+- Test additions (unless part of a user-facing feature)
+- Routine dependency updates (unless fixing security or enabling features)
+
+### Format
+```markdown
+### Added
+- Feature description with user impact ([#PR](link))
+- Another feature (fixes #issue)
+```
+
+See `CHANGELOG.md` for detailed guidelines and examples.
 
 ## GitHub Issues
 

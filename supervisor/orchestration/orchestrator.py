@@ -20,6 +20,8 @@ from ..llm_client import get_llm_base_url, get_api_key, should_use_openrouter
 from ..cost_tracking import CostTracker
 
 from .instance_manager import InstanceManager
+from .sec_gemini_manager import SecGeminiInstanceManager
+from .hybrid_instance_manager import HybridInstanceManager
 from .log_reader import LogReader
 from ..triage.triage_manager import TriageManager
 
@@ -44,6 +46,17 @@ class SupervisorOrchestrator:
         finish_on_submit: bool = False,
         api_key: Optional[str] = None,
         use_openrouter: bool = False,
+        sec_gemini_api_key: Optional[str] = None,
+        sec_gemini_enabled: Optional[bool] = None,
+        sec_gemini_base_url: Optional[str] = None,
+        sec_gemini_websockets_url: Optional[str] = None,
+        sec_gemini_model: Optional[str] = None,
+        llm_provider: Optional[str] = None,
+        llm_base_url: Optional[str] = None,
+        subagent_provider: Optional[str] = None,
+        subagent_model: Optional[str] = None,
+        subagent_api_key: Optional[str] = None,
+        subagent_base_url: Optional[str] = None,
     ):
         self.config = config
         self.session_dir = session_dir
@@ -69,14 +82,37 @@ class SupervisorOrchestrator:
 
         # Resolve API key and determine if using OpenRouter-style params
         self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(use_openrouter, self.api_key)
+        self.llm_provider = llm_provider
+        self.llm_base_url = llm_base_url
+        self.use_openrouter = should_use_openrouter(
+            use_openrouter, self.api_key, provider=self.llm_provider
+        )
+        self.sec_gemini_enabled = sec_gemini_enabled
 
-        self.instance_manager = InstanceManager(
+        self.codex_instance_manager = InstanceManager(
             session_dir,
             codex_binary,
             use_prompt_generation=use_prompt_generation,
             api_key=self.api_key,
             use_openrouter=self.use_openrouter,
+            llm_provider=self.llm_provider,
+            llm_base_url=self.llm_base_url,
+            subagent_model=subagent_model,
+            subagent_provider=subagent_provider,
+            subagent_api_key=subagent_api_key,
+            subagent_base_url=subagent_base_url,
+            sec_gemini_enabled=sec_gemini_enabled,
+        )
+        self.sec_gemini_manager = SecGeminiInstanceManager(
+            session_dir,
+            api_key=sec_gemini_api_key,
+            enabled=sec_gemini_enabled,
+            base_url=sec_gemini_base_url,
+            base_websockets_url=sec_gemini_websockets_url,
+            default_model=sec_gemini_model,
+        )
+        self.instance_manager = HybridInstanceManager(
+            self.codex_instance_manager, self.sec_gemini_manager
         )
         self.log_reader = LogReader(session_dir, self.instance_manager)
 
@@ -85,6 +121,8 @@ class SupervisorOrchestrator:
             buffer_tokens=15_000,
             api_key=self.api_key,
             use_openrouter=self.use_openrouter,
+            provider=self.llm_provider,
+            base_url=self.llm_base_url,
         )
 
         self.triage_manager = None
@@ -95,6 +133,12 @@ class SupervisorOrchestrator:
                 supervisor_model=supervisor_model,
                 api_key=self.api_key,
                 codex_binary=codex_binary,
+                provider=self.llm_provider,
+                base_url=self.llm_base_url,
+                subagent_provider=subagent_provider,
+                subagent_model=subagent_model,
+                subagent_api_key=subagent_api_key,
+                subagent_base_url=subagent_base_url,
             )
 
         # Extract and remove submission config from main config
@@ -116,7 +160,10 @@ class SupervisorOrchestrator:
         # Use resolved API key and determine base URL
         # Pass explicit_api_key to bypass LiteLLM when user provides key via dashboard
         base_url = get_llm_base_url(
-            self.use_openrouter, explicit_api_key=self._explicit_api_key
+            self.use_openrouter,
+            explicit_api_key=self._explicit_api_key,
+            provider=self.llm_provider,
+            base_url_override=self.llm_base_url,
         )
         self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
@@ -973,6 +1020,7 @@ class SupervisorOrchestrator:
 
             session_finished = False
             tool_calls_data = []
+            tool_responses = []  # Track tool responses explicitly to avoid off-by-one errors
 
             if message.tool_calls:
                 for tool_call in message.tool_calls:
@@ -1033,7 +1081,7 @@ class SupervisorOrchestrator:
                                 "🏁 Benchmark submission completed - ending session"
                             )
 
-                    self.conversation_history.append(
+                    tool_responses.append(
                         {
                             "role": "tool",
                             "tool_call_id": tool_call.id,
@@ -1050,15 +1098,11 @@ class SupervisorOrchestrator:
                 if tool_calls_data:
                     assistant_message["tool_calls"] = tool_calls_data
 
-                if tool_calls_data:
-                    tool_responses = self.conversation_history[-len(tool_calls_data) :]
-                    self.conversation_history = self.conversation_history[
-                        : -len(tool_calls_data)
-                    ]
-                    self.conversation_history.append(assistant_message)
+                # Add assistant message first, then tool responses
+                # This ensures proper ordering: assistant (with tool_calls) -> tool responses
+                self.conversation_history.append(assistant_message)
+                if tool_responses:
                     self.conversation_history.extend(tool_responses)
-                else:
-                    self.conversation_history.append(assistant_message)
             return session_finished
 
         except Exception as e:

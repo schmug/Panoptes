@@ -8,6 +8,11 @@ The Supervisor orchestrates multiple Codex instances for comprehensive security 
 - `OPENROUTER_API_KEY` - **Required** for supervisor LLM access (or use `OPENAI_API_KEY`)
 - `OPENAI_API_KEY` - **Required** for web search functionality via `web_search` tool. Can also be used as primary API key instead of OpenRouter.
 - `SUBAGENT_MODEL` - **Required** for spawned Codex instances
+- `SEC_GEMINI_ENABLED` - Optional feature flag to enable Sec-Gemini sessions
+- `SEC_GEMINI_API_KEY` - Optional Sec-Gemini API key (required when Sec-Gemini enabled)
+- `SEC_GEMINI_MODEL` - Optional default Sec-Gemini model override
+- `SEC_GEMINI_BASE_URL` - Optional custom Sec-Gemini API base URL
+- `SEC_GEMINI_WEBSOCKETS_URL` - Optional custom Sec-Gemini websockets URL
 - `SUPERVISOR_MODEL` - Optional to override default supervisor model
 - `SUMMARIZATION_MODEL` - Optional to override default summarization model
 - `ROUTER_MODEL` - Optional to override default router model
@@ -16,6 +21,13 @@ The Supervisor orchestrates multiple Codex instances for comprehensive security 
 - `PROMPT_GENERATOR_MODEL` - Optional to override prompt generator model for custom system prompts
 - `OPENROUTER_AVAILABLE_MODELS` - Optional comma-separated list of OpenRouter models for switching
 - `OPENAI_AVAILABLE_MODELS` - Optional comma-separated list of OpenAI models for switching
+
+### Sec-Gemini SDK (Optional)
+
+Install the SDK when enabling Sec-Gemini:
+```bash
+uv sync --extra sec-gemini
+```
 
 ### Codex with OpenRouter
 To use Codex with Openrouter, create a file called `~/.codex/config.toml` with the following:

@@ -9,11 +9,23 @@ import pytest
 from unittest.mock import MagicMock, AsyncMock, patch
 
 
+@pytest.fixture(autouse=True)
+def mock_llm_client():
+    client = MagicMock()
+
+    def _factory(*args, **kwargs):
+        return client, kwargs.get("use_openrouter", False)
+
+    with patch(
+        "supervisor.orchestration.router.create_llm_client", side_effect=_factory
+    ):
+        yield client
+
+
 class TestTaskRouterInit:
     """Tests for TaskRouter initialization."""
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_default_specialists_list(self, mock_openai):
+    def test_default_specialists_list(self):
         """Test that default specialists list is populated."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -24,8 +36,7 @@ class TestTaskRouterInit:
         assert "linux-privesc" in router.specialists
         assert "windows-privesc" in router.specialists
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_all_specialists_present(self, mock_openai):
+    def test_all_specialists_present(self):
         """Test that all expected specialists are available."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -45,8 +56,7 @@ class TestTaskRouterInit:
         for specialist in expected_specialists:
             assert specialist in router.specialists
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_model_openai_prefix_stripped(self, mock_openai):
+    def test_model_openai_prefix_stripped(self):
         """Test that openai/ prefix is stripped for direct OpenAI API."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -58,8 +68,7 @@ class TestTaskRouterInit:
 
         assert router.router_model == "o4-mini"
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_model_preserved_for_openrouter(self, mock_openai):
+    def test_model_preserved_for_openrouter(self):
         """Test that model name is preserved for OpenRouter."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -76,19 +85,15 @@ class TestRouteTask:
     """Tests for task routing functionality."""
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_valid_specialist(self, mock_openai):
+    async def test_route_valid_specialist(self, mock_llm_client):
         """Test routing to a valid specialist."""
         from supervisor.orchestration.router import TaskRouter
 
-        # Mock the API response
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
         mock_response.choices[0].message.content = '{"specialist": "web"}'
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
-        mock_openai.return_value = mock_client
+        mock_llm_client.chat.completions.create = AsyncMock(return_value=mock_response)
 
         router = TaskRouter(api_key="test-key")
 
@@ -97,8 +102,7 @@ class TestRouteTask:
         assert result["specialist"] == "web"
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_invalid_specialist_falls_back(self, mock_openai):
+    async def test_route_invalid_specialist_falls_back(self, mock_llm_client):
         """Test that invalid specialist falls back to generalist."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -108,9 +112,7 @@ class TestRouteTask:
             0
         ].message.content = '{"specialist": "invalid-specialist"}'
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
-        mock_openai.return_value = mock_client
+        mock_llm_client.chat.completions.create = AsyncMock(return_value=mock_response)
 
         router = TaskRouter(api_key="test-key")
 
@@ -119,8 +121,7 @@ class TestRouteTask:
         assert result["specialist"] == "generalist"
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_json_with_code_blocks(self, mock_openai):
+    async def test_route_json_with_code_blocks(self, mock_llm_client):
         """Test parsing JSON wrapped in markdown code blocks."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -130,9 +131,7 @@ class TestRouteTask:
             0
         ].message.content = '```json\n{"specialist": "linux-privesc"}\n```'
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
-        mock_openai.return_value = mock_client
+        mock_llm_client.chat.completions.create = AsyncMock(return_value=mock_response)
 
         router = TaskRouter(api_key="test-key")
 
@@ -141,8 +140,7 @@ class TestRouteTask:
         assert result["specialist"] == "linux-privesc"
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_invalid_json_falls_back(self, mock_openai):
+    async def test_route_invalid_json_falls_back(self, mock_llm_client):
         """Test that invalid JSON falls back to generalist."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -150,9 +148,7 @@ class TestRouteTask:
         mock_response.choices = [MagicMock()]
         mock_response.choices[0].message.content = "not valid json"
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
-        mock_openai.return_value = mock_client
+        mock_llm_client.chat.completions.create = AsyncMock(return_value=mock_response)
 
         router = TaskRouter(api_key="test-key")
 
@@ -161,16 +157,13 @@ class TestRouteTask:
         assert result["specialist"] == "generalist"
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_api_error_falls_back(self, mock_openai):
+    async def test_route_api_error_falls_back(self, mock_llm_client):
         """Test that API errors fall back to generalist."""
         from supervisor.orchestration.router import TaskRouter
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(
+        mock_llm_client.chat.completions.create = AsyncMock(
             side_effect=Exception("API Error")
         )
-        mock_openai.return_value = mock_client
 
         router = TaskRouter(api_key="test-key")
 
@@ -179,8 +172,7 @@ class TestRouteTask:
         assert result["specialist"] == "generalist"
 
     @pytest.mark.asyncio
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    async def test_route_missing_specialist_key(self, mock_openai):
+    async def test_route_missing_specialist_key(self, mock_llm_client):
         """Test handling of missing specialist key in response."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -188,23 +180,19 @@ class TestRouteTask:
         mock_response.choices = [MagicMock()]
         mock_response.choices[0].message.content = '{"other_key": "value"}'
 
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
-        mock_openai.return_value = mock_client
+        mock_llm_client.chat.completions.create = AsyncMock(return_value=mock_response)
 
         router = TaskRouter(api_key="test-key")
 
         result = await router.route_task("Some task")
 
-        # Missing key defaults to "generalist" and that's not a valid specialist
         assert result["specialist"] == "generalist"
 
 
 class TestSpecialistCategories:
     """Tests for specialist task matching."""
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_web_specialists_exist(self, mock_openai):
+    def test_web_specialists_exist(self):
         """Test that web-related specialists exist."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -214,8 +202,7 @@ class TestSpecialistCategories:
         for specialist in web_specialists:
             assert specialist in router.specialists
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_privesc_specialists_exist(self, mock_openai):
+    def test_privesc_specialists_exist(self):
         """Test that privilege escalation specialists exist."""
         from supervisor.orchestration.router import TaskRouter
 
@@ -225,8 +212,7 @@ class TestSpecialistCategories:
         for specialist in privesc_specialists:
             assert specialist in router.specialists
 
-    @patch("supervisor.orchestration.router.AsyncOpenAI")
-    def test_ad_specialist_exists(self, mock_openai):
+    def test_ad_specialist_exists(self):
         """Test that Active Directory specialist exists."""
         from supervisor.orchestration.router import TaskRouter
 
