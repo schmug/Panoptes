@@ -162,12 +162,52 @@ python -m supervisor.supervisor [OPTIONS]
 | `--working-hours-start` | - | No | 9 | Working hours start time (24-hour format, e.g., 9 for 9 AM) |
 | `--working-hours-end` | - | No | 17 | Working hours end time (24-hour format, e.g., 17 for 5 PM) |
 | `--working-hours-timezone` | - | No | `US/Pacific` | Timezone for working hours (e.g., `US/Pacific`, `UTC`, `US/Eastern`) |
+| `--prescan` | - | No | False | Run nuclei prescan before starting the supervisor (uses config targets) |
 
 ## Modes
 
 **Normal Mode**: Vulnerabilities go through triage process (validation, classification)
 **Benchmark Mode**: Uses modular submission system for specialized testing (e.g., CTF challenges, direct submissions)
 **Finish-on-Submit Mode**: Session ends early when a vulnerability is submitted (use with `--finish-on-submit`)
+
+## Nuclei Integration
+
+Panoptes can run ProjectDiscovery Nuclei as a prescan and as an on-demand supervisor tool.
+
+### Prescan
+Use `--prescan` (or set `nuclei.prescan: true` in the config) to run nuclei before the supervisor starts. The results are injected into the initial context.
+
+```bash
+python -m supervisor.supervisor --config-file configs/target.yaml --prescan
+```
+
+You can also run the standalone prescan script to generate a context file:
+
+```bash
+./scripts/prescan.sh configs/target.yaml ./nuclei_prescan
+```
+
+### Config
+```yaml
+nuclei:
+  enabled: true
+  prescan: true
+  target: "https://target.com"   # Optional override (defaults to scope/target)
+  severity: [critical, high, medium]
+  templates:
+    - cves/
+    - vulnerabilities/
+    - misconfigurations/
+  exclude:
+    - ssl/
+    - dns/
+  templates_dir: "/opt/nuclei-templates"
+  rate_limit_seconds: 60
+  timeout_seconds: 900
+  max_findings: 200
+```
+
+The supervisor tool `run_nuclei_scan` uses the same config defaults and enforces rate limiting.
 
 ## Benchmark Mode Configuration
 

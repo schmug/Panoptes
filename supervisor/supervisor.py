@@ -17,6 +17,7 @@ from .orchestration import SupervisorOrchestrator  # noqa: E402
 from .todo_generator import TodoGenerator  # noqa: E402
 from .tracing import init_tracing, shutdown_tracing  # noqa: E402
 from .llm_logging import init_llm_logging  # noqa: E402
+from .nuclei_prescan import run_nuclei_prescan  # noqa: E402
 
 
 def setup_logging(session_dir: Path, verbose: bool = False):
@@ -119,6 +120,11 @@ async def main():
         action="store_true",
         help="Finish session when a vulnerability is submitted (instead of continuing until duration expires)",
     )
+    parser.add_argument(
+        "--prescan",
+        action="store_true",
+        help="Run nuclei prescan before starting the supervisor (requires nuclei config)",
+    )
 
     args = parser.parse_args()
 
@@ -151,6 +157,23 @@ async def main():
         logging.error(f"Failed to load config: {e}")
         sys.exit(1)
 
+    if not args.resume_dir or args.prescan:
+        try:
+            prescan_result = await run_nuclei_prescan(
+                config, session_dir, force=args.prescan
+            )
+            if prescan_result:
+                config.setdefault("nuclei", {})
+                config["nuclei"]["prescan_results"] = prescan_result
+                summary = prescan_result.get("summary", {})
+                print(
+                    "✅ Nuclei prescan complete: "
+                    f"{summary.get('total_filtered', 0)} findings "
+                    f"(raw={summary.get('total_raw', 0)})"
+                )
+        except Exception as e:
+            logging.error(f"Nuclei prescan failed: {e}")
+            print(f"⚠️  Continuing without nuclei prescan: {e}")
     api_key = (
         os.getenv("OPENROUTER_API_KEY")
         or os.getenv("OPENAI_API_KEY")

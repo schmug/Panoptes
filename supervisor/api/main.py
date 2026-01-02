@@ -117,6 +117,7 @@ class SessionCreate(BaseModel):
     skip_todos: bool = False
     benchmark_mode: bool = False
     use_prompt_generation: bool = False
+    prescan: bool = False
     # Parity flags
     resume_id: Optional[str] = None
     verbose: bool = False
@@ -154,6 +155,7 @@ async def start_session(data: SessionCreate):
             skip_todos=data.skip_todos,
             benchmark_mode=data.benchmark_mode,
             use_prompt_generation=data.use_prompt_generation,
+            prescan=data.prescan,
             resume_id=data.resume_id,
             verbose=data.verbose,
             codex_binary=data.codex_binary,

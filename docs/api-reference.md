@@ -67,6 +67,7 @@ POST /sessions
 | `skip_todos` | boolean | `false` | Skip TODO generation phase |
 | `benchmark_mode` | boolean | `false` | Enable benchmark mode (skips triage) |
 | `use_prompt_generation` | boolean | `false` | Enable dynamic prompt generation |
+| `prescan` | boolean | `false` | Run nuclei prescan before the session starts |
 | `resume_id` | string | `null` | Session ID to resume from |
 | `verbose` | boolean | `false` | Enable verbose logging |
 | `codex_binary` | string | `"./codex-rs/target/release/codex"` | Path to Codex binary |
@@ -100,7 +101,8 @@ curl -X POST http://localhost:8000/sessions \
     },
     "duration": 30,
     "benchmark_mode": true,
-    "skip_todos": true
+    "skip_todos": true,
+    "prescan": true
   }'
 ```
 
