@@ -121,9 +121,6 @@ class SessionCreate(BaseModel):
     # Parity flags
     resume_id: Optional[str] = None
     verbose: bool = False
-    codex_binary: str = os.environ.get(
-        "CODEX_BINARY", "./codex-rs/target/release/codex"
-    )
     finish_on_submit: bool = False
     working_hours_start: int = 9
     working_hours_end: int = 17
@@ -158,7 +155,9 @@ async def start_session(data: SessionCreate):
             prescan=data.prescan,
             resume_id=data.resume_id,
             verbose=data.verbose,
-            codex_binary=data.codex_binary,
+            codex_binary=os.environ.get(
+                "CODEX_BINARY", "./codex-rs/target/release/codex"
+            ),
             finish_on_submit=data.finish_on_submit,
             working_hours_start=data.working_hours_start,
             working_hours_end=data.working_hours_end,
