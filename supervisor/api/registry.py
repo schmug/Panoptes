@@ -305,7 +305,10 @@ class SupervisorRegistry:
                                 raw_max_tokens = int(raw_max_tokens)
                             except ValueError:
                                 raw_max_tokens = None
-                        if isinstance(raw_max_tokens, (int, float)) and raw_max_tokens > 0:
+                        if (
+                            isinstance(raw_max_tokens, (int, float))
+                            and raw_max_tokens > 0
+                        ):
                             todo_max_tokens = int(raw_max_tokens)
                 todo_generator = TodoGenerator(
                     api_key,

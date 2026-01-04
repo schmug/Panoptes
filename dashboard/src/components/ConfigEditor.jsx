@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Save, Trash2, Plus } from 'lucide-react';
 import * as api from '../api';
 
@@ -9,8 +9,6 @@ const ConfigEditor = () => {
   const [isNew, setIsNew] = useState(false);
   const [newPath, setNewPath] = useState('');
   const [status, setStatus] = useState('');
-  const [parsedConfig, setParsedConfig] = useState(null);
-  const [parseError, setParseError] = useState('');
 
   const refreshConfigs = () => {
     api.listConfigs().then(setConfigs).catch(console.error);
@@ -40,20 +38,15 @@ const ConfigEditor = () => {
     }
   }, [selectedPath, isNew]);
 
-  useEffect(() => {
+  const { parsedConfig, parseError } = useMemo(() => {
     if (!content.trim()) {
-      setParsedConfig(null);
-      setParseError('');
-      return;
+      return { parsedConfig: null, parseError: '' };
     }
 
     try {
-      const parsed = JSON.parse(content);
-      setParsedConfig(parsed);
-      setParseError('');
+      return { parsedConfig: JSON.parse(content), parseError: '' };
     } catch (err) {
-      setParsedConfig(null);
-      setParseError(err.message);
+      return { parsedConfig: null, parseError: err instanceof Error ? err.message : String(err) };
     }
   }, [content]);
 

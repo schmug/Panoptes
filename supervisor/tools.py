@@ -525,26 +525,25 @@ class SupervisorTools:
             },
         ]
 
-        if self._web_search_available():
-            tools.append(
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "web_search",
-                        "description": "Search the web for current information and latest updates",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "query": {
-                                    "type": "string",
-                                    "description": "Search query for web search",
-                                }
-                            },
-                            "required": ["query"],
+        tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": "web_search",
+                    "description": "Search the web for current information and latest updates",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "Search query for web search",
+                            }
                         },
+                        "required": ["query"],
                     },
-                }
-            )
+                },
+            }
+        )
 
         # Add appropriate submission tools based on mode
         if self.benchmark_mode and self.submission_handler:
@@ -1639,11 +1638,13 @@ Here is the query:
             # Import here to avoid circular imports
             from openai import OpenAI
 
+            if not self._web_search_enabled():
+                logging.info("Web search disabled via configuration")
+                return "❌ Web search disabled by configuration."
+
             api_key = self._resolve_openai_api_key()
             if not api_key:
-                logging.warning(
-                    "Web search unavailable: OpenAI API key not configured"
-                )
+                logging.warning("Web search unavailable: OpenAI API key not configured")
                 return (
                     "❌ Web search unavailable: OpenAI API key not configured. "
                     "Set OPENAI_API_KEY or configure it in the dashboard settings."
