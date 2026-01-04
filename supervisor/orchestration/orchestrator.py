@@ -57,6 +57,8 @@ class SupervisorOrchestrator:
         subagent_model: Optional[str] = None,
         subagent_api_key: Optional[str] = None,
         subagent_base_url: Optional[str] = None,
+        summarization_model: Optional[str] = None,
+        router_model: Optional[str] = None,
     ):
         self.config = config
         self.session_dir = session_dir
@@ -89,6 +91,11 @@ class SupervisorOrchestrator:
         )
         self.sec_gemini_enabled = sec_gemini_enabled
 
+        # If dedicated models are not provided, fall back to the supervisor model so
+        # all LLM calls respect the configured defaults.
+        summarization_model = summarization_model or supervisor_model
+        router_model = router_model or supervisor_model
+
         self.codex_instance_manager = InstanceManager(
             session_dir,
             codex_binary,
@@ -102,6 +109,7 @@ class SupervisorOrchestrator:
             subagent_api_key=subagent_api_key,
             subagent_base_url=subagent_base_url,
             sec_gemini_enabled=sec_gemini_enabled,
+            router_model=router_model,
         )
         self.sec_gemini_manager = SecGeminiInstanceManager(
             session_dir,
@@ -123,6 +131,7 @@ class SupervisorOrchestrator:
             use_openrouter=self.use_openrouter,
             provider=self.llm_provider,
             base_url=self.llm_base_url,
+            summarization_model=summarization_model,
         )
 
         self.triage_manager = None

@@ -160,6 +160,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
           className="delete-key-btn"
           onClick={() => handleDeleteKey(provider)}
           title="Remove this key"
+          aria-label="Remove this key"
         >
           <X size={12} />
         </button>
@@ -173,18 +174,35 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     const isTesting = testing[provider];
 
     if (isTesting) {
-      return <button className="test-btn testing" disabled><Loader size={14} className="spin" /></button>;
+      return (
+        <button
+          className="test-btn testing"
+          disabled
+          aria-label="Testing key..."
+        >
+          <Loader size={14} className="spin" />
+        </button>
+      );
     }
 
     if (result) {
       if (result.valid) {
-        return <button className="test-btn valid" disabled><CheckCircle size={14} /></button>;
+        return (
+          <button
+            className="test-btn valid"
+            disabled
+            aria-label="Key is valid"
+          >
+            <CheckCircle size={14} />
+          </button>
+        );
       } else {
         return (
           <button
             className="test-btn invalid"
             onClick={() => handleTestKey(provider, key)}
             title={result.error}
+            aria-label={`Key invalid: ${result.error}`}
           >
             <AlertTriangle size={14} />
           </button>
@@ -225,7 +243,13 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
             <Key size={20} className="accent" />
             <h2>API Configuration</h2>
           </div>
-          <button className="close-btn" onClick={onClose}><X size={20} /></button>
+          <button
+            className="close-btn"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X size={20} />
+          </button>
         </div>
 
         <div className="modal-body">
@@ -245,7 +269,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 <div className="error-box">
                   <AlertTriangle size={16} />
                   <span>{error}</span>
-                  <button onClick={loadSettings}><RefreshCw size={14} /></button>
+                  <button
+                    onClick={loadSettings}
+                    aria-label="Refresh settings"
+                  >
+                    <RefreshCw size={14} />
+                  </button>
                 </div>
               )}
 

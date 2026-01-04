@@ -30,6 +30,7 @@ class InstanceManager:
         subagent_api_key: str = None,
         subagent_base_url: str = None,
         sec_gemini_enabled: Optional[bool] = None,
+        router_model: str = None,
     ):
         self.session_dir = session_dir
         # Resolve codex_binary to absolute path to avoid issues when subprocess cwd changes
@@ -55,6 +56,7 @@ class InstanceManager:
             provider=llm_provider,
             base_url=llm_base_url,
             sec_gemini_enabled=sec_gemini_enabled,
+            router_model=router_model,
         )
         self.prompt_generator = (
             PromptGenerator(
