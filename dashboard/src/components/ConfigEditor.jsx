@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Save, Trash2, Plus, RefreshCw, X } from 'lucide-react';
+import { FileText, Save, Trash2, Plus } from 'lucide-react';
 import * as api from '../api';
 
 const ConfigEditor = () => {
@@ -9,6 +9,8 @@ const ConfigEditor = () => {
   const [isNew, setIsNew] = useState(false);
   const [newPath, setNewPath] = useState('');
   const [status, setStatus] = useState('');
+  const [parsedConfig, setParsedConfig] = useState(null);
+  const [parseError, setParseError] = useState('');
 
   const refreshConfigs = () => {
     api.listConfigs().then(setConfigs).catch(console.error);
@@ -38,6 +40,66 @@ const ConfigEditor = () => {
     }
   }, [selectedPath, isNew]);
 
+  useEffect(() => {
+    if (!content.trim()) {
+      setParsedConfig(null);
+      setParseError('');
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(content);
+      setParsedConfig(parsed);
+      setParseError('');
+    } catch (err) {
+      setParsedConfig(null);
+      setParseError(err.message);
+    }
+  }, [content]);
+
+  const updateParsedConfig = (updater) => {
+    if (!parsedConfig || typeof parsedConfig !== 'object' || Array.isArray(parsedConfig)) {
+      setStatus('Visual controls require a JSON object configuration.');
+      return;
+    }
+    const nextConfig = JSON.parse(JSON.stringify(parsedConfig));
+    updater(nextConfig);
+    setContent(JSON.stringify(nextConfig, null, 2));
+  };
+
+  const todoMaxTokens = parsedConfig?.todo_generation?.max_tokens ?? '';
+  const webSearchSetting = parsedConfig?.tools?.web_search;
+  const webSearchEnabled = typeof webSearchSetting === 'boolean'
+    ? webSearchSetting
+    : (typeof webSearchSetting === 'object' && webSearchSetting !== null
+        ? webSearchSetting.enabled ?? true
+        : true);
+
+  const handleTodoMaxTokensChange = (value) => {
+    updateParsedConfig((draft) => {
+      const parsedValue = value === '' ? null : Number(value);
+      if (!draft.todo_generation || typeof draft.todo_generation !== 'object') {
+        draft.todo_generation = {};
+      }
+      if (!parsedValue || Number.isNaN(parsedValue) || parsedValue <= 0) {
+        delete draft.todo_generation.max_tokens;
+        if (Object.keys(draft.todo_generation).length === 0) {
+          delete draft.todo_generation;
+        }
+        return;
+      }
+      draft.todo_generation.max_tokens = Math.floor(parsedValue);
+    });
+  };
+
+  const handleWebSearchToggle = (checked) => {
+    updateParsedConfig((draft) => {
+      if (!draft.tools || typeof draft.tools !== 'object') {
+        draft.tools = {};
+      }
+      draft.tools.web_search = checked;
+    });
+  };
 
   const handleSave = async () => {
     try {
@@ -123,6 +185,37 @@ const ConfigEditor = () => {
                         </button>
                     </div>
                 </div>
+                <div className="visual-config">
+                  <div className="visual-header">
+                    <h4>Visual Fixes</h4>
+                    {parseError && (
+                      <span className="parse-error">Invalid JSON: {parseError}</span>
+                    )}
+                  </div>
+                  <div className="visual-grid">
+                    <div className="form-group">
+                      <label>TODO generation max tokens</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={todoMaxTokens}
+                        onChange={(e) => handleTodoMaxTokensChange(e.target.value)}
+                        disabled={!!parseError || !parsedConfig}
+                      />
+                      <span className="hint">Lower this if OpenRouter returns token budget errors.</span>
+                    </div>
+                    <div className="form-group checkbox">
+                      <label>Enable web search tool</label>
+                      <input
+                        type="checkbox"
+                        checked={webSearchEnabled}
+                        onChange={(e) => handleWebSearchToggle(e.target.checked)}
+                        disabled={!!parseError || !parsedConfig}
+                      />
+                      <span className="hint">Requires an OpenAI key in Settings.</span>
+                    </div>
+                  </div>
+                </div>
                 <textarea 
                     className="code-editor"
                     value={content}
@@ -153,6 +246,18 @@ const ConfigEditor = () => {
         .actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
         .status-msg { font-size: 0.8rem; color: var(--text-muted); }
         .danger { color: var(--error); }
+
+        .visual-config { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+        .visual-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 0.75rem; }
+        .visual-header h4 { font-size: 0.9rem; font-weight: 600; }
+        .parse-error { color: var(--error); font-size: 0.75rem; }
+        .visual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 0.8rem; color: var(--text-secondary); }
+        .form-group input[type="number"] { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; padding: 8px 10px; }
+        .form-group.checkbox { align-items: flex-start; }
+        .form-group.checkbox input { margin-top: 4px; }
+        .hint { font-size: 0.75rem; color: var(--text-muted); }
 
         .code-editor { flex: 1; background: #0d0d10; border: 1px solid var(--border-color); border-radius: 6px; color: #d1d1d1; padding: 1rem; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 14px; line-height: 1.5; resize: none; outline: none; min-height: 200px; }
         .empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }

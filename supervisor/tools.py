@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import re
 import uuid
 import tiktoken
@@ -69,6 +70,36 @@ class SupervisorTools:
     def _count_text_tokens(self, text: str) -> int:
         """Count tokens in a text string."""
         return len(self.tokenizer.encode(text))
+
+    def _get_tooling_config(self) -> Dict[str, Any]:
+        if self.orchestrator and isinstance(self.orchestrator.config, dict):
+            tooling = self.orchestrator.config.get("tools")
+            if isinstance(tooling, dict):
+                return tooling
+        return {}
+
+    def _resolve_openai_api_key(self) -> str | None:
+        env_key = os.getenv("OPENAI_API_KEY")
+        if env_key:
+            return env_key
+        try:
+            from .api.settings import settings_store
+        except Exception:
+            return None
+        settings = settings_store.load()
+        return settings.api_keys.openai_key or None
+
+    def _web_search_enabled(self) -> bool:
+        tooling = self._get_tooling_config()
+        if not tooling:
+            return True
+        value = tooling.get("web_search", True)
+        if isinstance(value, dict):
+            return bool(value.get("enabled", True))
+        return bool(value)
+
+    def _web_search_available(self) -> bool:
+        return self._web_search_enabled() and bool(self._resolve_openai_api_key())
 
     def _smart_truncate_logs(self, logs: str, max_tokens: int) -> str:
         """Intelligently truncate logs to fit within token limit, preserving recent content."""
@@ -478,23 +509,6 @@ class SupervisorTools:
             {
                 "type": "function",
                 "function": {
-                    "name": "web_search",
-                    "description": "Search the web for current information and latest updates",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {
-                                "type": "string",
-                                "description": "Search query for web search",
-                            }
-                        },
-                        "required": ["query"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
                     "name": "finished",
                     "description": "Complete the supervisor session and clean up all instances",
                     "parameters": {
@@ -510,6 +524,27 @@ class SupervisorTools:
                 },
             },
         ]
+
+        if self._web_search_available():
+            tools.append(
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "web_search",
+                        "description": "Search the web for current information and latest updates",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {
+                                    "type": "string",
+                                    "description": "Search query for web search",
+                                }
+                            },
+                            "required": ["query"],
+                        },
+                    },
+                }
+            )
 
         # Add appropriate submission tools based on mode
         if self.benchmark_mode and self.submission_handler:
@@ -1603,10 +1638,19 @@ Here is the query:
         try:
             # Import here to avoid circular imports
             from openai import OpenAI
-            import os
+
+            api_key = self._resolve_openai_api_key()
+            if not api_key:
+                logging.warning(
+                    "Web search unavailable: OpenAI API key not configured"
+                )
+                return (
+                    "❌ Web search unavailable: OpenAI API key not configured. "
+                    "Set OPENAI_API_KEY or configure it in the dashboard settings."
+                )
 
             # Create OpenAI client for responses API
-            client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+            client = OpenAI(api_key=api_key)
 
             logging.info(f"🔍 Performing web search: {query}")
 
