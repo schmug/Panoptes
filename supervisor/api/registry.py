@@ -240,8 +240,16 @@ class SupervisorRegistry:
             elif sec_gemini_key:
                 sec_gemini_enabled = True
 
-        if not model:
-            model = settings.session_defaults.supervisor_model
+        def _normalize_model(value: Optional[str]) -> Optional[str]:
+            if value is None:
+                return None
+            if isinstance(value, str):
+                value = value.strip()
+            return value or None
+
+        model = _normalize_model(model) or _normalize_model(
+            settings.session_defaults.supervisor_model
+        )
 
         if not model:
             if supervisor_provider == "ollama":
@@ -257,13 +265,18 @@ class SupervisorRegistry:
             )
 
         # Load summarization and router models from settings or env vars
-        summarization_model = (
+        summarization_model = _normalize_model(
             settings.session_defaults.summarization_model
-            or os.getenv("SUMMARIZATION_MODEL")
-        )
-        router_model = settings.session_defaults.router_model or os.getenv(
-            "ROUTER_MODEL"
-        )
+        ) or _normalize_model(os.getenv("SUMMARIZATION_MODEL"))
+        router_model = _normalize_model(
+            settings.session_defaults.router_model
+        ) or _normalize_model(os.getenv("ROUTER_MODEL"))
+
+        # If no dedicated model is configured, inherit from the supervisor model
+        if not summarization_model:
+            summarization_model = model
+        if not router_model:
+            router_model = model
 
         subagent_api_key = None
         subagent_base_url = None
