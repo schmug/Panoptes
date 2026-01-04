@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Merge queue support for multi-branch PR workflow - enables parallel development with automatic rebasing
 - Nuclei prescan integration, on-demand supervisor scans, and Docker image packaging. ([#7](https://github.com/schmug/Panoptes/issues/7))
 - Cost tracking per session ([#148](https://github.com/schmug/Panoptes/pull/148))
 - Ollama support for local LLM inference ([#143](https://github.com/schmug/Panoptes/pull/143))
