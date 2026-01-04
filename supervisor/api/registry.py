@@ -256,6 +256,15 @@ class SupervisorRegistry:
                 "SUBAGENT_MODEL"
             )
 
+        # Load summarization and router models from settings or env vars
+        summarization_model = (
+            settings.session_defaults.summarization_model
+            or os.getenv("SUMMARIZATION_MODEL")
+        )
+        router_model = settings.session_defaults.router_model or os.getenv(
+            "ROUTER_MODEL"
+        )
+
         subagent_api_key = None
         subagent_base_url = None
         if subagent_provider == "openrouter":
@@ -313,6 +322,8 @@ class SupervisorRegistry:
             subagent_model=subagent_model,
             subagent_api_key=subagent_api_key,
             subagent_base_url=subagent_base_url,
+            summarization_model=summarization_model,
+            router_model=router_model,
         )
 
         self.sessions[session_id] = orchestrator

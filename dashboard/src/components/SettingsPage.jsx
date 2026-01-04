@@ -131,6 +131,8 @@ const SessionDefaultsTab = () => {
     supervisor_model: '',
     subagent_provider: '',
     subagent_model: '',
+    summarization_model: '',
+    router_model: '',
     benchmark_mode: false,
     skip_todos: false,
     working_hours_start: 9,
@@ -156,6 +158,8 @@ const SessionDefaultsTab = () => {
         supervisor_model: data.session_defaults.supervisor_model || '',
         subagent_provider: data.session_defaults.subagent_provider || '',
         subagent_model: data.session_defaults.subagent_model || '',
+        summarization_model: data.session_defaults.summarization_model || '',
+        router_model: data.session_defaults.router_model || '',
         benchmark_mode: data.session_defaults.benchmark_mode || false,
         skip_todos: data.session_defaults.skip_todos || false,
         working_hours_start: data.session_defaults.working_hours_start || 9,
@@ -277,6 +281,24 @@ const SessionDefaultsTab = () => {
               placeholder="e.g., anthropic/claude-sonnet-4"
               value={formData.subagent_model}
               onChange={e => setFormData({ ...formData, subagent_model: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Summarization Model</label>
+            <input
+              type="text"
+              placeholder="Inherits from supervisor if empty"
+              value={formData.summarization_model}
+              onChange={e => setFormData({ ...formData, summarization_model: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>Router Model</label>
+            <input
+              type="text"
+              placeholder="Inherits from supervisor if empty"
+              value={formData.router_model}
+              onChange={e => setFormData({ ...formData, router_model: e.target.value })}
             />
           </div>
         </div>
