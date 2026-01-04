@@ -4,6 +4,7 @@ Security tests for API endpoints.
 
 from unittest.mock import patch, AsyncMock
 
+
 class TestSessionSecurity:
     """Tests for security related session constraints."""
 
@@ -17,7 +18,7 @@ class TestSessionSecurity:
             payload = {
                 "config": {"instructions": "Test task"},
                 "duration": 30,
-                "codex_binary": "/bin/sh"
+                "codex_binary": "/bin/sh",
             }
 
             response = api_client.post("/sessions", json=payload)
