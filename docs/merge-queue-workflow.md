@@ -1,4 +1,4 @@
-# Multi-Branch PR Workflow with Merge Queue
+# Multi-Branch PR Workflow
 
 This guide covers the optimal workflow for managing multiple parallel PRs from worktrees.
 
@@ -9,9 +9,64 @@ When working with 5-10 parallel branches via git worktrees, the traditional PR w
 - CI runs again after each rebase
 - Manual intervention required at each step
 
-**Solution:** GitHub's merge queue automates this entire process.
+**Solutions:**
+1. **Auto-merge** - Works on all repos (recommended for personal accounts)
+2. **Merge queue** - Requires organization-owned repo (free for public repos)
 
-## How Merge Queue Works
+---
+
+## Auto-Merge (Works on All Repos)
+
+Auto-merge is the simplest solution and works on personal accounts. PRs merge automatically when CI passes.
+
+### Enable Auto-Merge on PRs
+
+```bash
+# Create PR with auto-merge enabled
+gh pr create --fill
+gh pr merge --squash --auto
+
+# Or enable auto-merge on existing PRs
+gh pr merge <PR_NUMBER> --squash --auto
+```
+
+### Batch Enable for All Your PRs
+
+```bash
+# Enable auto-merge on all your open PRs
+gh pr list --author @me --json number --jq '.[].number' | \
+  xargs -I {} gh pr merge {} --squash --auto
+```
+
+### Workflow
+
+```
+PR #1 ──► CI passes ──► Auto-merges
+PR #2 ──► CI passes ──► Conflict! ──► Rebase ──► CI ──► Auto-merges
+PR #3 ──► CI passes ──► Auto-merges
+```
+
+**Trade-off:** You still need to manually rebase PRs that conflict after earlier PRs merge. But the merge itself is automatic.
+
+### Minimize Rebasing with Domain Separation
+
+Structure worktrees to touch different files:
+
+```bash
+git worktree add ../panoptes-api feat/api          # supervisor/api/
+git worktree add ../panoptes-dash feat/dashboard   # dashboard/
+git worktree add ../panoptes-docs feat/docs        # docs/
+```
+
+PRs touching different directories merge without conflicts = no rebasing needed.
+
+---
+
+## Merge Queue (Organization Repos Only)
+
+> **Note:** Merge queue requires an organization-owned repository. It's free for public repos in organizations, or requires GitHub Enterprise Cloud for private repos.
+
+### How Merge Queue Works
 
 ```
                     ┌─────────────┐
