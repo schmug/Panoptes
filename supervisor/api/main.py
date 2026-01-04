@@ -142,6 +142,9 @@ async def list_sessions():
 async def start_session(data: SessionCreate):
     """Start a new supervisor session with the given configuration."""
     try:
+        # Security: Read codex_binary from environment only, not user input
+        codex_binary = os.environ.get("CODEX_BINARY", "./codex-rs/target/release/codex")
+
         session_id = await registry.start_session(
             config=data.config,
             duration=data.duration,
@@ -155,9 +158,7 @@ async def start_session(data: SessionCreate):
             prescan=data.prescan,
             resume_id=data.resume_id,
             verbose=data.verbose,
-            codex_binary=os.environ.get(
-                "CODEX_BINARY", "./codex-rs/target/release/codex"
-            ),
+            codex_binary=codex_binary,
             finish_on_submit=data.finish_on_submit,
             working_hours_start=data.working_hours_start,
             working_hours_end=data.working_hours_end,
