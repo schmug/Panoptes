@@ -9,6 +9,7 @@ For production deployments, add authentication middleware or run behind an
 authenticating reverse proxy. All endpoints are unauthenticated by default.
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 
@@ -44,6 +45,25 @@ logger = logging.getLogger(__name__)
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
+
+# Locks for session deletion to prevent race conditions during cleanup
+# Uses per-session locks to allow concurrent operations on different sessions
+_session_deletion_locks: Dict[str, asyncio.Lock] = {}
+_deletion_locks_guard = asyncio.Lock()
+
+
+async def _get_session_deletion_lock(session_id: str) -> asyncio.Lock:
+    """Get or create a lock for a specific session's deletion operation."""
+    async with _deletion_locks_guard:
+        if session_id not in _session_deletion_locks:
+            _session_deletion_locks[session_id] = asyncio.Lock()
+        return _session_deletion_locks[session_id]
+
+
+async def _cleanup_session_deletion_lock(session_id: str) -> None:
+    """Remove a session's deletion lock after deletion is complete."""
+    async with _deletion_locks_guard:
+        _session_deletion_locks.pop(session_id, None)
 
 
 @asynccontextmanager
@@ -97,6 +117,7 @@ class SessionCreate(BaseModel):
     skip_todos: bool = False
     benchmark_mode: bool = False
     use_prompt_generation: bool = False
+    prescan: bool = False
     # Parity flags
     resume_id: Optional[str] = None
     verbose: bool = False
@@ -134,6 +155,7 @@ async def start_session(data: SessionCreate):
             skip_todos=data.skip_todos,
             benchmark_mode=data.benchmark_mode,
             use_prompt_generation=data.use_prompt_generation,
+            prescan=data.prescan,
             resume_id=data.resume_id,
             verbose=data.verbose,
             codex_binary=codex_binary,
@@ -183,27 +205,44 @@ async def get_session_status(session_id: str):
 
 @app.delete("/sessions/{session_id}", tags=["Sessions"])
 async def delete_session(session_id: str):
-    """Stop and delete a session and its logs."""
-    # First stop if running
-    await registry.stop_session(session_id)
+    """Stop and delete a session and its logs.
 
-    # Then delete logs
-    session_dir = Path("./logs") / f"supervisor_{session_id}"
-    if session_dir.exists():
-        import shutil
+    Uses a per-session lock to prevent race conditions between stopping
+    the session and deleting its log files.
+    """
+    import shutil
 
-        shutil.rmtree(session_dir)
-        return {"status": "deleted", "id": session_id}
+    # Acquire a lock for this specific session to prevent concurrent deletion
+    # and ensure all writes are flushed before we delete
+    lock = await _get_session_deletion_lock(session_id)
 
-    # Try alternative log naming if it exists
-    alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
-    if alt_dir.exists():
-        import shutil
+    try:
+        async with lock:
+            # First stop if running - this ensures:
+            # 1. The orchestrator is shut down
+            # 2. Background tasks are cancelled and awaited
+            # 3. Log file handlers are closed and flushed
+            await registry.stop_session(session_id)
 
-        shutil.rmtree(alt_dir)
-        return {"status": "deleted", "id": session_id}
+            # Small delay to ensure file handles are fully released by the OS
+            await asyncio.sleep(0.1)
 
-    raise HTTPException(status_code=404, detail="Session directory not found")
+            # Then delete logs
+            session_dir = Path("./logs") / f"supervisor_{session_id}"
+            if session_dir.exists():
+                shutil.rmtree(session_dir)
+                return {"status": "deleted", "id": session_id}
+
+            # Try alternative log naming if it exists
+            alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
+            if alt_dir.exists():
+                shutil.rmtree(alt_dir)
+                return {"status": "deleted", "id": session_id}
+
+            raise HTTPException(status_code=404, detail="Session directory not found")
+    finally:
+        # Clean up the lock entry to prevent memory leaks
+        await _cleanup_session_deletion_lock(session_id)
 
 
 @app.get("/sessions/{session_id}/logs", tags=["Sessions"])

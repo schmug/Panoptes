@@ -1020,6 +1020,7 @@ class SupervisorOrchestrator:
 
             session_finished = False
             tool_calls_data = []
+            tool_responses = []  # Track tool responses explicitly to avoid off-by-one errors
 
             if message.tool_calls:
                 for tool_call in message.tool_calls:
@@ -1080,7 +1081,7 @@ class SupervisorOrchestrator:
                                 "🏁 Benchmark submission completed - ending session"
                             )
 
-                    self.conversation_history.append(
+                    tool_responses.append(
                         {
                             "role": "tool",
                             "tool_call_id": tool_call.id,
@@ -1097,15 +1098,11 @@ class SupervisorOrchestrator:
                 if tool_calls_data:
                     assistant_message["tool_calls"] = tool_calls_data
 
-                if tool_calls_data:
-                    tool_responses = self.conversation_history[-len(tool_calls_data) :]
-                    self.conversation_history = self.conversation_history[
-                        : -len(tool_calls_data)
-                    ]
-                    self.conversation_history.append(assistant_message)
+                # Add assistant message first, then tool responses
+                # This ensures proper ordering: assistant (with tool_calls) -> tool responses
+                self.conversation_history.append(assistant_message)
+                if tool_responses:
                     self.conversation_history.extend(tool_responses)
-                else:
-                    self.conversation_history.append(assistant_message)
             return session_finished
 
         except Exception as e:

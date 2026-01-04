@@ -9,6 +9,14 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple
 import aiofiles
 
+from .nuclei import (
+    DEFAULT_MAX_FINDINGS,
+    DEFAULT_RATE_LIMIT_SECONDS,
+    DEFAULT_TIMEOUT_SECONDS,
+    resolve_target,
+    run_nuclei_scan,
+)
+
 
 class SupervisorTools:
     def __init__(
@@ -34,6 +42,7 @@ class SupervisorTools:
         self.notes_dir.mkdir(exist_ok=True)
         self.todo_file = session_dir / "supervisor_todo.json"
         self.tokenizer = tiktoken.get_encoding("o200k_base")
+        self._nuclei_last_run_at: datetime | None = None
 
         # Initialize submission handlers
         self._init_submission_handlers()
@@ -429,6 +438,46 @@ class SupervisorTools:
             {
                 "type": "function",
                 "function": {
+                    "name": "run_nuclei_scan",
+                    "description": "Run a nuclei scan against a target and return structured findings",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "target": {
+                                "type": "string",
+                                "description": "Target URL or host to scan (optional; defaults to config target)",
+                            },
+                            "templates": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Template paths to include (optional)",
+                            },
+                            "severity": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Severity filter (optional)",
+                            },
+                            "exclude": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Exclude patterns for noisy templates (optional)",
+                            },
+                            "max_findings": {
+                                "type": "number",
+                                "description": "Maximum findings to return (optional)",
+                            },
+                            "timeout_seconds": {
+                                "type": "number",
+                                "description": "Timeout for the scan in seconds (optional)",
+                            },
+                        },
+                        "required": [],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
                     "name": "web_search",
                     "description": "Search the web for current information and latest updates",
                     "parameters": {
@@ -557,6 +606,8 @@ class SupervisorTools:
                 return await self._search_supervisor_history(arguments)
             elif tool_name == "wait_for_instance":
                 return await self._wait_for_instance(arguments)
+            elif tool_name == "run_nuclei_scan":
+                return await self._run_nuclei_scan(arguments)
             elif tool_name == "web_search":
                 return await self._web_search(arguments)
             elif tool_name == "finished":
@@ -1048,7 +1099,10 @@ class SupervisorTools:
                     return f"✅ Completed todo item '{todo_item['description']}'"
 
                 elif action == "remove":
-                    parent_list.remove(todo_item)
+                    try:
+                        parent_list.remove(todo_item)
+                    except ValueError:
+                        return "❌ Todo item not found in parent list"
                     await self._save_todo_list(todos)
                     return f"✅ Removed todo item '{todo_item['description']}'"
 
@@ -1283,6 +1337,56 @@ class SupervisorTools:
         except asyncio.CancelledError:
             logging.info(f"🛑 Wait for instance {instance_id} cancelled")
             return f"🛑 Wait for instance {instance_id} cancelled due to supervisor shutdown"
+
+    async def _run_nuclei_scan(self, args: Dict[str, Any]) -> str:
+        """Run a nuclei scan and return structured findings."""
+        nuclei_config = {}
+        if self.orchestrator and isinstance(self.orchestrator.config, dict):
+            nuclei_config = self.orchestrator.config.get("nuclei") or {}
+
+        if nuclei_config.get("enabled") is False:
+            return "❌ Nuclei scanning is disabled (nuclei.enabled is false)."
+
+        target = args.get("target") or resolve_target(
+            self.orchestrator.config if self.orchestrator else {},
+            nuclei_config.get("target"),
+        )
+        if not target:
+            return "❌ No nuclei target configured (set target or config scope)."
+
+        rate_limit_seconds = nuclei_config.get(
+            "rate_limit_seconds", DEFAULT_RATE_LIMIT_SECONDS
+        )
+        now = datetime.now(timezone.utc)
+        if self._nuclei_last_run_at:
+            elapsed = (now - self._nuclei_last_run_at).total_seconds()
+            if elapsed < rate_limit_seconds:
+                wait_seconds = int(rate_limit_seconds - elapsed)
+                return (
+                    "❌ Nuclei scan rate limited. "
+                    f"Wait {wait_seconds} seconds before retrying."
+                )
+        self._nuclei_last_run_at = now
+
+        output_dir = self.session_dir / "nuclei"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"scan_{int(now.timestamp())}.jsonl"
+
+        result = await run_nuclei_scan(
+            target=target,
+            templates=args.get("templates") or nuclei_config.get("templates"),
+            severity=args.get("severity") or nuclei_config.get("severity"),
+            exclude_patterns=args.get("exclude") or nuclei_config.get("exclude"),
+            output_path=output_path,
+            templates_dir=nuclei_config.get("templates_dir"),
+            nuclei_binary=nuclei_config.get("binary"),
+            timeout_seconds=args.get("timeout_seconds")
+            or nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
+            max_findings=args.get("max_findings")
+            or nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
+        )
+
+        return json.dumps(result, indent=2)
 
     async def _read_supervisor_conversation(self, args: Dict[str, Any]) -> str:
         """Read the full supervisor conversation history."""

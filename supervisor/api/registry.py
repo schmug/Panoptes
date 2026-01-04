@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
 from ..cost_tracking import load_session_costs, format_cost
+from ..nuclei_prescan import run_nuclei_prescan
 from .settings import settings_store
 
 
@@ -58,6 +59,7 @@ class SupervisorRegistry:
         skip_todos: bool = False,
         benchmark_mode: bool = False,
         use_prompt_generation: bool = False,
+        prescan: bool = False,
         resume_id: Optional[str] = None,
         verbose: bool = False,
         codex_binary: str = os.environ.get(
@@ -98,8 +100,8 @@ class SupervisorRegistry:
                         with open(configs[0], "r") as f:
                             config = yaml.safe_load(f)
 
-            if not config:
-                raise ValueError("Could not find configuration for session resumption")
+        if not config:
+            raise ValueError("Could not find configuration for session resumption")
 
             # Setup file logging for resumed session
             file_handler = setup_session_logging(session_dir, verbose)
@@ -115,6 +117,23 @@ class SupervisorRegistry:
         # Setup file logging for this session
         file_handler = setup_session_logging(session_dir, verbose)
         self.log_handlers[session_id] = file_handler
+
+        if not resume_id or prescan:
+            try:
+                prescan_result = await run_nuclei_prescan(
+                    config, session_dir, force=prescan
+                )
+                if prescan_result:
+                    config.setdefault("nuclei", {})
+                    config["nuclei"]["prescan_results"] = prescan_result
+                    summary = prescan_result.get("summary", {})
+                    logging.info(
+                        "✅ Nuclei prescan complete: %s findings (raw=%s)",
+                        summary.get("total_filtered", 0),
+                        summary.get("total_raw", 0),
+                    )
+            except Exception as exc:
+                logging.error("Nuclei prescan failed: %s", exc)
 
         # Filter out empty strings - treat them as None
         openrouter_key = (
