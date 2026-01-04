@@ -83,7 +83,9 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   }, [sessionId, instance.instance_id]);
 
   useEffect(() => {
-    if (showLogs) fetchLogs();
+    if (showLogs) {
+      void fetchLogs();
+    }
   }, [showLogs, fetchLogs]);
 
   const handleFollowup = async () => {
@@ -197,7 +199,10 @@ const NotesPanel = ({ sessionId }) => {
   }, [sessionId]);
 
   useEffect(() => {
-    fetchNotes();
+    const timer = setTimeout(() => {
+      void fetchNotes();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchNotes]);
 
   const handleAddNote = async () => {
@@ -266,9 +271,14 @@ const HistoryPanel = ({ sessionId }) => {
         console.error("Failed to fetch history", err);
       }
     };
-    fetchHistory();
+    const timer = setTimeout(() => {
+      void fetchHistory();
+    }, 0);
     const interval = setInterval(fetchHistory, 10000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, [sessionId, expanded]);
 
   return (
@@ -309,9 +319,14 @@ const CostPanel = ({ sessionId }) => {
   }, [sessionId]);
 
   useEffect(() => {
-    fetchCosts();
+    const timer = setTimeout(() => {
+      void fetchCosts();
+    }, 0);
     const interval = setInterval(fetchCosts, 15000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, [fetchCosts]);
 
   if (error) {
@@ -451,12 +466,13 @@ const SessionDetail = ({ sessionId }) => {
 
   useEffect(() => {
     isMountedRef.current = true;
-    // Use void to explicitly handle the promise without awaiting
-    // fetchData already has its own error handling via try/catch
-    void fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
     const interval = setInterval(fetchData, 5000);
     return () => {
       isMountedRef.current = false;
+      clearTimeout(timer);
       clearInterval(interval);
     };
   }, [fetchData]);
