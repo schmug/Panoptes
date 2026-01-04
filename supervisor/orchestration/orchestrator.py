@@ -91,6 +91,11 @@ class SupervisorOrchestrator:
         )
         self.sec_gemini_enabled = sec_gemini_enabled
 
+        # If dedicated models are not provided, fall back to the supervisor model so
+        # all LLM calls respect the configured defaults.
+        summarization_model = summarization_model or supervisor_model
+        router_model = router_model or supervisor_model
+
         self.codex_instance_manager = InstanceManager(
             session_dir,
             codex_binary,
