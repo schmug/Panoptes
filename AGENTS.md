@@ -215,6 +215,24 @@ For full CLI options and advanced features (working hours, model switching, prom
 
 ## Git Workflow
 
+### Branch Strategy
+
+```
+main (production)          staging (dev/integration)         feature branches
+      │                           │                                │
+      │◄──── PR (release) ────────│◄──── PR (feature) ────────────│
+      │                           │                                │
+  Protected                 Auto-deploys to                   Worker worktrees
+  Requires PR               Cloudflare dev                    Isolated work
+```
+
+**Branch types:**
+- `main` - Production releases only. Protected, requires PR from `staging`. Deploys to production.
+- `staging` - Integration branch. All feature PRs target this. Auto-deploys to Cloudflare dev environment.
+- `feat/<description>` - Feature branches, created from `staging`
+- `fix/<description>` - Bug fix branches, created from `staging`
+- `hotfix/<description>` - Critical production fixes, created from `main` (rare, merge to both main and staging)
+
 **Branch naming**: `<type>/<short-description>` (e.g., `feat/dashboard-auth`, `fix/context-overflow`)
 
 **Conventional commits** - Use these prefixes:
@@ -226,11 +244,117 @@ For full CLI options and advanced features (working hours, model switching, prom
 - `chore:` - Build, deps, config changes
 
 **Workflow**:
-1. Create feature branch from `main` before starting work
+1. Create feature branch from `staging` (not main) before starting work
 2. Commit after each logical chunk of work (don't batch large changes)
 3. Update `CHANGELOG.md` under the `[Unreleased]` section before creating a PR
-4. Create PR for review using `/commit-push-pr` skill when feature is complete
-5. Never commit directly to `main`
+4. Create PR targeting `staging` using `/commit-push-pr` skill when feature is complete
+5. Never commit directly to `main` or `staging`
+6. When ready for production release: create PR from `staging` to `main`
+
+### Release Process
+
+1. Ensure all PRs are merged to `staging`
+2. Verify CI is green on `staging` branch
+3. Test on Cloudflare dev deployment
+4. Create PR: `staging` → `main` with release notes
+5. After merge, `main` deploys to production
+6. Tag the release: `git tag -a v1.x.x -m "Release description"`
+
+## Multi-Agent Coordination
+
+When spawning multiple subagent workers, the main Claude must prevent file conflicts to avoid merge issues.
+
+### Conflict Prevention Protocol
+
+**Before spawning a worker**, main Claude MUST:
+
+1. **Check active workers**: List all running workers and their file scopes
+   ```bash
+   # List active worktrees
+   git worktree list
+
+   # Check each worker's claimed files
+   cat .git/worktrees/<worker>/claude-file-scope.txt
+   ```
+
+2. **Analyze task scope**: Determine which files/directories the new task will likely modify
+   - Consider the task description and likely code paths
+   - Be conservative - claim entire directories if uncertain
+
+3. **Detect conflicts**: Compare new task scope against active worker scopes
+   - **Hard conflict**: Same file claimed by multiple workers → DO NOT spawn
+   - **Soft conflict**: Same directory but different files → Proceed with caution
+   - **No conflict**: Disjoint file scopes → Safe to spawn
+
+4. **Handle conflicts**:
+   - Wait for conflicting worker to complete before spawning
+   - Split the task to avoid overlapping files
+   - Ask user for guidance if task cannot be split
+
+### File Scope Declaration
+
+Each worker MUST declare its file scope at startup by creating:
+```
+.git/worktrees/<worker-name>/claude-file-scope.txt
+```
+
+Format:
+```
+# Claimed files and directories for this worker
+# One path per line, directories end with /
+
+supervisor/api/
+supervisor/tools.py
+dashboard/src/components/LogViewer.tsx
+```
+
+### Worker Spawning Checklist
+
+```
+□ List active workers: git worktree list
+□ Read each worker's claude-file-scope.txt
+□ Determine new task's likely file scope
+□ Check for overlapping paths
+□ If conflict exists: wait, split, or ask user
+□ If no conflict: spawn worker with scope declaration
+□ Worker creates claude-file-scope.txt immediately after starting
+```
+
+### Conflict Resolution Strategies
+
+| Scenario | Resolution |
+|----------|------------|
+| Two tasks need same file | Queue second task, wait for first to complete |
+| Tasks need same directory, different files | Allow with explicit file-level claims |
+| Urgent task conflicts with long-running task | Ask user - may need to terminate/reassign |
+| Circular dependency detected | Combine into single task |
+
+### Example: Safe Parallel Work
+
+```
+Worker A (feat/api-auth):
+  - supervisor/api/auth.py (new file)
+  - supervisor/api/middleware.py
+
+Worker B (feat/dashboard-logs):
+  - dashboard/src/components/LogViewer.tsx
+  - dashboard/src/hooks/useLogs.ts
+
+→ No overlap, safe to run in parallel
+```
+
+### Example: Conflict Detected
+
+```
+Worker A (feat/api-refactor):
+  - supervisor/api/  (entire directory)
+
+Worker B (feat/api-auth):
+  - supervisor/api/auth.py
+
+→ CONFLICT: Worker B's files overlap with Worker A's directory claim
+→ Resolution: Wait for Worker A to complete, or have Worker A narrow its scope
+```
 
 ## Changelog Maintenance
 
@@ -312,7 +436,8 @@ Additional context or implementation details.
 **Starting work on an issue**:
 1. Check existing issues: `gh issue list`
 2. Assign yourself if needed: `gh issue edit 123 --add-assignee @me`
-3. Create feature branch: `git checkout -b feat/issue-123-description`
+3. Ensure you're on staging: `git checkout staging && git pull origin staging`
+4. Create feature branch from staging: `git checkout -b feat/issue-123-description`
 
 **During development**:
 - Reference issues in commits: `fix: resolve auth bug (fixes #123)`
@@ -337,9 +462,13 @@ Additional context or implementation details.
 
 **In PR body** (preferred - most visible):
 ```bash
-gh pr create --title "feat: add log filtering" --body "Implements severity filtering for real-time logs.
+# Feature PRs target staging (default for new features)
+gh pr create --base staging --title "feat: add log filtering" --body "Implements severity filtering for real-time logs.
 
 Closes #123"
+
+# Release PRs target main (only from staging branch)
+gh pr create --base main --title "release: v1.2.0" --body "Release notes..."
 ```
 
 **In commit messages**:
@@ -398,7 +527,20 @@ gh api repos/schmug/Panoptes/pulls/<PR_NUMBER>/comments --jq '.[] | "\(.path):\(
 
 ## CI/CD
 
-GitHub Actions runs on every PR and push to `main`. **All checks must pass before merging.**
+GitHub Actions runs on every PR and push to `staging` and `main`. **All checks must pass before merging.**
+
+### Deployment Pipeline
+
+| Branch | Environment | URL | Trigger |
+|--------|-------------|-----|---------|
+| `staging` | Development | Cloudflare dev deployment | Auto on merge |
+| `main` | Production | Production deployment | Auto on merge |
+
+**Deployment flow:**
+1. Feature PR merges to `staging` → CI runs → Auto-deploys to dev
+2. Test on dev environment, verify functionality
+3. When ready: PR `staging` → `main` → CI runs → Auto-deploys to production
+4. Tag release on `main` after successful production deploy
 
 ### CI Jobs
 
