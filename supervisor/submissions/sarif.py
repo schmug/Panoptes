@@ -325,20 +325,22 @@ def convert_vulnerability_to_sarif(
 class SARIFSubmissionHandler(BaseSubmissionHandler):
     """Handler for exporting vulnerability findings in SARIF format."""
 
-    def _get_vuln_dedupe_key(
+    def _get_vuln_dedupe_keys(
         self, vuln: Dict[str, Any], entry: Optional[Dict[str, Any]] = None
-    ) -> str:
-        """Build a stable key to avoid duplicate SARIF results."""
+    ) -> list[str]:
+        """Build stable keys to avoid duplicate SARIF results."""
+        keys: list[str] = []
         for source in (entry or {}, vuln):
             vuln_hash = source.get("vuln_hash") or source.get("hash")
             if vuln_hash:
-                return f"hash:{vuln_hash}"
+                keys.append(f"hash:{vuln_hash}")
 
         title = (vuln.get("title") or "").strip().lower()
         asset = (vuln.get("asset") or "").strip().lower()
         vuln_type = (vuln.get("vuln_type") or "").strip().lower()
         description = (vuln.get("description") or "").strip().lower()[:200]
-        return f"fields:{title}|{asset}|{vuln_type}|{description}"
+        keys.append(f"fields:{title}|{asset}|{vuln_type}|{description}")
+        return keys
 
     def _add_vulnerability(
         self,
@@ -348,10 +350,10 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
         entry: Optional[Dict[str, Any]] = None,
     ) -> None:
         """Add a vulnerability to the SARIF builder with de-duplication."""
-        dedupe_key = self._get_vuln_dedupe_key(vuln, entry)
-        if dedupe_key in seen:
+        dedupe_keys = self._get_vuln_dedupe_keys(vuln, entry)
+        if any(key in seen for key in dedupe_keys):
             return
-        seen.add(dedupe_key)
+        seen.update(dedupe_keys)
         convert_vulnerability_to_sarif(vuln, builder)
 
     def get_handler_type(self) -> str:

@@ -10,6 +10,7 @@ from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
 
 from supervisor.api.registry import SupervisorRegistry
+from supervisor.api.settings import Settings
 
 
 class TestRegistryInit:
@@ -185,7 +186,13 @@ class TestStartSession:
         registry = SupervisorRegistry(logs_dir=tmp_path)
 
         # Clear any env vars
-        with patch.dict("os.environ", {}, clear=True):
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "supervisor.api.registry.settings_store.load",
+                return_value=Settings(),
+            ),
+        ):
             with pytest.raises(ValueError, match="API key not found"):
                 await registry.start_session(
                     config={"instructions": "Test"},
