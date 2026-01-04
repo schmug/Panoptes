@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Backend settings storage for API keys ([#142](https://github.com/schmug/Panoptes/pull/142))
 
 ### Fixed
+- SARIF export now includes session vulnerability storage and triage instance logs ([#171](https://github.com/schmug/Panoptes/pull/171))
 - Security issues identified in code review ([#149](https://github.com/schmug/Panoptes/pull/149))
 - API key passthrough to codex subprocess environment ([#141](https://github.com/schmug/Panoptes/pull/141))
 - LiteLLM bypassed for dashboard-provided API keys to ensure proper passthrough

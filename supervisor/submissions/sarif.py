@@ -325,6 +325,37 @@ def convert_vulnerability_to_sarif(
 class SARIFSubmissionHandler(BaseSubmissionHandler):
     """Handler for exporting vulnerability findings in SARIF format."""
 
+    def _get_vuln_dedupe_keys(
+        self, vuln: Dict[str, Any], entry: Optional[Dict[str, Any]] = None
+    ) -> list[str]:
+        """Build stable keys to avoid duplicate SARIF results."""
+        keys: list[str] = []
+        for source in (entry or {}, vuln):
+            vuln_hash = source.get("vuln_hash") or source.get("hash")
+            if vuln_hash:
+                keys.append(f"hash:{vuln_hash}")
+
+        title = (vuln.get("title") or "").strip().lower()
+        asset = (vuln.get("asset") or "").strip().lower()
+        vuln_type = (vuln.get("vuln_type") or "").strip().lower()
+        description = (vuln.get("description") or "").strip().lower()[:200]
+        keys.append(f"fields:{title}|{asset}|{vuln_type}|{description}")
+        return keys
+
+    def _add_vulnerability(
+        self,
+        vuln: Dict[str, Any],
+        builder: SARIFBuilder,
+        seen: set[str],
+        entry: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Add a vulnerability to the SARIF builder with de-duplication."""
+        dedupe_keys = self._get_vuln_dedupe_keys(vuln, entry)
+        if any(key in seen for key in dedupe_keys):
+            return
+        seen.update(dedupe_keys)
+        convert_vulnerability_to_sarif(vuln, builder)
+
     def get_handler_type(self) -> str:
         return "sarif"
 
@@ -398,16 +429,27 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
             tool_version="1.0.0",
             tool_info_uri="https://github.com/schmug/Panoptes",
         )
+        seen: set[str] = set()
+
+        # Load canonical session vulnerability storage
+        session_vulns = self.session_dir / "session_vulnerabilities.jsonl"
+        if session_vulns.exists():
+            await self._load_session_vulnerabilities(session_vulns, builder, seen)
 
         # Load vulnerability submissions
         vuln_log = self.session_dir / "vulnerability_submissions.log"
         if vuln_log.exists():
-            await self._load_vulnerability_logs(vuln_log, builder)
+            await self._load_vulnerability_logs(vuln_log, builder, seen)
 
         # Load from vulnerabilities_found.log (text format)
         vuln_found = self.session_dir / "vulnerabilities_found.log"
         if vuln_found.exists():
-            await self._load_vulnerabilities_found(vuln_found, builder)
+            await self._load_vulnerabilities_found(vuln_found, builder, seen)
+
+        # Load triage instance logs (text format)
+        triage_dir = self.session_dir / "triage_instances"
+        if triage_dir.exists():
+            await self._load_triage_vulnerabilities(triage_dir, builder, seen)
 
         # Optionally include CTF findings
         if include_ctf:
@@ -418,7 +460,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
         return builder.to_json()
 
     async def _load_vulnerability_logs(
-        self, log_path: Path, builder: SARIFBuilder
+        self, log_path: Path, builder: SARIFBuilder, seen: set[str]
     ) -> None:
         """Load vulnerabilities from JSON log file."""
         import aiofiles
@@ -433,16 +475,38 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                 try:
                     entry = json.loads(line)
                     if "submission_data" in entry:
-                        convert_vulnerability_to_sarif(
-                            entry["submission_data"], builder
+                        self._add_vulnerability(
+                            entry["submission_data"], builder, seen, entry
                         )
                 except json.JSONDecodeError:
                     continue
         except Exception as e:
             logging.warning(f"Failed to load vulnerability logs: {e}")
 
+    async def _load_session_vulnerabilities(
+        self, log_path: Path, builder: SARIFBuilder, seen: set[str]
+    ) -> None:
+        """Load vulnerabilities from session_vulnerabilities.jsonl."""
+        import aiofiles
+
+        try:
+            async with aiofiles.open(log_path, "r") as f:
+                async for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                        vuln = entry.get("vulnerability") or entry
+                        if isinstance(vuln, dict) and vuln.get("title"):
+                            self._add_vulnerability(vuln, builder, seen, entry)
+                    except json.JSONDecodeError:
+                        continue
+        except Exception as e:
+            logging.warning(f"Failed to load session vulnerabilities: {e}")
+
     async def _load_vulnerabilities_found(
-        self, log_path: Path, builder: SARIFBuilder
+        self, log_path: Path, builder: SARIFBuilder, seen: set[str]
     ) -> None:
         """Load vulnerabilities from text log file."""
         import aiofiles
@@ -499,10 +563,17 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                     vuln["cleanup"] = cleanup_match.group(1).strip()
 
                 if vuln.get("title"):
-                    convert_vulnerability_to_sarif(vuln, builder)
+                    self._add_vulnerability(vuln, builder, seen)
 
         except Exception as e:
             logging.warning(f"Failed to load vulnerabilities_found.log: {e}")
+
+    async def _load_triage_vulnerabilities(
+        self, triage_dir: Path, builder: SARIFBuilder, seen: set[str]
+    ) -> None:
+        """Load vulnerabilities from triage instance logs."""
+        for triage_log in triage_dir.glob("triager_*/vulnerabilities_found.log"):
+            await self._load_vulnerabilities_found(triage_log, builder, seen)
 
     async def _load_ctf_findings(self, ctf_path: Path, builder: SARIFBuilder) -> None:
         """Load CTF findings and convert to SARIF results."""
