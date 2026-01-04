@@ -94,5 +94,8 @@ __pycache__/
 .pytest_cache/
 htmlcov/
 
+# Local settings (contains encrypted API keys)
+settings/
+
 # research
 research/
