@@ -210,6 +210,10 @@ async def delete_session(session_id: str):
     Uses a per-session lock to prevent race conditions between stopping
     the session and deleting its log files.
     """
+    # Security: Validate session_id against path traversal attacks
+    if ".." in session_id or "/" in session_id or "\\" in session_id:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+
     import shutil
 
     # Acquire a lock for this specific session to prevent concurrent deletion
