@@ -73,34 +73,47 @@ class ContextManager:
     def count_tokens(self, messages: List[Dict[str, Any]]) -> int:
         """Count tokens in a list of messages."""
         total_tokens = 0
+        get_token_count = self._get_token_count  # Local lookup
 
         for message in messages:
-            role = str(message.get("role", ""))
+            # Optimize role access
+            role = message.get("role")
+            if role:
+                total_tokens += get_token_count(str(role))
 
-            # Handle content that may be a list of content blocks (OpenAI API format)
-            content = message.get("content", "")
-            if isinstance(content, list):
-                text_parts = []
-                for block in content:
-                    if isinstance(block, dict) and block.get("type") == "text":
-                        text_parts.append(block.get("text", ""))
-                content = "\n".join(text_parts)
-            else:
-                content = str(content)
+            # Optimize content handling
+            content = message.get("content")
+            if content:
+                if isinstance(content, str):
+                    total_tokens += get_token_count(content)
+                elif isinstance(content, list):
+                    # List comprehension is faster
+                    text_parts = [
+                        block.get("text", "")
+                        for block in content
+                        if isinstance(block, dict) and block.get("type") == "text"
+                    ]
+                    if text_parts:
+                        # Only join if there are parts
+                        total_tokens += get_token_count("\n".join(text_parts))
 
-            total_tokens += self._get_token_count(role)
-            total_tokens += self._get_token_count(content)
+            # Optimize tool_calls
+            tool_calls = message.get("tool_calls")
+            if tool_calls:
+                for tool_call in tool_calls:
+                    function = tool_call.get("function")
+                    if function:
+                        name = function.get("name")
+                        if name:
+                            total_tokens += get_token_count(str(name))
+                        args = function.get("arguments")
+                        if args:
+                            total_tokens += get_token_count(str(args))
 
-            if "tool_calls" in message:
-                for tool_call in message["tool_calls"]:
-                    func_name = str(tool_call.get("function", {}).get("name", ""))
-                    func_args = str(tool_call.get("function", {}).get("arguments", ""))
-                    total_tokens += self._get_token_count(func_name)
-                    total_tokens += self._get_token_count(func_args)
-
-            if "tool_call_id" in message:
-                tool_id = str(message["tool_call_id"])
-                total_tokens += self._get_token_count(tool_id)
+            # Optimize tool_call_id
+            tool_id = message.get("tool_call_id")
+            if tool_id:
+                total_tokens += get_token_count(str(tool_id))
 
         return total_tokens
 
