@@ -8,17 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Nuclei prescan integration, on-demand supervisor scans, and Docker image packaging. ([#7](https://github.com/schmug/Panoptes/issues/7))
 - Cost tracking per session ([#148](https://github.com/schmug/Panoptes/pull/148))
 - Ollama support for local LLM inference ([#143](https://github.com/schmug/Panoptes/pull/143))
 - Settings page and prompt editor in dashboard ([#144](https://github.com/schmug/Panoptes/pull/144))
 - Backend settings storage for API keys ([#142](https://github.com/schmug/Panoptes/pull/142))
+- Visual config editor controls for TODO generation token limits and web search toggles. ([#175](https://github.com/schmug/Panoptes/pull/175))
 
 ### Fixed
+- SARIF export now includes session vulnerability storage and triage instance logs ([#171](https://github.com/schmug/Panoptes/pull/171))
 - Security issues identified in code review ([#149](https://github.com/schmug/Panoptes/pull/149))
 - API key passthrough to codex subprocess environment ([#141](https://github.com/schmug/Panoptes/pull/141))
 - LiteLLM bypassed for dashboard-provided API keys to ensure proper passthrough
 - OpenRouter wildcard passthrough for any model ([#140](https://github.com/schmug/Panoptes/pull/140))
 - Codex CLI arguments updated to match current version ([#139](https://github.com/schmug/Panoptes/pull/139))
+- TODO generation retries with a smaller token budget on OpenRouter credit limits. ([#175](https://github.com/schmug/Panoptes/pull/175))
+- Web search now uses stored OpenAI keys and skips when none are configured. ([#175](https://github.com/schmug/Panoptes/pull/175))
 
 ## Guidelines for Maintaining This Changelog
 

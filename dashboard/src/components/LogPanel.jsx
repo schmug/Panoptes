@@ -99,10 +99,15 @@ const LogPanel = ({ sessionId }) => {
     const interval = setInterval(() => {
       void fetchLogs();
     }, 5000);
+
     // Initial fetch via interval callback pattern to satisfy linter
-    void fetchLogs();
+    const timer = setTimeout(() => {
+        void fetchLogs();
+    }, 0);
+
     return () => {
       isMountedRef.current = false;
+      clearTimeout(timer);
       clearInterval(interval);
     };
   }, [fetchLogs]);

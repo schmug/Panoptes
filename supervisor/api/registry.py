@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 from ..orchestration import SupervisorOrchestrator
 from ..todo_generator import TodoGenerator
 from ..cost_tracking import load_session_costs, format_cost
+from ..nuclei_prescan import run_nuclei_prescan
 from .settings import settings_store
 
 
@@ -58,6 +59,7 @@ class SupervisorRegistry:
         skip_todos: bool = False,
         benchmark_mode: bool = False,
         use_prompt_generation: bool = False,
+        prescan: bool = False,
         resume_id: Optional[str] = None,
         verbose: bool = False,
         codex_binary: str = os.environ.get(
@@ -98,8 +100,8 @@ class SupervisorRegistry:
                         with open(configs[0], "r") as f:
                             config = yaml.safe_load(f)
 
-            if not config:
-                raise ValueError("Could not find configuration for session resumption")
+        if not config:
+            raise ValueError("Could not find configuration for session resumption")
 
             # Setup file logging for resumed session
             file_handler = setup_session_logging(session_dir, verbose)
@@ -115,6 +117,23 @@ class SupervisorRegistry:
         # Setup file logging for this session
         file_handler = setup_session_logging(session_dir, verbose)
         self.log_handlers[session_id] = file_handler
+
+        if not resume_id or prescan:
+            try:
+                prescan_result = await run_nuclei_prescan(
+                    config, session_dir, force=prescan
+                )
+                if prescan_result:
+                    config.setdefault("nuclei", {})
+                    config["nuclei"]["prescan_results"] = prescan_result
+                    summary = prescan_result.get("summary", {})
+                    logging.info(
+                        "✅ Nuclei prescan complete: %s findings (raw=%s)",
+                        summary.get("total_filtered", 0),
+                        summary.get("total_raw", 0),
+                    )
+            except Exception as exc:
+                logging.error("Nuclei prescan failed: %s", exc)
 
         # Filter out empty strings - treat them as None
         openrouter_key = (
@@ -221,8 +240,16 @@ class SupervisorRegistry:
             elif sec_gemini_key:
                 sec_gemini_enabled = True
 
-        if not model:
-            model = settings.session_defaults.supervisor_model
+        def _normalize_model(value: Optional[str]) -> Optional[str]:
+            if value is None:
+                return None
+            if isinstance(value, str):
+                value = value.strip()
+            return value or None
+
+        model = _normalize_model(model) or _normalize_model(
+            settings.session_defaults.supervisor_model
+        )
 
         if not model:
             if supervisor_provider == "ollama":
@@ -236,6 +263,20 @@ class SupervisorRegistry:
             subagent_model = settings.session_defaults.subagent_model or os.getenv(
                 "SUBAGENT_MODEL"
             )
+
+        # Load summarization and router models from settings or env vars
+        summarization_model = _normalize_model(
+            settings.session_defaults.summarization_model
+        ) or _normalize_model(os.getenv("SUMMARIZATION_MODEL"))
+        router_model = _normalize_model(
+            settings.session_defaults.router_model
+        ) or _normalize_model(os.getenv("ROUTER_MODEL"))
+
+        # If no dedicated model is configured, inherit from the supervisor model
+        if not summarization_model:
+            summarization_model = model
+        if not router_model:
+            router_model = model
 
         subagent_api_key = None
         subagent_base_url = None
@@ -254,6 +295,21 @@ class SupervisorRegistry:
         if not skip_todos and not (resume_id and todo_file.exists()):
             try:
                 config_content = yaml.dump(config, default_flow_style=False)
+                todo_max_tokens = None
+                if isinstance(config, dict):
+                    todo_config = config.get("todo_generation") or {}
+                    if isinstance(todo_config, dict):
+                        raw_max_tokens = todo_config.get("max_tokens")
+                        if isinstance(raw_max_tokens, str):
+                            try:
+                                raw_max_tokens = int(raw_max_tokens)
+                            except ValueError:
+                                raw_max_tokens = None
+                        if (
+                            isinstance(raw_max_tokens, (int, float))
+                            and raw_max_tokens > 0
+                        ):
+                            todo_max_tokens = int(raw_max_tokens)
                 todo_generator = TodoGenerator(
                     api_key,
                     use_openrouter,
@@ -261,7 +317,8 @@ class SupervisorRegistry:
                     base_url=llm_base_url,
                 )
                 initial_todos = await todo_generator.generate_todos_from_config(
-                    config_content
+                    config_content,
+                    max_tokens=todo_max_tokens,
                 )
                 await todo_generator.save_todos_to_file(initial_todos, todo_file)
             except Exception as e:
@@ -294,6 +351,8 @@ class SupervisorRegistry:
             subagent_model=subagent_model,
             subagent_api_key=subagent_api_key,
             subagent_base_url=subagent_base_url,
+            summarization_model=summarization_model,
+            router_model=router_model,
         )
 
         self.sessions[session_id] = orchestrator

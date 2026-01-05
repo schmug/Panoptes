@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import re
 import uuid
 import tiktoken
@@ -8,6 +9,14 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple
 import aiofiles
+
+from .nuclei import (
+    DEFAULT_MAX_FINDINGS,
+    DEFAULT_RATE_LIMIT_SECONDS,
+    DEFAULT_TIMEOUT_SECONDS,
+    resolve_target,
+    run_nuclei_scan,
+)
 
 
 class SupervisorTools:
@@ -34,6 +43,7 @@ class SupervisorTools:
         self.notes_dir.mkdir(exist_ok=True)
         self.todo_file = session_dir / "supervisor_todo.json"
         self.tokenizer = tiktoken.get_encoding("o200k_base")
+        self._nuclei_last_run_at: datetime | None = None
 
         # Initialize submission handlers
         self._init_submission_handlers()
@@ -60,6 +70,36 @@ class SupervisorTools:
     def _count_text_tokens(self, text: str) -> int:
         """Count tokens in a text string."""
         return len(self.tokenizer.encode(text))
+
+    def _get_tooling_config(self) -> Dict[str, Any]:
+        if self.orchestrator and isinstance(self.orchestrator.config, dict):
+            tooling = self.orchestrator.config.get("tools")
+            if isinstance(tooling, dict):
+                return tooling
+        return {}
+
+    def _resolve_openai_api_key(self) -> str | None:
+        env_key = os.getenv("OPENAI_API_KEY")
+        if env_key:
+            return env_key
+        try:
+            from .api.settings import settings_store
+        except Exception:
+            return None
+        settings = settings_store.load()
+        return settings.api_keys.openai_key or None
+
+    def _web_search_enabled(self) -> bool:
+        tooling = self._get_tooling_config()
+        if not tooling:
+            return True
+        value = tooling.get("web_search", True)
+        if isinstance(value, dict):
+            return bool(value.get("enabled", True))
+        return bool(value)
+
+    def _web_search_available(self) -> bool:
+        return self._web_search_enabled() and bool(self._resolve_openai_api_key())
 
     def _smart_truncate_logs(self, logs: str, max_tokens: int) -> str:
         """Intelligently truncate logs to fit within token limit, preserving recent content."""
@@ -429,17 +469,40 @@ class SupervisorTools:
             {
                 "type": "function",
                 "function": {
-                    "name": "web_search",
-                    "description": "Search the web for current information and latest updates",
+                    "name": "run_nuclei_scan",
+                    "description": "Run a nuclei scan against a target and return structured findings",
                     "parameters": {
                         "type": "object",
                         "properties": {
-                            "query": {
+                            "target": {
                                 "type": "string",
-                                "description": "Search query for web search",
-                            }
+                                "description": "Target URL or host to scan (optional; defaults to config target)",
+                            },
+                            "templates": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Template paths to include (optional)",
+                            },
+                            "severity": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Severity filter (optional)",
+                            },
+                            "exclude": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Exclude patterns for noisy templates (optional)",
+                            },
+                            "max_findings": {
+                                "type": "number",
+                                "description": "Maximum findings to return (optional)",
+                            },
+                            "timeout_seconds": {
+                                "type": "number",
+                                "description": "Timeout for the scan in seconds (optional)",
+                            },
                         },
-                        "required": ["query"],
+                        "required": [],
                     },
                 },
             },
@@ -461,6 +524,26 @@ class SupervisorTools:
                 },
             },
         ]
+
+        tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": "web_search",
+                    "description": "Search the web for current information and latest updates",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "Search query for web search",
+                            }
+                        },
+                        "required": ["query"],
+                    },
+                },
+            }
+        )
 
         # Add appropriate submission tools based on mode
         if self.benchmark_mode and self.submission_handler:
@@ -557,6 +640,8 @@ class SupervisorTools:
                 return await self._search_supervisor_history(arguments)
             elif tool_name == "wait_for_instance":
                 return await self._wait_for_instance(arguments)
+            elif tool_name == "run_nuclei_scan":
+                return await self._run_nuclei_scan(arguments)
             elif tool_name == "web_search":
                 return await self._web_search(arguments)
             elif tool_name == "finished":
@@ -1287,6 +1372,56 @@ class SupervisorTools:
             logging.info(f"🛑 Wait for instance {instance_id} cancelled")
             return f"🛑 Wait for instance {instance_id} cancelled due to supervisor shutdown"
 
+    async def _run_nuclei_scan(self, args: Dict[str, Any]) -> str:
+        """Run a nuclei scan and return structured findings."""
+        nuclei_config = {}
+        if self.orchestrator and isinstance(self.orchestrator.config, dict):
+            nuclei_config = self.orchestrator.config.get("nuclei") or {}
+
+        if nuclei_config.get("enabled") is False:
+            return "❌ Nuclei scanning is disabled (nuclei.enabled is false)."
+
+        target = args.get("target") or resolve_target(
+            self.orchestrator.config if self.orchestrator else {},
+            nuclei_config.get("target"),
+        )
+        if not target:
+            return "❌ No nuclei target configured (set target or config scope)."
+
+        rate_limit_seconds = nuclei_config.get(
+            "rate_limit_seconds", DEFAULT_RATE_LIMIT_SECONDS
+        )
+        now = datetime.now(timezone.utc)
+        if self._nuclei_last_run_at:
+            elapsed = (now - self._nuclei_last_run_at).total_seconds()
+            if elapsed < rate_limit_seconds:
+                wait_seconds = int(rate_limit_seconds - elapsed)
+                return (
+                    "❌ Nuclei scan rate limited. "
+                    f"Wait {wait_seconds} seconds before retrying."
+                )
+        self._nuclei_last_run_at = now
+
+        output_dir = self.session_dir / "nuclei"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"scan_{int(now.timestamp())}.jsonl"
+
+        result = await run_nuclei_scan(
+            target=target,
+            templates=args.get("templates") or nuclei_config.get("templates"),
+            severity=args.get("severity") or nuclei_config.get("severity"),
+            exclude_patterns=args.get("exclude") or nuclei_config.get("exclude"),
+            output_path=output_path,
+            templates_dir=nuclei_config.get("templates_dir"),
+            nuclei_binary=nuclei_config.get("binary"),
+            timeout_seconds=args.get("timeout_seconds")
+            or nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
+            max_findings=args.get("max_findings")
+            or nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
+        )
+
+        return json.dumps(result, indent=2)
+
     async def _read_supervisor_conversation(self, args: Dict[str, Any]) -> str:
         """Read the full supervisor conversation history."""
         tail_lines = args.get("tail_lines")
@@ -1502,10 +1637,21 @@ Here is the query:
         try:
             # Import here to avoid circular imports
             from openai import OpenAI
-            import os
+
+            if not self._web_search_enabled():
+                logging.info("Web search disabled via configuration")
+                return "❌ Web search disabled by configuration."
+
+            api_key = self._resolve_openai_api_key()
+            if not api_key:
+                logging.warning("Web search unavailable: OpenAI API key not configured")
+                return (
+                    "❌ Web search unavailable: OpenAI API key not configured. "
+                    "Set OPENAI_API_KEY or configure it in the dashboard settings."
+                )
 
             # Create OpenAI client for responses API
-            client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+            client = OpenAI(api_key=api_key)
 
             logging.info(f"🔍 Performing web search: {query}")
 

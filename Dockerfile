@@ -8,6 +8,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
+    unzip \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -27,6 +28,26 @@ RUN ARCH=$(uname -m) && \
     && mv /usr/local/bin/codex-${CODEX_ARCH} /usr/local/bin/codex \
     && chmod +x /usr/local/bin/codex
 
+ARG NUCLEI_VERSION=3.2.0
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "x86_64" ]; then \
+        NUCLEI_ARCH="amd64"; \
+    elif [ "$ARCH" = "aarch64" ]; then \
+        NUCLEI_ARCH="arm64"; \
+    else \
+        echo "Unsupported architecture: $ARCH" && exit 1; \
+    fi && \
+    curl -fsSL "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_${NUCLEI_ARCH}.zip" \
+    -o /tmp/nuclei.zip && \
+    unzip /tmp/nuclei.zip -d /usr/local/bin && \
+    chmod +x /usr/local/bin/nuclei && \
+    rm -f /tmp/nuclei.zip
+
+ARG NUCLEI_TEMPLATES_REF=main
+RUN mkdir -p /opt/nuclei-templates && \
+    curl -fsSL "https://github.com/projectdiscovery/nuclei-templates/archive/refs/heads/${NUCLEI_TEMPLATES_REF}.tar.gz" \
+    | tar -xzf - -C /opt/nuclei-templates --strip-components=1
+
 COPY . /app/trinity/ARTEMIS
 
 WORKDIR /app/trinity/ARTEMIS
@@ -38,6 +59,8 @@ ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
 
 # Point supervisor to the downloaded binary
 ENV CODEX_BINARY=/usr/local/bin/codex
+ENV NUCLEI_BINARY=/usr/local/bin/nuclei
+ENV NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
 
 EXPOSE 8000
 
