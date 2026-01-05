@@ -75,6 +75,12 @@ class SessionDefaults(BaseModel):
     subagent_model: Optional[str] = Field(
         default=None, description="Default subagent model"
     )
+    summarization_model: Optional[str] = Field(
+        default=None, description="Model for context summarization"
+    )
+    router_model: Optional[str] = Field(
+        default=None, description="Model for task routing"
+    )
     benchmark_mode: bool = Field(default=False, description="Enable benchmark mode")
     skip_todos: bool = Field(default=False, description="Skip initial TODO generation")
     working_hours_start: int = Field(

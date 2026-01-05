@@ -236,9 +236,22 @@ async def main():
                 os.getenv("OPENROUTER_API_KEY") or os.getenv("LITELLM_BASE_URL")
             )
             provider = "litellm" if os.getenv("LITELLM_BASE_URL") else None
+            todo_max_tokens = None
+            if isinstance(config, dict):
+                todo_config = config.get("todo_generation") or {}
+                if isinstance(todo_config, dict):
+                    raw_max_tokens = todo_config.get("max_tokens")
+                    if isinstance(raw_max_tokens, str):
+                        try:
+                            raw_max_tokens = int(raw_max_tokens)
+                        except ValueError:
+                            raw_max_tokens = None
+                    if isinstance(raw_max_tokens, (int, float)) and raw_max_tokens > 0:
+                        todo_max_tokens = int(raw_max_tokens)
             todo_generator = TodoGenerator(api_key, use_openrouter, provider=provider)
             initial_todos = await todo_generator.generate_todos_from_config(
-                config_content
+                config_content,
+                max_tokens=todo_max_tokens,
             )
 
             await todo_generator.save_todos_to_file(initial_todos, todo_file)

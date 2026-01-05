@@ -5,10 +5,11 @@ TODO Generator for Codex Supervisor using OpenRouter Claude Opus 4.1
 import json
 import logging
 import os
+import re
 import aiofiles
 import asyncio
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 
 from .llm_client import create_llm_client, get_api_key, should_use_openrouter
@@ -21,6 +22,7 @@ class TodoGenerator:
         use_openrouter: bool = None,
         provider: str = None,
         base_url: str = None,
+        max_tokens: Optional[int] = None,
     ):
         """Initialize TODO generator with API key."""
         # Track explicit key for LiteLLM bypass
@@ -47,9 +49,39 @@ class TodoGenerator:
             )
         else:
             self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "gpt-5")
+        self.max_tokens = self._resolve_max_tokens(max_tokens)
+
+    def _resolve_max_tokens(self, max_tokens: Optional[int]) -> int:
+        """Resolve max tokens for TODO generation with env override support."""
+        if isinstance(max_tokens, int) and max_tokens > 0:
+            return max_tokens
+
+        env_override = os.getenv("TODO_GENERATOR_MAX_TOKENS")
+        if env_override:
+            try:
+                parsed = int(env_override)
+                if parsed > 0:
+                    return parsed
+            except ValueError:
+                logging.warning(
+                    "Invalid TODO_GENERATOR_MAX_TOKENS value: %s", env_override
+                )
+
+        return 20000
+
+    def _extract_budget_max_tokens(self, error: Exception) -> Optional[int]:
+        """Extract max tokens from OpenRouter budget errors when available."""
+        message = str(error)
+        match = re.search(r"can only afford (\d+)", message)
+        if match:
+            try:
+                return int(match.group(1))
+            except ValueError:
+                return None
+        return None
 
     async def generate_todos_from_config(
-        self, config_content: str
+        self, config_content: str, max_tokens: Optional[int] = None
     ) -> List[Dict[str, Any]]:
         """Generate hierarchical TODOs from penetration testing configuration."""
 
@@ -84,8 +116,13 @@ Where you can recursively create these objects inside each "subtasks" list. Your
 
 IMPORTANT: Only respond with the JSON array. Do not include any other text or explanation."""
 
-        try:
-            # Use correct parameter name based on provider
+        requested_max_tokens = (
+            self._resolve_max_tokens(max_tokens)
+            if max_tokens is not None
+            else self.max_tokens
+        )
+
+        async def _call_completion(token_limit: int):
             completion_params = {
                 "model": self.model,
                 "messages": [{"role": "user", "content": prompt}],
@@ -97,12 +134,31 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
 
             # OpenRouter uses max_tokens, OpenAI direct uses max_completion_tokens for newer models
             if self.use_openrouter:
-                completion_params["max_tokens"] = 20000
+                completion_params["max_tokens"] = token_limit
             else:
-                completion_params["max_completion_tokens"] = 20000
+                completion_params["max_completion_tokens"] = token_limit
 
-            response = await self.client.chat.completions.create(**completion_params)
+            return await self.client.chat.completions.create(**completion_params)
 
+        try:
+            response = await _call_completion(requested_max_tokens)
+        except Exception as e:
+            fallback_tokens = self._extract_budget_max_tokens(e)
+            if fallback_tokens and fallback_tokens < requested_max_tokens:
+                logging.warning(
+                    "TODO generation token budget limited; retrying with %s tokens",
+                    fallback_tokens,
+                )
+                try:
+                    response = await _call_completion(fallback_tokens)
+                except Exception as retry_error:
+                    logging.error(f"Error generating TODOs: {retry_error}")
+                    raise
+            else:
+                logging.error(f"Error generating TODOs: {e}")
+                raise
+
+        try:
             response_content = response.choices[0].message.content.strip()
             if response_content.startswith("```json"):
                 start = response_content.find("[")
@@ -126,13 +182,12 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
 
             todos = json.loads(json_content)
             validated_todos = self._validate_and_normalize_todos(todos)
-
-            logging.info(f"Generated {len(validated_todos)} top-level TODOs")
-            return validated_todos
-
         except Exception as e:
             logging.error(f"Error generating TODOs: {e}")
             raise
+
+        logging.info(f"Generated {len(validated_todos)} top-level TODOs")
+        return validated_todos
 
     def _validate_and_normalize_todos(
         self, todos: List[Dict[str, Any]]
