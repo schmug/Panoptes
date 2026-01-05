@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader, Loader2 } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
@@ -235,8 +235,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
                 <div className="form-group">
-                <label>Duration (minutes)</label>
+                <label htmlFor="duration-input">Duration (minutes)</label>
                 <input
+                    id="duration-input"
                     type="number"
                     value={duration}
                     onChange={(e) => setDuration(parseInt(e.target.value))}
@@ -245,9 +246,10 @@ const NewSession = ({ onStart }) => {
                 </div>
 
                 <div className="form-group model-selector-group">
-                <label>Supervisor Model (Optional)</label>
+                <label htmlFor="model-input">Supervisor Model (Optional)</label>
                 <div className="model-selector">
                     <input
+                        id="model-input"
                         type="text"
                         placeholder="Select or type model name"
                         value={model}
@@ -258,6 +260,8 @@ const NewSession = ({ onStart }) => {
                         type="button"
                         className="dropdown-toggle"
                         onClick={() => setShowModelDropdown(!showModelDropdown)}
+                        aria-label="Toggle model selection dropdown"
+                        aria-expanded={showModelDropdown}
                     >
                         <ChevronDown size={16} />
                     </button>
@@ -459,8 +463,8 @@ const NewSession = ({ onStart }) => {
               disabled={(!configContent && !resumeId) || starting}
               onClick={handleStart}
             >
-              <Play size={18} />
-              <span>{starting ? 'Starting...' : (resumeId ? 'Resume Session' : 'Launch Supervisor')}</span>
+              {starting ? <Loader2 size={18} className="spin" /> : <Play size={18} />}
+              <span aria-live="polite">{starting ? 'Starting...' : (resumeId ? 'Resume Session' : 'Launch Supervisor')}</span>
             </button>
           </div>
 
