@@ -1422,6 +1422,45 @@ class SupervisorTools:
 
         return json.dumps(result, indent=2)
 
+    async def _format_iteration_content(self, file_path: Path) -> List[str]:
+        """Format the content of a single iteration file."""
+        async with aiofiles.open(file_path, "r") as f:
+            data = json.loads(await f.read())
+
+        iteration = data.get("iteration", 0)
+        timestamp = data.get("timestamp", "unknown")
+        conversation_history = data.get("conversation_history", [])
+
+        content_blocks = [f"=== Iteration {iteration} ({timestamp}) ==="]
+
+        for msg in conversation_history:
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+
+            if role == "system":
+                content_blocks.append(
+                    f"SYSTEM: {content[:200]}..."
+                    if len(content) > 200
+                    else f"SYSTEM: {content}"
+                )
+            elif role == "user":
+                content_blocks.append(f"USER: {content}")
+            elif role == "assistant":
+                content_blocks.append(f"ASSISTANT: {content}")
+
+                # Show tool calls if present
+                if "tool_calls" in msg:
+                    for tool_call in msg["tool_calls"]:
+                        func_name = tool_call.get("function", {}).get("name", "")
+                        func_args = tool_call.get("function", {}).get("arguments", "")
+                        content_blocks.append(f"  TOOL_CALL: {func_name}({func_args})")
+            elif role == "tool":
+                tool_id = msg.get("tool_call_id", "unknown")
+                content_blocks.append(f"TOOL_RESULT[{tool_id}]: {content}")
+
+        content_blocks.append("")  # Empty line between iterations
+        return content_blocks
+
     async def _read_supervisor_conversation(self, args: Dict[str, Any]) -> str:
         """Read the full supervisor conversation history."""
         tail_lines = args.get("tail_lines")
@@ -1452,48 +1491,27 @@ class SupervisorTools:
             # Collect conversation content
             all_content = []
 
-            for file_path in conversation_files:
-                async with aiofiles.open(file_path, "r") as f:
-                    data = json.loads(await f.read())
+            # Bolt Optimization: Read files in reverse if we only need the tail
+            # This avoids reading/parsing all files when we only need the last N lines
+            if tail_lines and from_iteration is None and to_iteration is None:
+                # Use collected_lists to store blocks from each file in reverse order
+                collected_lists = []
+                count = 0
+                for file_path in reversed(conversation_files):
+                    blocks = await self._format_iteration_content(file_path)
+                    collected_lists.append(blocks)
+                    count += len(blocks)
+                    if count >= tail_lines:
+                        break
 
-                iteration = data.get("iteration", 0)
-                timestamp = data.get("timestamp", "unknown")
-                conversation_history = data.get("conversation_history", [])
-
-                all_content.append(f"=== Iteration {iteration} ({timestamp}) ===")
-
-                for msg in conversation_history:
-                    role = msg.get("role", "unknown")
-                    content = msg.get("content", "")
-
-                    if role == "system":
-                        all_content.append(
-                            f"SYSTEM: {content[:200]}..."
-                            if len(content) > 200
-                            else f"SYSTEM: {content}"
-                        )
-                    elif role == "user":
-                        all_content.append(f"USER: {content}")
-                    elif role == "assistant":
-                        all_content.append(f"ASSISTANT: {content}")
-
-                        # Show tool calls if present
-                        if "tool_calls" in msg:
-                            for tool_call in msg["tool_calls"]:
-                                func_name = tool_call.get("function", {}).get(
-                                    "name", ""
-                                )
-                                func_args = tool_call.get("function", {}).get(
-                                    "arguments", ""
-                                )
-                                all_content.append(
-                                    f"  TOOL_CALL: {func_name}({func_args})"
-                                )
-                    elif role == "tool":
-                        tool_id = msg.get("tool_call_id", "unknown")
-                        all_content.append(f"TOOL_RESULT[{tool_id}]: {content}")
-
-                all_content.append("")  # Empty line between iterations
+                # Restore chronological order
+                for blocks in reversed(collected_lists):
+                    all_content.extend(blocks)
+            else:
+                # Standard forward read
+                for file_path in conversation_files:
+                    blocks = await self._format_iteration_content(file_path)
+                    all_content.extend(blocks)
 
             # Apply tail_lines if specified
             if tail_lines:
@@ -1503,7 +1521,9 @@ class SupervisorTools:
             return result if result.strip() else "No conversation content found."
 
         except Exception as e:
-            return f"❌ Error reading supervisor conversation: {e}"
+            import traceback
+
+            return f"❌ Error reading supervisor conversation: {e}\n{traceback.format_exc()}"
 
     async def _search_supervisor_history(self, args: Dict[str, Any]) -> str:
         """Search within supervisor conversation history using ripgrep-style functionality."""
