@@ -183,8 +183,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-id-input">Resume Session ID (Optional)</label>
             <input
+              id="resume-id-input"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -322,8 +323,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Supervisor Provider (Optional)</label>
+                <label htmlFor="supervisor-provider-select">Supervisor Provider (Optional)</label>
                 <select
+                  id="supervisor-provider-select"
                   value={providerOverrides.supervisor_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
                 >
@@ -337,8 +339,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Provider (Optional)</label>
+                <label htmlFor="subagent-provider-select">Subagent Provider (Optional)</label>
                 <select
+                  id="subagent-provider-select"
                   value={providerOverrides.subagent_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
                 >
@@ -352,8 +355,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Model (Optional)</label>
+                <label htmlFor="subagent-model-input">Subagent Model (Optional)</label>
                 <input
+                  id="subagent-model-input"
                   type="text"
                   placeholder="Default (Settings)"
                   value={providerOverrides.subagent_model}
