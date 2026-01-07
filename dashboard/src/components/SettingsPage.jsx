@@ -230,8 +230,9 @@ const SessionDefaultsTab = () => {
         <h4>Basic Settings</h4>
         <div className="form-grid">
           <div className="form-group">
-            <label>Duration (minutes)</label>
+            <label htmlFor="duration">Duration (minutes)</label>
             <input
+              id="duration"
               type="number"
               min="5"
               max="1440"
@@ -240,8 +241,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Supervisor Provider</label>
+            <label htmlFor="supervisor_provider">Supervisor Provider</label>
             <select
+              id="supervisor_provider"
               value={formData.supervisor_provider}
               onChange={e => setFormData({ ...formData, supervisor_provider: e.target.value })}
             >
@@ -253,8 +255,9 @@ const SessionDefaultsTab = () => {
             </select>
           </div>
           <div className="form-group">
-            <label>Supervisor Model</label>
+            <label htmlFor="supervisor_model">Supervisor Model</label>
             <input
+              id="supervisor_model"
               type="text"
               placeholder="e.g., o4-mini"
               value={formData.supervisor_model}
@@ -262,8 +265,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Subagent Provider</label>
+            <label htmlFor="subagent_provider">Subagent Provider</label>
             <select
+              id="subagent_provider"
               value={formData.subagent_provider}
               onChange={e => setFormData({ ...formData, subagent_provider: e.target.value })}
             >
@@ -275,8 +279,9 @@ const SessionDefaultsTab = () => {
             </select>
           </div>
           <div className="form-group">
-            <label>Subagent Model</label>
+            <label htmlFor="subagent_model">Subagent Model</label>
             <input
+              id="subagent_model"
               type="text"
               placeholder="e.g., anthropic/claude-sonnet-4"
               value={formData.subagent_model}
@@ -284,8 +289,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Summarization Model</label>
+            <label htmlFor="summarization_model">Summarization Model</label>
             <input
+              id="summarization_model"
               type="text"
               placeholder="Inherits from supervisor if empty"
               value={formData.summarization_model}
@@ -293,8 +299,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Router Model</label>
+            <label htmlFor="router_model">Router Model</label>
             <input
+              id="router_model"
               type="text"
               placeholder="Inherits from supervisor if empty"
               value={formData.router_model}
@@ -308,8 +315,9 @@ const SessionDefaultsTab = () => {
         <h4>Provider Settings</h4>
         <div className="form-grid">
           <div className="form-group">
-            <label>LiteLLM Base URL</label>
+            <label htmlFor="litellm_base_url">LiteLLM Base URL</label>
             <input
+              id="litellm_base_url"
               type="text"
               placeholder="http://localhost:4000"
               value={providerConfig.litellm_base_url}
@@ -317,8 +325,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Ollama URL</label>
+            <label htmlFor="ollama_url">Ollama URL</label>
             <input
+              id="ollama_url"
               type="text"
               placeholder="http://localhost:11434"
               value={providerConfig.ollama_url}
@@ -326,8 +335,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Sec-Gemini Enabled</label>
+            <label htmlFor="sec_gemini_enabled">Sec-Gemini Enabled</label>
             <select
+              id="sec_gemini_enabled"
               value={
                 providerConfig.sec_gemini_enabled === null
                   ? ''
@@ -349,8 +359,9 @@ const SessionDefaultsTab = () => {
             </select>
           </div>
           <div className="form-group">
-            <label>Sec-Gemini Base URL</label>
+            <label htmlFor="sec_gemini_base_url">Sec-Gemini Base URL</label>
             <input
+              id="sec_gemini_base_url"
               type="text"
               placeholder="https://secgemini.googleapis.com"
               value={providerConfig.sec_gemini_base_url}
@@ -358,8 +369,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Sec-Gemini Websockets URL</label>
+            <label htmlFor="sec_gemini_websockets_url">Sec-Gemini Websockets URL</label>
             <input
+              id="sec_gemini_websockets_url"
               type="text"
               placeholder="wss://secgemini.googleapis.com"
               value={providerConfig.sec_gemini_websockets_url}
@@ -367,8 +379,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Sec-Gemini Model</label>
+            <label htmlFor="sec_gemini_model">Sec-Gemini Model</label>
             <input
+              id="sec_gemini_model"
               type="text"
               placeholder="sec-gemini-v1"
               value={providerConfig.sec_gemini_model}
@@ -404,8 +417,9 @@ const SessionDefaultsTab = () => {
         <h4>Working Hours</h4>
         <div className="form-grid">
           <div className="form-group">
-            <label>Start Hour (0-23)</label>
+            <label htmlFor="working_hours_start">Start Hour (0-23)</label>
             <input
+              id="working_hours_start"
               type="number"
               min="0"
               max="23"
@@ -414,8 +428,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>End Hour (0-23)</label>
+            <label htmlFor="working_hours_end">End Hour (0-23)</label>
             <input
+              id="working_hours_end"
               type="number"
               min="0"
               max="23"
@@ -424,8 +439,9 @@ const SessionDefaultsTab = () => {
             />
           </div>
           <div className="form-group">
-            <label>Timezone</label>
+            <label htmlFor="working_hours_timezone">Timezone</label>
             <input
+              id="working_hours_timezone"
               type="text"
               value={formData.working_hours_timezone}
               onChange={e => setFormData({ ...formData, working_hours_timezone: e.target.value })}
