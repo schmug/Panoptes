@@ -427,10 +427,13 @@ class SupervisorOrchestrator:
             message_tokens = self.context_manager.count_tokens([message])
 
             if current_tokens + message_tokens <= max_tokens:
-                truncated.insert(0, message)
+                truncated.append(message)
                 current_tokens += message_tokens
             else:
                 break
+
+        # Reverse the list to restore original order
+        truncated.reverse()
 
         if len(truncated) < len(messages):
             logging.info(
