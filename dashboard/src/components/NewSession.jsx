@@ -397,13 +397,15 @@ const NewSession = ({ onStart }) => {
             <button
                 className="btn-text advanced-toggle"
                 onClick={() => setShowAdvanced(!showAdvanced)}
-                style={{ marginBottom: '1rem', color: 'var(--accent-primary)', fontSize: '0.8rem' }}
+                aria-expanded={showAdvanced}
+                aria-controls="advanced-options-panel"
             >
+                <ChevronRight size={14} className={`toggle-icon ${showAdvanced ? 'expanded' : ''}`} />
                 {showAdvanced ? 'Hide Advanced Options' : 'Show Advanced Options'}
             </button>
 
             {showAdvanced && (
-                <div className="advanced-options glass">
+                <div id="advanced-options-panel" className="advanced-options glass">
                     <div className="form-row">
                         <div className="checkbox-item">
                             <input
@@ -512,6 +514,27 @@ const NewSession = ({ onStart }) => {
         .config-preview pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
         .preview-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
         .btn-text { background: none; border: none; cursor: pointer; padding: 0; }
+
+        .advanced-toggle {
+          margin-bottom: 1rem;
+          color: var(--accent-primary);
+          font-size: 0.8rem;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        /* Using :global to ensure the icon class is targeted correctly if it's not scoped,
+           but lucide-react icons usually take className.
+           In styled-jsx, classes are scoped. We need to make sure the icon receives the class.
+           Lucide icons accept className, so this should work if the CSS matches.
+        */
+        .toggle-icon {
+          transition: transform 0.2s ease;
+        }
+        .toggle-icon.expanded {
+          transform: rotate(90deg);
+        }
 
         /* Model Selector Styles */
         .model-selector-group { position: relative; }
