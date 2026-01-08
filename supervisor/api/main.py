@@ -52,6 +52,37 @@ _session_deletion_locks: Dict[str, asyncio.Lock] = {}
 _deletion_locks_guard = asyncio.Lock()
 
 
+def validate_id(id_val: str, name: str = "ID") -> str:
+    """
+    Validate an ID string to prevent path traversal and ensure sane values.
+
+    Args:
+        id_val: The ID string to validate.
+        name: The name of the field for error messages.
+
+    Returns:
+        The validated ID string.
+
+    Raises:
+        HTTPException: If the ID contains invalid characters.
+    """
+    # Prevent path traversal
+    if ".." in id_val or "/" in id_val or "\\" in id_val:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid {name}: contains prohibited characters"
+        )
+
+    # Prevent control characters
+    if any(ord(c) < 32 for c in id_val):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid {name}: contains control characters"
+        )
+
+    return id_val
+
+
 async def _get_session_deletion_lock(session_id: str) -> asyncio.Lock:
     """Get or create a lock for a specific session's deletion operation."""
     async with _deletion_locks_guard:
@@ -176,6 +207,7 @@ async def start_session(data: SessionCreate):
 @app.get("/sessions/{session_id}", tags=["Sessions"])
 async def get_session_status(session_id: str):
     """Get status of a specific session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # Check if it exists in logs
@@ -211,6 +243,8 @@ async def delete_session(session_id: str):
     the session and deleting its log files.
     """
     import shutil
+
+    validate_id(session_id, "session ID")
 
     # Acquire a lock for this specific session to prevent concurrent deletion
     # and ensure all writes are flushed before we delete
@@ -251,6 +285,7 @@ async def get_session_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get supervisor logs for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -270,6 +305,7 @@ async def get_session_logs(
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
 async def list_instances(session_id: str):
     """List all Codex instances for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         return await orchestrator.instance_manager.get_active_instances()
@@ -307,6 +343,7 @@ async def list_instances(session_id: str):
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
 async def get_todos(session_id: str):
     """Get TODO list for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -397,6 +434,9 @@ async def get_instance_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get logs from a specific Codex instance."""
+    validate_id(session_id, "session ID")
+    validate_id(instance_id, "instance ID")
+
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # For historical sessions, we'd need to find the instance log file
@@ -466,6 +506,7 @@ async def create_note(session_id: str, data: NoteCreate):
 @app.get("/sessions/{session_id}/notes", tags=["Notes"])
 async def get_notes(session_id: str):
     """Get all notes for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -493,6 +534,7 @@ async def get_session_history(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get conversation history for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         # Active session: use the tools interface
@@ -572,6 +614,7 @@ async def get_triage_status(session_id: str):
 @app.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
 async def get_ctf_findings(session_id: str):
     """Get CTF flag submissions for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -593,6 +636,7 @@ async def get_ctf_findings(session_id: str):
 @app.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
 async def get_vulnerability_findings(session_id: str):
     """Get vulnerability findings for a session."""
+    validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -761,9 +805,7 @@ async def get_costs_summary():
 
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
-    # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
+    validate_id(session_id, "session ID")
 
     logs_base = Path("./logs").resolve()
 
