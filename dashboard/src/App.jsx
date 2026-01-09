@@ -17,6 +17,10 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
     <div className="dialog-overlay" onClick={onClose}>
       <motion.div
         className="dialog-content glass"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stop-dialog-title"
+        aria-describedby="stop-dialog-desc"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
@@ -24,14 +28,14 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
       >
         <div className="dialog-header">
           <AlertTriangle size={24} className="text-warning" />
-          <h3>Stop Session?</h3>
+          <h3 id="stop-dialog-title">Stop Session?</h3>
         </div>
-        <p className="dialog-message">
+        <p className="dialog-message" id="stop-dialog-desc">
           Are you sure you want to stop session <strong>{sessionId}</strong>?
           This will terminate all running instances and cannot be undone.
         </p>
         <div className="dialog-actions">
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button className="btn btn-secondary" onClick={onClose} autoFocus>
             Cancel
           </button>
           <button className="btn btn-danger" onClick={onConfirm}>
