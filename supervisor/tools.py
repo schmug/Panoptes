@@ -106,14 +106,14 @@ class SupervisorTools:
         if not logs:
             return logs
 
-        current_tokens = self._count_text_tokens(logs)
-        if current_tokens <= max_tokens:
-            return logs
+        # Bolt optimization: heuristic to skip expensive tokenization for obviously large logs
+        if len(logs) <= max_tokens * 10:
+            current_tokens = self._count_text_tokens(logs)
+            if current_tokens <= max_tokens:
+                return logs
 
-        lines = logs.split("\n")
-        if not lines:
-            return logs
-
+        # Bolt optimization: Use rfind to scan from end instead of split("\n")
+        # This avoids creating a list of all lines (O(N) memory overhead) and string copies
         truncated_lines = []
         running_tokens = 0
 
@@ -121,19 +121,36 @@ class SupervisorTools:
         truncation_tokens = self._count_text_tokens(truncation_msg)
         available_tokens = max_tokens - truncation_tokens
 
-        for line in reversed(lines):
+        end_idx = len(logs)
+        truncated = False
+
+        while end_idx > 0:
+            start_idx = logs.rfind("\n", 0, end_idx)
+
+            if start_idx == -1:
+                # First line (at the beginning of string)
+                line = logs[0:end_idx]
+                next_end_idx = 0
+            else:
+                line = logs[start_idx + 1 : end_idx]
+                next_end_idx = start_idx
+
+            # Count tokens (adding \n as split() would have removed it but we effectively want to count lines)
             line_tokens = self._count_text_tokens(line + "\n")
+
             if running_tokens + line_tokens > available_tokens:
+                truncated = True
                 break
-            # Bolt optimization: Append to list then reverse at end instead of insert(0)
-            # This changes complexity from O(N^2) to O(N)
+
             truncated_lines.append(line)
             running_tokens += line_tokens
+
+            end_idx = next_end_idx
 
         # Restore original order
         truncated_lines.reverse()
 
-        if len(truncated_lines) < len(lines):
+        if truncated:
             truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
         else:
             truncated_logs = "\n".join(truncated_lines)
