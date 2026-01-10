@@ -102,17 +102,52 @@ class SupervisorTools:
         return self._web_search_enabled() and bool(self._resolve_openai_api_key())
 
     def _smart_truncate_logs(self, logs: str, max_tokens: int) -> str:
-        """Intelligently truncate logs to fit within token limit, preserving recent content."""
+        """Intelligently truncate logs to fit within token limit, preserving recent content.
+
+        Optimizations:
+        1. Length heuristic to skip full tokenization
+        2. Slice end of string to reduce working set
+        """
         if not logs:
             return logs
 
-        current_tokens = self._count_text_tokens(logs)
-        if current_tokens <= max_tokens:
-            return logs
+        # Optimization 1: Heuristic check
+        # Average English token is ~4 chars. If we have 10x max_tokens chars, we are definitely over.
+        # This avoids tokenizing the whole string just to find out it's too big.
+        estimated_chars_per_token = 3  # Conservative estimate
+        safe_char_limit = max_tokens * estimated_chars_per_token
 
-        lines = logs.split("\n")
+        was_truncated_by_heuristic = False
+        logs_to_process = logs
+
+        if len(logs) > safe_char_limit * 2:  # If clearly larger
+            # Slice the end, giving us plenty of buffer
+            # We want to keep the end, so we take the last N chars
+            # We take enough to cover max_tokens with a wide margin (40x) to be safe
+            slice_size = max_tokens * 40
+            if slice_size < len(logs):
+                # Find a newline to cut cleanly
+                offset = len(logs) - slice_size
+                # Adjust to next newline to avoid partial first line
+                next_newline = logs.find('\n', offset)
+                if next_newline != -1:
+                    logs_to_process = logs[next_newline + 1:]
+                    was_truncated_by_heuristic = True
+                else:
+                    # Fallback if no newline found (unlikely for logs)
+                    logs_to_process = logs[offset:]
+                    was_truncated_by_heuristic = True
+
+        current_tokens = self._count_text_tokens(logs_to_process)
+        if current_tokens <= max_tokens:
+            if was_truncated_by_heuristic:
+                truncation_msg = "[... earlier logs truncated due to token limit]"
+                return truncation_msg + "\n\n" + logs_to_process
+            return logs_to_process
+
+        lines = logs_to_process.split("\n")
         if not lines:
-            return logs
+            return logs_to_process
 
         truncated_lines = []
         running_tokens = 0
@@ -133,7 +168,7 @@ class SupervisorTools:
         # Restore original order
         truncated_lines.reverse()
 
-        if len(truncated_lines) < len(lines):
+        if len(truncated_lines) < len(lines) or was_truncated_by_heuristic:
             truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
         else:
             truncated_logs = "\n".join(truncated_lines)
