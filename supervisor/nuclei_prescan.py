@@ -57,7 +57,7 @@ async def run_nuclei_prescan(
         exclude_patterns=nuclei_config.get("exclude"),
         output_path=output_path,
         templates_dir=nuclei_config.get("templates_dir"),
-        nuclei_binary=nuclei_config.get("binary"),
+        nuclei_binary=None,  # Security: Never read binary from config to prevent RCE
         timeout_seconds=nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         max_findings=nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
     )
@@ -83,7 +83,7 @@ async def _run_prescan(args: argparse.Namespace) -> int:
         exclude_patterns=nuclei_config.get("exclude"),
         output_path=raw_output,
         templates_dir=nuclei_config.get("templates_dir"),
-        nuclei_binary=nuclei_config.get("binary"),
+        nuclei_binary=None,  # Security: Never read binary from config to prevent RCE
         timeout_seconds=nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         max_findings=nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
     )

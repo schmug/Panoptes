@@ -1413,7 +1413,7 @@ class SupervisorTools:
             exclude_patterns=args.get("exclude") or nuclei_config.get("exclude"),
             output_path=output_path,
             templates_dir=nuclei_config.get("templates_dir"),
-            nuclei_binary=nuclei_config.get("binary"),
+            nuclei_binary=None,  # Security: Never read binary from config to prevent RCE
             timeout_seconds=args.get("timeout_seconds")
             or nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
             max_findings=args.get("max_findings")
