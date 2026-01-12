@@ -176,6 +176,141 @@ async def get_exploits() -> List[str]:
         return []
 
 
+async def execute_exploit(
+    exploit_name: str,
+    target: str,
+    options: Optional[Dict[str, Any]] = None,
+    payload: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Execute a Metasploit exploit module against a target.
+
+    Args:
+        exploit_name: Full exploit module name (e.g., "exploit/windows/smb/ms17_010_eternalblue")
+        target: Target host/IP address
+        options: Optional exploit options to set (e.g., {"LPORT": 4444, "LHOST": "192.168.1.1"})
+        payload: Optional payload to use (e.g., "windows/meterpreter/reverse_tcp")
+
+    Returns:
+        Dictionary with execution results:
+        {
+            "success": bool,
+            "job_id": str or None,
+            "session_id": str or None,
+            "uuid": str or None,
+            "error": str or None,
+            "exploit": str,
+            "target": str,
+            "payload": str or None
+        }
+
+    Raises:
+        ValueError: If required parameters are invalid
+    """
+    # Validate required parameters
+    if not exploit_name or not isinstance(exploit_name, str):
+        raise ValueError("exploit_name must be a non-empty string")
+    if not target or not isinstance(target, str):
+        raise ValueError("target must be a non-empty string")
+
+    exploit_name = exploit_name.strip()
+    target = target.strip()
+
+    # Normalize optional parameters
+    if options is None:
+        options = {}
+    if not isinstance(options, dict):
+        raise ValueError("options must be a dictionary")
+
+    logger.info(
+        "Executing exploit %s against target %s (payload: %s)",
+        exploit_name,
+        target,
+        payload or "default",
+    )
+
+    try:
+        client = await get_msf_client()
+
+        # Execute exploit in thread pool to avoid blocking
+        def _execute() -> Dict[str, Any]:
+            """Synchronous exploit execution in thread."""
+            try:
+                # Get the exploit module
+                exploit = client.modules.use("exploit", exploit_name)
+
+                # Set target
+                exploit["RHOSTS"] = target
+
+                # Set payload if specified
+                if payload:
+                    exploit["PAYLOAD"] = payload
+
+                # Set additional options
+                for key, value in options.items():
+                    exploit[key] = value
+
+                # Execute the exploit
+                result = exploit.execute()
+
+                # Parse result
+                job_id = result.get("job_id")
+                uuid = result.get("uuid")
+
+                # Check for session creation (may not be immediate)
+                session_id = None
+                sessions = client.sessions.list
+                if sessions:
+                    # Get the most recent session (highest ID)
+                    session_ids = [int(sid) for sid in sessions.keys()]
+                    if session_ids:
+                        session_id = str(max(session_ids))
+
+                return {
+                    "success": True,
+                    "job_id": job_id,
+                    "session_id": session_id,
+                    "uuid": uuid,
+                    "error": None,
+                    "exploit": exploit_name,
+                    "target": target,
+                    "payload": payload,
+                }
+
+            except Exception as e:
+                logger.error("Exploit execution failed: %s", e)
+                return {
+                    "success": False,
+                    "job_id": None,
+                    "session_id": None,
+                    "uuid": None,
+                    "error": str(e),
+                    "exploit": exploit_name,
+                    "target": target,
+                    "payload": payload,
+                }
+
+        result = await asyncio.to_thread(_execute)
+        return result
+
+    except ValueError as e:
+        # Configuration error (re-raise validation errors)
+        logger.error("MSF configuration error: %s", e)
+        raise
+    except Exception as e:
+        # Connection or other error
+        logger.error("Failed to execute exploit: %s", e)
+        return {
+            "success": False,
+            "job_id": None,
+            "session_id": None,
+            "uuid": None,
+            "error": str(e),
+            "exploit": exploit_name,
+            "target": target,
+            "payload": payload,
+        }
+
+
 async def disconnect_msf_client() -> None:
     """Disconnect and cleanup the singleton MSF client.
 
