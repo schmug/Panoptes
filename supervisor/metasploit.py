@@ -146,6 +146,36 @@ async def check_msf_connection() -> Dict[str, Any]:
         return {"connected": False, "version": None, "error": str(e)}
 
 
+async def get_exploits() -> List[str]:
+    """Get list of available Metasploit exploit modules.
+
+    Returns:
+        List of exploit module names (e.g., ["exploit/windows/smb/ms17_010_eternalblue", ...]).
+        Returns empty list if connection fails or no exploits available.
+
+    Example:
+        >>> exploits = await get_exploits()
+        >>> print(f"Found {len(exploits)} exploit modules")
+    """
+    try:
+        client = await get_msf_client()
+
+        # Get exploit modules list - wrap in asyncio.to_thread for async execution
+        exploits = await asyncio.to_thread(lambda: client.modules.exploits)
+
+        logger.info("Retrieved %d exploit modules from Metasploit", len(exploits))
+        return exploits
+
+    except ValueError as e:
+        # Configuration error
+        logger.warning("MSF configuration error while listing exploits: %s", e)
+        return []
+    except Exception as e:
+        # Connection or other error
+        logger.warning("Failed to retrieve exploit modules: %s", e)
+        return []
+
+
 async def disconnect_msf_client() -> None:
     """Disconnect and cleanup the singleton MSF client.
 
