@@ -183,8 +183,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-id">Resume Session ID (Optional)</label>
             <input
+              id="resume-id"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -210,11 +211,13 @@ const NewSession = ({ onStart }) => {
           )}
 
           {!resumeId && (
-            <div className="config-list">
-                <span className="section-label">Or Select New:</span>
+            <div className="config-list" role="listbox" aria-label="Configuration templates">
+                <span className="section-label" id="config-label">Or Select New:</span>
                 {configs.map(path => (
                 <button
                     key={path}
+                    role="option"
+                    aria-selected={selectedConfigPath === path}
                     className={`config-item ${selectedConfigPath === path ? 'selected' : ''}`}
                     onClick={() => setSelectedConfigPath(path)}
                 >
@@ -243,6 +246,7 @@ const NewSession = ({ onStart }) => {
                     onChange={(e) => setDuration(parseInt(e.target.value))}
                     min="5" max="1440"
                 />
+                <span className="hint">Session will automatically stop after this limit.</span>
                 </div>
 
                 <div className="form-group model-selector-group">
