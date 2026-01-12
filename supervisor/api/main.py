@@ -13,7 +13,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
 from pydantic import BaseModel
@@ -1638,6 +1638,150 @@ async def execute_session_command(id: str, data: ExecuteCommandRequest):
             status_code=500,
             detail=f"Failed to execute command: {str(e)}"
         )
+
+
+@app.websocket("/api/metasploit/sessions/{id}/stream")
+async def stream_session_output(websocket: WebSocket, id: str):
+    """
+    WebSocket endpoint for streaming real-time output from a Metasploit session.
+
+    Establishes a WebSocket connection and continuously streams session output
+    to the client. The stream remains active until the client disconnects or
+    the session becomes inactive.
+
+    Args:
+        websocket: WebSocket connection object
+        id: The Metasploit session ID to stream output from
+
+    Protocol:
+        - Client connects to WebSocket
+        - Server sends JSON messages with output: {"type": "output", "data": "..."}
+        - Server sends errors: {"type": "error", "message": "..."}
+        - Server sends status updates: {"type": "status", "message": "..."}
+        - Connection closes when session ends or client disconnects
+    """
+    await websocket.accept()
+
+    try:
+        # Validate session exists
+        from ..metasploit import get_msf_client
+
+        client = await get_msf_client()
+
+        # Get session object
+        def _get_session():
+            """Get the session object in thread."""
+            try:
+                sessions_dict = client.sessions.list
+                if not sessions_dict or id not in sessions_dict:
+                    return None
+                return client.sessions.session(id)
+            except Exception as e:
+                logger.error(f"Failed to get session {id}: {e}")
+                return None
+
+        session = await asyncio.to_thread(_get_session)
+
+        if not session:
+            await websocket.send_json({
+                "type": "error",
+                "message": f"Session {id} not found or inactive"
+            })
+            await websocket.close()
+            return
+
+        # Send initial connection confirmation
+        await websocket.send_json({
+            "type": "status",
+            "message": f"Connected to session {id}"
+        })
+
+        # Stream output in a loop
+        # Note: pymetasploit3 doesn't have a native streaming API,
+        # so we poll for new output at regular intervals
+        last_output = ""
+        poll_interval = 0.5  # Poll every 500ms
+
+        while True:
+            try:
+                # Check if client sent a message (could be a ping or close signal)
+                try:
+                    # Non-blocking receive with timeout
+                    message = await asyncio.wait_for(
+                        websocket.receive_text(),
+                        timeout=poll_interval
+                    )
+                    # If client sends "ping", respond with "pong"
+                    if message == "ping":
+                        await websocket.send_json({"type": "pong"})
+                except asyncio.TimeoutError:
+                    # No message received, continue polling for output
+                    pass
+
+                # Read session output in thread pool
+                def _read_output():
+                    """Read current session output."""
+                    try:
+                        # Session's read() method gets current output buffer
+                        # Note: This may vary depending on session type
+                        if hasattr(session, 'read'):
+                            return session.read()
+                        else:
+                            # For sessions without read(), we can't stream
+                            return None
+                    except Exception as e:
+                        logger.error(f"Error reading session output: {e}")
+                        return None
+
+                current_output = await asyncio.to_thread(_read_output)
+
+                # If we got new output, send it to the client
+                if current_output and current_output != last_output:
+                    # Send only the new portion
+                    if last_output and current_output.startswith(last_output):
+                        new_data = current_output[len(last_output):]
+                    else:
+                        new_data = current_output
+
+                    if new_data:
+                        await websocket.send_json({
+                            "type": "output",
+                            "data": new_data
+                        })
+
+                    last_output = current_output
+
+                # Small delay to prevent excessive polling
+                await asyncio.sleep(poll_interval)
+
+            except WebSocketDisconnect:
+                logger.info(f"WebSocket disconnected for session {id}")
+                break
+            except Exception as e:
+                logger.error(f"Error in WebSocket stream for session {id}: {e}")
+                try:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": str(e)
+                    })
+                except:
+                    # Connection may be broken
+                    pass
+                break
+
+    except WebSocketDisconnect:
+        logger.info(f"WebSocket connection closed for session {id}")
+    except Exception as e:
+        logger.error(f"Failed to establish WebSocket stream for session {id}: {e}")
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": str(e)
+            })
+            await websocket.close()
+        except:
+            # Connection may already be closed
+            pass
 
 
 # --- Prompts ---
