@@ -43,6 +43,7 @@ from ..cost_tracking import load_session_costs, format_cost, format_tokens
 from ..metasploit import (
     get_exploits as msf_get_exploits,
     execute_exploit as msf_execute_exploit,
+    list_sessions as msf_list_sessions,
 )
 
 logger = logging.getLogger(__name__)
@@ -1539,6 +1540,35 @@ async def execute_metasploit_exploit(exploit_id: str, data: ExecuteExploitReques
         raise HTTPException(
             status_code=500,
             detail=f"Failed to execute exploit: {str(e)}"
+        )
+
+
+@app.get("/api/metasploit/sessions", tags=["Metasploit"])
+async def list_metasploit_sessions():
+    """
+    Get list of active Metasploit sessions.
+
+    Returns a list of all active Metasploit sessions from the connected
+    Metasploit Framework instance, including session metadata such as
+    session ID, type, target host, and exploit/payload information.
+
+    Returns:
+        List of session dictionaries with detailed information about each active session.
+
+    Raises:
+        HTTPException 500: If failed to retrieve sessions from Metasploit RPC
+    """
+    try:
+        sessions = await msf_list_sessions()
+        return {
+            "sessions": sessions,
+            "count": len(sessions)
+        }
+    except Exception as e:
+        logger.error(f"Failed to list Metasploit sessions: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve sessions: {str(e)}"
         )
 
 
