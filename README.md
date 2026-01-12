@@ -80,6 +80,7 @@ Panoptes is a web dashboard for autonomous security testing. It orchestrates mul
 - **Multi-agent Orchestration** - Spawns specialist agents for different attack vectors
 - **Vulnerability Triage** - 3-phase validation before reporting findings
 - **Report Generation** - Export findings as CSV, PDF, or SARIF
+- **Security Tool Integrations** - Metasploit Framework, Nuclei scanner, and more
 
 Built on [ARTEMIS](https://github.com/Stanford-Trinity/ARTEMIS) from Stanford Trinity.
 
@@ -123,6 +124,24 @@ name = "OpenRouter"
 base_url = "https://openrouter.ai/api/v1"
 env_key = "OPENROUTER_API_KEY"
 ```
+
+### Security Tool Integrations (Optional)
+
+Panoptes can integrate with external security tools for enhanced capabilities:
+
+#### Metasploit Framework
+
+To enable Metasploit integration for exploit execution and session management:
+
+```bash
+# Add to .env
+MSF_RPC_PASSWORD=your_secure_password
+
+# Start msfrpcd
+msfrpcd -U msf -P your_secure_password -p 55553 -a 127.0.0.1 -f
+```
+
+See [docs/metasploit-integration.md](docs/metasploit-integration.md) for detailed setup and usage.
 
 ---
 
@@ -172,6 +191,7 @@ docker compose --profile targets up -d
 | [docs/supervisor-usage.md](docs/supervisor-usage.md) | CLI reference and advanced usage |
 | [docs/api-reference.md](docs/api-reference.md) | REST API documentation |
 | [docs/configuration.md](docs/configuration.md) | Configuration options |
+| [docs/metasploit-integration.md](docs/metasploit-integration.md) | Metasploit Framework integration guide |
 
 ---
 
