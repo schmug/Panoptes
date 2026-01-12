@@ -1371,6 +1371,19 @@ async def health_check():
     }
 
 
+# --- Metasploit ---
+
+
+@app.get("/api/metasploit/status", tags=["Metasploit"])
+async def get_metasploit_status():
+    """Metasploit integration health check endpoint."""
+    return {
+        "status": "ok",
+        "service": "metasploit",
+        "available": True,
+    }
+
+
 # --- Prompts ---
 
 
