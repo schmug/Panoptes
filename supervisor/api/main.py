@@ -40,6 +40,7 @@ from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
 from ..cost_tracking import load_session_costs, format_cost, format_tokens
+from ..utils.file import read_last_lines_sync
 
 logger = logging.getLogger(__name__)
 
@@ -262,9 +263,12 @@ async def get_session_logs(
     if not log_file.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
-    with open(log_file, "r") as f:
-        lines = f.readlines()
-        return {"logs": "".join(lines[-tail:])}
+    try:
+        logs = read_last_lines_sync(str(log_file), tail)
+        return {"logs": "".join(logs)}
+    except Exception as e:
+        logger.error(f"Error reading session logs: {e}")
+        raise HTTPException(status_code=500, detail="Failed to read logs")
 
 
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
@@ -406,9 +410,13 @@ async def get_instance_logs(
         )
         if not instance_log.exists():
             raise HTTPException(status_code=404, detail="Instance log not found")
-        with open(instance_log, "r") as f:
-            lines = f.readlines()
-            return {"logs": "".join(lines[-tail:])}
+
+        try:
+            logs = read_last_lines_sync(str(instance_log), tail)
+            return {"logs": "".join(logs)}
+        except Exception as e:
+            logger.error(f"Error reading instance logs: {e}")
+            raise HTTPException(status_code=500, detail="Failed to read logs")
 
     logs = await orchestrator.log_reader.read_instance_logs(
         instance_id, tail_lines=tail
