@@ -44,6 +44,7 @@ from ..metasploit import (
     get_exploits as msf_get_exploits,
     execute_exploit as msf_execute_exploit,
     list_sessions as msf_list_sessions,
+    execute_command as msf_execute_command,
 )
 
 logger = logging.getLogger(__name__)
@@ -142,6 +143,12 @@ class ExecuteExploitRequest(BaseModel):
 
     options: Dict[str, Any]
     payload: Optional[str] = None
+
+
+class ExecuteCommandRequest(BaseModel):
+    """Request model for executing a command in a Metasploit session."""
+
+    command: str
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -1569,6 +1576,67 @@ async def list_metasploit_sessions():
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve sessions: {str(e)}"
+        )
+
+
+@app.post("/api/metasploit/sessions/{id}/execute", tags=["Metasploit"])
+async def execute_session_command(id: str, data: ExecuteCommandRequest):
+    """
+    Execute a command in an active Metasploit session.
+
+    Args:
+        id: The Metasploit session ID (e.g., "1", "2")
+        data: Request body containing the command to execute
+
+    Returns:
+        Dictionary with command execution results including output
+
+    Raises:
+        HTTPException 400: If session_id or command is invalid
+        HTTPException 404: If session not found
+        HTTPException 500: If command execution fails
+    """
+    try:
+        # Validate command is not empty
+        if not data.command or not data.command.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Command cannot be empty"
+            )
+
+        # Execute the command
+        result = await msf_execute_command(
+            session_id=id,
+            command=data.command
+        )
+
+        # Check if session was found
+        if not result.get("success"):
+            error_msg = result.get("error", "Unknown error")
+            # Session not found errors should return 404
+            if "not found" in error_msg.lower() or "inactive" in error_msg.lower():
+                raise HTTPException(
+                    status_code=404,
+                    detail=error_msg
+                )
+            # Other errors return 500
+            raise HTTPException(
+                status_code=500,
+                detail=f"Command execution failed: {error_msg}"
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Validation errors from metasploit module
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to execute command in session {id}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to execute command: {str(e)}"
         )
 
 

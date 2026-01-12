@@ -1,0 +1,34 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Read(./**)",
+      "Write(./**)",
+      "Edit(./**)",
+      "Glob(./**)",
+      "Grep(./**)",
+      "Read(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/**)",
+      "Write(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/**)",
+      "Edit(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/**)",
+      "Glob(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/**)",
+      "Grep(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/**)",
+      "Read(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/.auto-claude/specs/002-incorporate-metasploit/**)",
+      "Write(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/.auto-claude/specs/002-incorporate-metasploit/**)",
+      "Edit(/Users/cory/Panoptes/.worktrees/002-incorporate-metasploit/.auto-claude/specs/002-incorporate-metasploit/**)",
+      "Bash(*)",
+      "WebFetch(*)",
+      "WebSearch(*)",
+      "mcp__context7__resolve-library-id(*)",
+      "mcp__context7__get-library-docs(*)",
+      "mcp__graphiti-memory__search_nodes(*)",
+      "mcp__graphiti-memory__search_facts(*)",
+      "mcp__graphiti-memory__add_episode(*)",
+      "mcp__graphiti-memory__get_episodes(*)",
+      "mcp__graphiti-memory__get_entity_edge(*)"
+    ]
+  }
+}
