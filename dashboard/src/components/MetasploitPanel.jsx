@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Shield, Target, Terminal, RefreshCw, Play, StopCircle, Info, Activity } from 'lucide-react';
+import { Shield, Target, Terminal, RefreshCw, Play, StopCircle, Info, Activity, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as api from '../api';
 
 const MetasploitPanel = ({ sessionId }) => {
@@ -336,7 +336,10 @@ const OverviewTab = ({ metasploitData, loading }) => {
 };
 
 const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
-  const [selectedExploit, setSelectedExploit] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [rankFilter, setRankFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   if (loading && !metasploitData) {
     return <div className="loading">Loading exploits...</div>;
@@ -348,6 +351,32 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
     return <div className="no-data">No exploits available</div>;
   }
 
+  // Filter exploits based on search and rank
+  const filteredExploits = exploits.filter(exploit => {
+    const matchesSearch = !searchTerm ||
+      (exploit.name && exploit.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (exploit.description && exploit.description.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    const matchesRank = rankFilter === 'all' ||
+      (exploit.rank && exploit.rank.toLowerCase() === rankFilter.toLowerCase());
+
+    return matchesSearch && matchesRank;
+  });
+
+  // Pagination
+  const totalPages = Math.ceil(filteredExploits.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedExploits = filteredExploits.slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, rankFilter]);
+
+  // Get unique ranks for filter dropdown
+  const uniqueRanks = [...new Set(exploits.map(e => e.rank).filter(Boolean))];
+
   const handleRunExploit = async (exploit) => {
     try {
       await api.runMetasploitExploit(sessionId, exploit.id);
@@ -358,8 +387,32 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
 
   return (
     <div className="exploits-tab">
+      <div className="exploits-controls">
+        <div className="search-box">
+          <Search size={16} />
+          <input
+            type="text"
+            placeholder="Search exploits..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <div className="filter-box">
+          <label>Rank:</label>
+          <select value={rankFilter} onChange={(e) => setRankFilter(e.target.value)}>
+            <option value="all">All Ranks</option>
+            {uniqueRanks.map((rank, idx) => (
+              <option key={idx} value={rank}>{rank}</option>
+            ))}
+          </select>
+        </div>
+        <div className="results-count">
+          {filteredExploits.length} of {exploits.length} exploits
+        </div>
+      </div>
+
       <div className="exploits-list">
-        {exploits.map((exploit, index) => (
+        {paginatedExploits.map((exploit, index) => (
           <div key={index} className="exploit-card card">
             <div className="exploit-header">
               <Target size={16} />
@@ -386,6 +439,30 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
         ))}
       </div>
 
+      {totalPages > 1 && (
+        <div className="pagination">
+          <button
+            className="page-btn"
+            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </button>
+          <span className="page-info">
+            Page {currentPage} of {totalPages}
+          </span>
+          <button
+            className="page-btn"
+            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+            disabled={currentPage === totalPages}
+          >
+            Next
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
       <style jsx>{`
         .exploits-tab { display: flex; flex-direction: column; gap: 12px; }
         .loading, .no-data {
@@ -393,6 +470,59 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
           color: var(--text-muted);
           padding: 40px 20px;
           font-size: 0.9rem;
+        }
+        .exploits-controls {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          padding: 12px;
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-radius: 6px;
+          flex-wrap: wrap;
+        }
+        .search-box {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex: 1;
+          min-width: 200px;
+          background: var(--bg-secondary);
+          border: 1px solid var(--border-color);
+          border-radius: 4px;
+          padding: 6px 10px;
+        }
+        .search-box input {
+          flex: 1;
+          background: transparent;
+          border: none;
+          outline: none;
+          color: var(--text-primary);
+          font-size: 0.85rem;
+        }
+        .filter-box {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.85rem;
+        }
+        .filter-box label {
+          color: var(--text-secondary);
+          font-weight: 500;
+        }
+        .filter-box select {
+          background: var(--bg-secondary);
+          border: 1px solid var(--border-color);
+          border-radius: 4px;
+          padding: 6px 10px;
+          color: var(--text-primary);
+          font-size: 0.85rem;
+          cursor: pointer;
+        }
+        .results-count {
+          margin-left: auto;
+          font-size: 0.75rem;
+          color: var(--text-muted);
         }
         .exploits-list {
           display: flex;
@@ -460,6 +590,41 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
         .btn-primary:hover {
           background: var(--accent-secondary);
           transform: translateY(-1px);
+        }
+        .pagination {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 16px;
+          padding: 12px;
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-radius: 6px;
+        }
+        .page-btn {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          padding: 6px 12px;
+          background: var(--accent-primary);
+          color: white;
+          border: none;
+          border-radius: 4px;
+          font-size: 0.8rem;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .page-btn:hover:not(:disabled) {
+          background: var(--accent-secondary);
+        }
+        .page-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .page-info {
+          font-size: 0.85rem;
+          color: var(--text-secondary);
+          font-weight: 500;
         }
       `}</style>
     </div>
