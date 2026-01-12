@@ -8,6 +8,7 @@ import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
 import SettingsPage from './components/SettingsPage';
+import MetasploitPanel from './components/MetasploitPanel';
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
@@ -391,6 +392,17 @@ const App = () => {
                 exit={{ opacity: 0, x: -20 }}
                >
                  <SettingsPage />
+               </motion.div>
+            )}
+
+            {activeTab === 'metasploit' && (
+               <motion.div
+                key="metasploit"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+               >
+                 <MetasploitPanel />
                </motion.div>
             )}
           </AnimatePresence>
