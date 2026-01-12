@@ -13,9 +13,10 @@ import asyncio
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Dict, Any, Optional, Literal, List
 from pathlib import Path
@@ -106,6 +107,48 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Security: Authentication scheme for Metasploit endpoints
+security = HTTPBearer()
+
+
+async def verify_metasploit_auth(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> str:
+    """
+    Verify authentication for Metasploit endpoints.
+
+    Requires a valid Bearer token in the Authorization header.
+    For development/testing, any non-empty token is accepted.
+    In production, this should validate against a proper auth service.
+
+    Args:
+        credentials: HTTP Bearer token from Authorization header
+
+    Returns:
+        The token value if valid
+
+    Raises:
+        HTTPException: 401 if authentication fails
+    """
+    if not credentials or not credentials.credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # TODO: In production, validate token against auth service
+    # For now, accept any non-empty token as valid
+    token = credentials.credentials
+    if not token or len(token.strip()) == 0:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return token
 
 
 class ConfigFile(BaseModel):
@@ -1394,7 +1437,9 @@ async def health_check():
 
 
 @app.get("/api/metasploit/status", tags=["Metasploit"])
-async def get_metasploit_status():
+async def get_metasploit_status(
+    token: str = Depends(verify_metasploit_auth),
+):
     """Metasploit integration health check endpoint."""
     return {
         "status": "ok",
@@ -1408,6 +1453,7 @@ async def list_metasploit_exploits(
     page: int = Query(default=1, ge=1, description="Page number (starting from 1)"),
     limit: int = Query(default=50, ge=1, le=1000, description="Number of exploits per page"),
     search: Optional[str] = Query(default=None, description="Filter exploits by name (case-insensitive)"),
+    token: str = Depends(verify_metasploit_auth),
 ):
     """
     Get list of available Metasploit exploit modules with pagination and filtering.
@@ -1476,7 +1522,11 @@ async def list_metasploit_exploits(
 
 
 @app.post("/api/metasploit/exploits/{exploit_id}/execute", tags=["Metasploit"])
-async def execute_metasploit_exploit(exploit_id: str, data: ExecuteExploitRequest):
+async def execute_metasploit_exploit(
+    exploit_id: str,
+    data: ExecuteExploitRequest,
+    token: str = Depends(verify_metasploit_auth),
+):
     """
     Execute a Metasploit exploit module.
 
@@ -1551,7 +1601,9 @@ async def execute_metasploit_exploit(exploit_id: str, data: ExecuteExploitReques
 
 
 @app.get("/api/metasploit/sessions", tags=["Metasploit"])
-async def list_metasploit_sessions():
+async def list_metasploit_sessions(
+    token: str = Depends(verify_metasploit_auth),
+):
     """
     Get list of active Metasploit sessions.
 
@@ -1580,7 +1632,11 @@ async def list_metasploit_sessions():
 
 
 @app.post("/api/metasploit/sessions/{id}/execute", tags=["Metasploit"])
-async def execute_session_command(id: str, data: ExecuteCommandRequest):
+async def execute_session_command(
+    id: str,
+    data: ExecuteCommandRequest,
+    token: str = Depends(verify_metasploit_auth),
+):
     """
     Execute a command in an active Metasploit session.
 
@@ -1654,12 +1710,29 @@ async def stream_session_output(websocket: WebSocket, id: str):
         id: The Metasploit session ID to stream output from
 
     Protocol:
-        - Client connects to WebSocket
+        - Client connects to WebSocket with Authorization header
         - Server sends JSON messages with output: {"type": "output", "data": "..."}
         - Server sends errors: {"type": "error", "message": "..."}
         - Server sends status updates: {"type": "status", "message": "..."}
         - Connection closes when session ends or client disconnects
     """
+    # WebSocket authentication: Check for Bearer token in headers
+    auth_header = websocket.headers.get("authorization") or websocket.headers.get("Authorization")
+    if not auth_header:
+        await websocket.close(code=1008, reason="Missing authentication token")
+        return
+
+    # Validate Bearer token format
+    if not auth_header.startswith("Bearer "):
+        await websocket.close(code=1008, reason="Invalid authentication format")
+        return
+
+    token = auth_header[7:]  # Remove "Bearer " prefix
+    if not token or len(token.strip()) == 0:
+        await websocket.close(code=1008, reason="Invalid authentication token")
+        return
+
+    # Token validated, accept connection
     await websocket.accept()
 
     try:

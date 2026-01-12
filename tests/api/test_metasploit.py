@@ -8,12 +8,23 @@ from unittest.mock import patch, AsyncMock
 import pytest
 
 
+# Authentication headers for Metasploit endpoints
+AUTH_HEADERS = {"Authorization": "Bearer test-token-123"}
+
+
 class TestMetasploitStatus:
     """Tests for GET /api/metasploit/status endpoint."""
 
+    def test_metasploit_status_requires_authentication(self, api_client):
+        """Test that Metasploit status endpoint requires authentication."""
+        response = api_client.get("/api/metasploit/status")
+
+        assert response.status_code == 401
+        assert "detail" in response.json()
+
     def test_metasploit_status_returns_ok(self, api_client):
         """Test that Metasploit status endpoint returns OK status."""
-        response = api_client.get("/api/metasploit/status")
+        response = api_client.get("/api/metasploit/status", headers=AUTH_HEADERS)
 
         assert response.status_code == 200
         data = response.json()
@@ -23,7 +34,7 @@ class TestMetasploitStatus:
 
     def test_metasploit_status_response_structure(self, api_client):
         """Test that Metasploit status has required fields."""
-        response = api_client.get("/api/metasploit/status")
+        response = api_client.get("/api/metasploit/status", headers=AUTH_HEADERS)
 
         assert response.status_code == 200
         data = response.json()
@@ -35,6 +46,13 @@ class TestMetasploitStatus:
 class TestListExploits:
     """Tests for GET /api/metasploit/exploits endpoint."""
 
+    def test_list_exploits_requires_authentication(self, api_client):
+        """Test that list exploits endpoint requires authentication."""
+        response = api_client.get("/api/metasploit/exploits")
+
+        assert response.status_code == 401
+        assert "detail" in response.json()
+
     def test_list_exploits_success(self, api_client):
         """Test listing exploits returns paginated results."""
         with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits:
@@ -45,7 +63,7 @@ class TestListExploits:
             ]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            response = api_client.get("/api/metasploit/exploits")
+            response = api_client.get("/api/metasploit/exploits", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -60,7 +78,7 @@ class TestListExploits:
             mock_exploits = [f"exploit/test/module_{i}" for i in range(100)]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            response = api_client.get("/api/metasploit/exploits?page=2&limit=25")
+            response = api_client.get("/api/metasploit/exploits?page=2&limit=25", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -83,7 +101,7 @@ class TestListExploits:
             ]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            response = api_client.get("/api/metasploit/exploits?search=windows")
+            response = api_client.get("/api/metasploit/exploits?search=windows", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -97,7 +115,7 @@ class TestListExploits:
             mock_get_exploits.return_value = AsyncMock(return_value=[])()
 
             # Test page exceeds total pages
-            response = api_client.get("/api/metasploit/exploits?page=999")
+            response = api_client.get("/api/metasploit/exploits?page=999", headers=AUTH_HEADERS)
             # Empty list should return empty results, not error
             assert response.status_code == 200
 
@@ -106,7 +124,7 @@ class TestListExploits:
         with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits:
             mock_get_exploits.side_effect = Exception("Connection failed")
 
-            response = api_client.get("/api/metasploit/exploits")
+            response = api_client.get("/api/metasploit/exploits", headers=AUTH_HEADERS)
 
             assert response.status_code == 500
             assert "Failed to retrieve exploits" in response.json()["detail"]
@@ -116,7 +134,7 @@ class TestListExploits:
         with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits:
             mock_get_exploits.return_value = AsyncMock(return_value=[])()
 
-            response = api_client.get("/api/metasploit/exploits")
+            response = api_client.get("/api/metasploit/exploits", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -127,6 +145,16 @@ class TestListExploits:
 
 class TestExecuteExploit:
     """Tests for POST /api/metasploit/exploits/{exploit_id}/execute endpoint."""
+
+    def test_execute_exploit_requires_authentication(self, api_client):
+        """Test that execute exploit endpoint requires authentication."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={"options": {"RHOST": "192.168.1.100"}},
+        )
+
+        assert response.status_code == 401
+        assert "detail" in response.json()
 
     def test_execute_exploit_success(self, api_client):
         """Test executing an exploit successfully."""
@@ -151,6 +179,7 @@ class TestExecuteExploit:
                     "options": {"RHOST": "192.168.1.100", "LPORT": "4444"},
                     "payload": "windows/meterpreter/reverse_tcp",
                 },
+                headers=AUTH_HEADERS,
             )
 
             assert response.status_code == 200
@@ -168,6 +197,7 @@ class TestExecuteExploit:
             response = api_client.post(
                 "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
                 json={"options": {"LPORT": "4444"}},
+                headers=AUTH_HEADERS,
             )
 
             assert response.status_code == 400
@@ -250,6 +280,13 @@ class TestExecuteExploit:
 class TestListSessions:
     """Tests for GET /api/metasploit/sessions endpoint."""
 
+    def test_list_sessions_requires_authentication(self, api_client):
+        """Test that list sessions endpoint requires authentication."""
+        response = api_client.get("/api/metasploit/sessions")
+
+        assert response.status_code == 401
+        assert "detail" in response.json()
+
     def test_list_sessions_success(self, api_client):
         """Test listing active Metasploit sessions."""
         with patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions:
@@ -270,7 +307,7 @@ class TestListSessions:
             ]
             mock_list_sessions.return_value = AsyncMock(return_value=mock_sessions)()
 
-            response = api_client.get("/api/metasploit/sessions")
+            response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -284,7 +321,7 @@ class TestListSessions:
         with patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions:
             mock_list_sessions.return_value = AsyncMock(return_value=[])()
 
-            response = api_client.get("/api/metasploit/sessions")
+            response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
 
             assert response.status_code == 200
             data = response.json()
@@ -296,7 +333,7 @@ class TestListSessions:
         with patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions:
             mock_list_sessions.side_effect = Exception("Connection failed")
 
-            response = api_client.get("/api/metasploit/sessions")
+            response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
 
             assert response.status_code == 500
             assert "Failed to retrieve sessions" in response.json()["detail"]
@@ -304,6 +341,16 @@ class TestListSessions:
 
 class TestExecuteSessionCommand:
     """Tests for POST /api/metasploit/sessions/{id}/execute endpoint."""
+
+    def test_execute_command_requires_authentication(self, api_client):
+        """Test that execute command endpoint requires authentication."""
+        response = api_client.post(
+            "/api/metasploit/sessions/1/execute",
+            json={"command": "whoami"},
+        )
+
+        assert response.status_code == 401
+        assert "detail" in response.json()
 
     def test_execute_command_success(self, api_client):
         """Test executing a command in a session successfully."""
@@ -395,6 +442,7 @@ class TestExecuteSessionCommand:
             response = api_client.post(
                 "/api/metasploit/sessions/1/execute",
                 json={"command": "echo $PATH"},
+                headers=AUTH_HEADERS,
             )
 
             assert response.status_code == 200
@@ -415,8 +463,9 @@ class TestWebSocketStreaming:
     def test_websocket_endpoint_exists(self, api_client):
         """Test that WebSocket endpoint is registered."""
         # Verify the route exists (will return 403 for non-websocket requests)
+        # Note: WebSocket auth is checked within the WebSocket handler, not via Depends
         response = api_client.get("/api/metasploit/sessions/1/stream")
-        # WebSocket endpoints return 403 for regular HTTP requests
+        # WebSocket endpoints return 403 or 426 for regular HTTP requests
         assert response.status_code in [403, 426]  # 426 = Upgrade Required
 
 
@@ -433,7 +482,7 @@ class TestMetasploitIntegration:
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            exploits_response = api_client.get("/api/metasploit/exploits")
+            exploits_response = api_client.get("/api/metasploit/exploits", headers=AUTH_HEADERS)
             assert exploits_response.status_code == 200
 
             # Step 2: Execute exploit
@@ -460,7 +509,7 @@ class TestMetasploitIntegration:
             ]
             mock_list_sessions.return_value = AsyncMock(return_value=mock_sessions)()
 
-            sessions_response = api_client.get("/api/metasploit/sessions")
+            sessions_response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
             assert sessions_response.status_code == 200
             assert sessions_response.json()["count"] == 1
 
@@ -473,7 +522,7 @@ class TestMetasploitIntegration:
             mock_sessions = [{"session_id": "1", "type": "meterpreter"}]
             mock_list_sessions.return_value = AsyncMock(return_value=mock_sessions)()
 
-            sessions_response = api_client.get("/api/metasploit/sessions")
+            sessions_response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
             assert sessions_response.status_code == 200
             session_id = sessions_response.json()["sessions"][0]["session_id"]
 
