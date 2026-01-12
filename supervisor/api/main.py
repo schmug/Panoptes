@@ -40,7 +40,10 @@ from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
 from ..cost_tracking import load_session_costs, format_cost, format_tokens
-from ..metasploit import get_exploits as msf_get_exploits
+from ..metasploit import (
+    get_exploits as msf_get_exploits,
+    execute_exploit as msf_execute_exploit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +134,13 @@ class SessionCreate(BaseModel):
     openrouter_key: Optional[str] = None
     sec_gemini_key: Optional[str] = None
     litellm_key: Optional[str] = None
+
+
+class ExecuteExploitRequest(BaseModel):
+    """Request model for executing a Metasploit exploit."""
+
+    options: Dict[str, Any]
+    payload: Optional[str] = None
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -1454,6 +1464,81 @@ async def list_metasploit_exploits(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve exploits: {str(e)}"
+        )
+
+
+@app.post("/api/metasploit/exploits/{exploit_id}/execute", tags=["Metasploit"])
+async def execute_metasploit_exploit(exploit_id: str, data: ExecuteExploitRequest):
+    """
+    Execute a Metasploit exploit module.
+
+    Args:
+        exploit_id: The exploit module name (e.g., "exploit/windows/smb/ms17_010_eternalblue")
+        data: Request body with options and optional payload
+
+    Returns:
+        Execution result with job_id, session_id, and status
+
+    Raises:
+        HTTPException 400: If exploit_id is invalid or required options are missing
+        HTTPException 404: If exploit module not found
+        HTTPException 500: If execution fails
+    """
+    try:
+        # Validate exploit_id format (should start with "exploit/")
+        if not exploit_id or not exploit_id.startswith("exploit/"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid exploit ID. Must start with 'exploit/' (e.g., 'exploit/windows/smb/ms17_010_eternalblue')"
+            )
+
+        # Verify exploit exists in available modules
+        all_exploits = await msf_get_exploits()
+        if exploit_id not in all_exploits:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Exploit module '{exploit_id}' not found"
+            )
+
+        # Extract target from options
+        target = data.options.get("RHOST") or data.options.get("RHOSTS")
+        if not target:
+            raise HTTPException(
+                status_code=400,
+                detail="Missing required option: RHOST or RHOSTS must be specified in options"
+            )
+
+        # Remove RHOST/RHOSTS from options since we pass it separately
+        exploit_options = {k: v for k, v in data.options.items() if k not in ["RHOST", "RHOSTS"]}
+
+        # Execute the exploit
+        result = await msf_execute_exploit(
+            exploit_name=exploit_id,
+            target=target,
+            options=exploit_options,
+            payload=data.payload
+        )
+
+        # Return appropriate status code based on result
+        if not result.get("success"):
+            error_msg = result.get("error", "Unknown error")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Exploit execution failed: {error_msg}"
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Validation errors from metasploit module
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to execute exploit {exploit_id}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to execute exploit: {str(e)}"
         )
 
 
