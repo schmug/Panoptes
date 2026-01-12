@@ -12,6 +12,14 @@ const SEVERITY_COLORS = {
   CRITICAL: '#dc2626', // dark red
 };
 
+// Bolt optimization: Hoist regex patterns to avoid recompilation on every call
+// Format 1: "timestamp - module - LEVEL - message"
+const DASH_FORMAT = /^(.+?) - (.+?) - (DEBUG|INFO|WARNING|ERROR|CRITICAL) - (.+)$/i;
+// Format 2: "[LEVEL] message"
+const BRACKET_FORMAT = /^\[(DEBUG|INFO|WARNING|ERROR|CRITICAL)\]\s*(.+)$/i;
+// Format 3: "LEVEL: message"
+const COLON_FORMAT = /^(DEBUG|INFO|WARNING|ERROR|CRITICAL):\s*(.+)$/i;
+
 /**
  * Parse a log line to extract severity level and components
  * Expected format: "2024-01-15 10:30:45 - module - LEVEL - message"
@@ -19,8 +27,7 @@ const SEVERITY_COLORS = {
  */
 function parseLogLine(line) {
   // Try common log formats
-  // Format 1: "timestamp - module - LEVEL - message"
-  const dashFormat = line.match(/^(.+?) - (.+?) - (DEBUG|INFO|WARNING|ERROR|CRITICAL) - (.+)$/i);
+  const dashFormat = line.match(DASH_FORMAT);
   if (dashFormat) {
     return {
       timestamp: dashFormat[1],
@@ -31,8 +38,7 @@ function parseLogLine(line) {
     };
   }
 
-  // Format 2: "[LEVEL] message"
-  const bracketFormat = line.match(/^\[(DEBUG|INFO|WARNING|ERROR|CRITICAL)\]\s*(.+)$/i);
+  const bracketFormat = line.match(BRACKET_FORMAT);
   if (bracketFormat) {
     return {
       level: bracketFormat[1].toUpperCase(),
@@ -41,8 +47,7 @@ function parseLogLine(line) {
     };
   }
 
-  // Format 3: "LEVEL: message"
-  const colonFormat = line.match(/^(DEBUG|INFO|WARNING|ERROR|CRITICAL):\s*(.+)$/i);
+  const colonFormat = line.match(COLON_FORMAT);
   if (colonFormat) {
     return {
       level: colonFormat[1].toUpperCase(),
@@ -119,7 +124,7 @@ const LogPanel = ({ sessionId }) => {
     }
     const lines = logs.split('\n').filter(line => line.trim());
     return lines.map((line, index) => ({
-      id: index,
+      id: index, // Use index as key (simplest for performance, robust against collisions)
       ...parseLogLine(line),
     }));
   }, [logs]);
@@ -131,8 +136,8 @@ const LogPanel = ({ sessionId }) => {
     }
   }, [parsedLogs, autoScroll]);
 
-  // Filter logs based on selected levels and search text
-  const filteredLogs = parsedLogs.filter(log => {
+  // Bolt optimization: Memoize filtering to avoid running O(N) filter on every render
+  const filteredLogs = useMemo(() => parsedLogs.filter(log => {
     // Check severity level
     if (!selectedLevels.has(log.level)) {
       return false;
@@ -142,7 +147,7 @@ const LogPanel = ({ sessionId }) => {
       return false;
     }
     return true;
-  });
+  }), [parsedLogs, selectedLevels, searchText]);
 
   // Toggle a severity level
   const toggleLevel = (level) => {
@@ -162,10 +167,11 @@ const LogPanel = ({ sessionId }) => {
   const clearAllLevels = () => setSelectedLevels(new Set());
 
   // Count logs by level
-  const levelCounts = parsedLogs.reduce((acc, log) => {
+  // Bolt optimization: Memoize to avoid O(N) reduce on every render
+  const levelCounts = useMemo(() => parsedLogs.reduce((acc, log) => {
     acc[log.level] = (acc[log.level] || 0) + 1;
     return acc;
-  }, {});
+  }, {}), [parsedLogs]);
 
   return (
     <div className="log-panel">
