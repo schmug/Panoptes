@@ -346,3 +346,50 @@ export async function testLiteLLMModel(modelId) {
   await checkResponse(res, 'Test LiteLLM model');
   return res.json();
 }
+
+// --- Metasploit API ---
+
+export async function getMetasploitStatus() {
+  const res = await fetch(`${API_BASE}/api/metasploit/status`);
+  await checkResponse(res, 'Get Metasploit status');
+  return res.json();
+}
+
+export async function getMetasploitExploits(page = 1, limit = 50, search = '') {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString()
+  });
+  if (search) {
+    params.append('search', search);
+  }
+  const res = await fetch(`${API_BASE}/api/metasploit/exploits?${params}`);
+  await checkResponse(res, 'Get Metasploit exploits');
+  return res.json();
+}
+
+export async function executeExploit(exploitId, options) {
+  const res = await fetch(`${API_BASE}/api/metasploit/exploits/${encodeURIComponent(exploitId)}/execute`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ options })
+  });
+  await checkResponse(res, 'Execute exploit');
+  return res.json();
+}
+
+export async function getMetasploitSessions() {
+  const res = await fetch(`${API_BASE}/api/metasploit/sessions`);
+  await checkResponse(res, 'Get Metasploit sessions');
+  return res.json();
+}
+
+export async function executeSessionCommand(sessionId, command) {
+  const res = await fetch(`${API_BASE}/api/metasploit/sessions/${sessionId}/execute`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command })
+  });
+  await checkResponse(res, 'Execute session command');
+  return res.json();
+}
