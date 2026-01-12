@@ -40,6 +40,7 @@ from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
 from ..cost_tracking import load_session_costs, format_cost, format_tokens
+from ..metasploit import get_exploits as msf_get_exploits
 
 logger = logging.getLogger(__name__)
 
@@ -1382,6 +1383,78 @@ async def get_metasploit_status():
         "service": "metasploit",
         "available": True,
     }
+
+
+@app.get("/api/metasploit/exploits", tags=["Metasploit"])
+async def list_metasploit_exploits(
+    page: int = Query(default=1, ge=1, description="Page number (starting from 1)"),
+    limit: int = Query(default=50, ge=1, le=1000, description="Number of exploits per page"),
+    search: Optional[str] = Query(default=None, description="Filter exploits by name (case-insensitive)"),
+):
+    """
+    Get list of available Metasploit exploit modules with pagination and filtering.
+
+    Returns a paginated list of exploit module names from the connected
+    Metasploit Framework instance.
+
+    Query Parameters:
+    - page: Page number (default: 1)
+    - limit: Results per page (default: 50, max: 1000)
+    - search: Optional search term to filter exploit names
+    """
+    try:
+        # Get all exploits from Metasploit
+        all_exploits = await msf_get_exploits()
+
+        # Apply search filter if provided
+        if search:
+            search_lower = search.lower()
+            filtered_exploits = [
+                exploit for exploit in all_exploits
+                if search_lower in exploit.lower()
+            ]
+        else:
+            filtered_exploits = all_exploits
+
+        # Calculate pagination
+        total_count = len(filtered_exploits)
+        total_pages = (total_count + limit - 1) // limit if total_count > 0 else 0
+
+        # Validate page number
+        if page > total_pages and total_pages > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Page {page} exceeds total pages ({total_pages})"
+            )
+
+        # Apply pagination
+        start_idx = (page - 1) * limit
+        end_idx = start_idx + limit
+        paginated_exploits = filtered_exploits[start_idx:end_idx]
+
+        return {
+            "exploits": paginated_exploits,
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total_count": total_count,
+                "total_pages": total_pages,
+                "has_next": page < total_pages,
+                "has_prev": page > 1,
+            },
+            "filter": {
+                "search": search,
+            }
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to retrieve Metasploit exploits: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve exploits: {str(e)}"
+        )
 
 
 # --- Prompts ---
