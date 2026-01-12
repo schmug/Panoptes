@@ -311,6 +311,270 @@ async def execute_exploit(
         }
 
 
+async def list_sessions() -> List[Dict[str, Any]]:
+    """Get list of active Metasploit sessions.
+
+    Returns:
+        List of session dictionaries with basic information:
+        [
+            {
+                "session_id": str,
+                "type": str,
+                "tunnel_local": str,
+                "tunnel_peer": str,
+                "via_exploit": str,
+                "via_payload": str,
+                "desc": str,
+                "info": str,
+                "workspace": str,
+                "target_host": str,
+                "username": str,
+                "uuid": str,
+                "exploit_uuid": str
+            },
+            ...
+        ]
+        Returns empty list if connection fails or no sessions available.
+
+    Example:
+        >>> sessions = await list_sessions()
+        >>> print(f"Found {len(sessions)} active sessions")
+    """
+    try:
+        client = await get_msf_client()
+
+        # Get sessions list - wrap in asyncio.to_thread for async execution
+        def _get_sessions() -> List[Dict[str, Any]]:
+            """Synchronous session listing in thread."""
+            sessions_dict = client.sessions.list
+            if not sessions_dict:
+                return []
+
+            # Convert sessions dict to list with normalized structure
+            sessions = []
+            for session_id, session_data in sessions_dict.items():
+                sessions.append(
+                    {
+                        "session_id": str(session_id),
+                        "type": session_data.get("type"),
+                        "tunnel_local": session_data.get("tunnel_local"),
+                        "tunnel_peer": session_data.get("tunnel_peer"),
+                        "via_exploit": session_data.get("via_exploit"),
+                        "via_payload": session_data.get("via_payload"),
+                        "desc": session_data.get("desc"),
+                        "info": session_data.get("info"),
+                        "workspace": session_data.get("workspace"),
+                        "target_host": session_data.get("target_host"),
+                        "username": session_data.get("username"),
+                        "uuid": session_data.get("uuid"),
+                        "exploit_uuid": session_data.get("exploit_uuid"),
+                    }
+                )
+            return sessions
+
+        sessions = await asyncio.to_thread(_get_sessions)
+        logger.info("Retrieved %d active sessions from Metasploit", len(sessions))
+        return sessions
+
+    except ValueError as e:
+        # Configuration error
+        logger.warning("MSF configuration error while listing sessions: %s", e)
+        return []
+    except Exception as e:
+        # Connection or other error
+        logger.warning("Failed to retrieve sessions: %s", e)
+        return []
+
+
+async def get_session(session_id: str) -> Dict[str, Any]:
+    """Get detailed information about a specific Metasploit session.
+
+    Args:
+        session_id: The session ID to retrieve (e.g., "1", "2")
+
+    Returns:
+        Dictionary with session details:
+        {
+            "success": bool,
+            "session_id": str,
+            "session_data": dict or None,
+            "error": str or None
+        }
+
+    Raises:
+        ValueError: If session_id is invalid
+    """
+    # Validate required parameter
+    if not session_id or not isinstance(session_id, str):
+        raise ValueError("session_id must be a non-empty string")
+
+    session_id = session_id.strip()
+
+    logger.info("Retrieving details for session %s", session_id)
+
+    try:
+        client = await get_msf_client()
+
+        # Get session details in thread pool
+        def _get_session_details() -> Dict[str, Any]:
+            """Synchronous session retrieval in thread."""
+            try:
+                sessions_dict = client.sessions.list
+                if not sessions_dict:
+                    return {
+                        "success": False,
+                        "session_id": session_id,
+                        "session_data": None,
+                        "error": "No active sessions available",
+                    }
+
+                # Check if session exists
+                if session_id not in sessions_dict:
+                    return {
+                        "success": False,
+                        "session_id": session_id,
+                        "session_data": None,
+                        "error": f"Session {session_id} not found",
+                    }
+
+                # Get session data
+                session_data = sessions_dict[session_id]
+                return {
+                    "success": True,
+                    "session_id": session_id,
+                    "session_data": {
+                        "type": session_data.get("type"),
+                        "tunnel_local": session_data.get("tunnel_local"),
+                        "tunnel_peer": session_data.get("tunnel_peer"),
+                        "via_exploit": session_data.get("via_exploit"),
+                        "via_payload": session_data.get("via_payload"),
+                        "desc": session_data.get("desc"),
+                        "info": session_data.get("info"),
+                        "workspace": session_data.get("workspace"),
+                        "target_host": session_data.get("target_host"),
+                        "username": session_data.get("username"),
+                        "uuid": session_data.get("uuid"),
+                        "exploit_uuid": session_data.get("exploit_uuid"),
+                    },
+                    "error": None,
+                }
+
+            except Exception as e:
+                logger.error("Failed to get session details: %s", e)
+                return {
+                    "success": False,
+                    "session_id": session_id,
+                    "session_data": None,
+                    "error": str(e),
+                }
+
+        result = await asyncio.to_thread(_get_session_details)
+        return result
+
+    except ValueError as e:
+        # Configuration error (re-raise validation errors)
+        logger.error("MSF configuration error: %s", e)
+        raise
+    except Exception as e:
+        # Connection or other error
+        logger.error("Failed to get session: %s", e)
+        return {
+            "success": False,
+            "session_id": session_id,
+            "session_data": None,
+            "error": str(e),
+        }
+
+
+async def execute_command(session_id: str, command: str) -> Dict[str, Any]:
+    """Execute a command in a Metasploit session.
+
+    Args:
+        session_id: The session ID to execute command in (e.g., "1", "2")
+        command: The command to execute
+
+    Returns:
+        Dictionary with execution results:
+        {
+            "success": bool,
+            "session_id": str,
+            "command": str,
+            "output": str or None,
+            "error": str or None
+        }
+
+    Raises:
+        ValueError: If required parameters are invalid
+    """
+    # Validate required parameters
+    if not session_id or not isinstance(session_id, str):
+        raise ValueError("session_id must be a non-empty string")
+    if not command or not isinstance(command, str):
+        raise ValueError("command must be a non-empty string")
+
+    session_id = session_id.strip()
+    command = command.strip()
+
+    logger.info("Executing command in session %s: %s", session_id, command)
+
+    try:
+        client = await get_msf_client()
+
+        # Execute command in thread pool
+        def _execute_command() -> Dict[str, Any]:
+            """Synchronous command execution in thread."""
+            try:
+                # Get the session object
+                session = client.sessions.session(session_id)
+                if not session:
+                    return {
+                        "success": False,
+                        "session_id": session_id,
+                        "command": command,
+                        "output": None,
+                        "error": f"Session {session_id} not found or inactive",
+                    }
+
+                # Execute the command
+                output = session.write(command)
+
+                return {
+                    "success": True,
+                    "session_id": session_id,
+                    "command": command,
+                    "output": output,
+                    "error": None,
+                }
+
+            except Exception as e:
+                logger.error("Command execution failed: %s", e)
+                return {
+                    "success": False,
+                    "session_id": session_id,
+                    "command": command,
+                    "output": None,
+                    "error": str(e),
+                }
+
+        result = await asyncio.to_thread(_execute_command)
+        return result
+
+    except ValueError as e:
+        # Configuration error (re-raise validation errors)
+        logger.error("MSF configuration error: %s", e)
+        raise
+    except Exception as e:
+        # Connection or other error
+        logger.error("Failed to execute command: %s", e)
+        return {
+            "success": False,
+            "session_id": session_id,
+            "command": command,
+            "output": None,
+            "error": str(e),
+        }
+
+
 async def disconnect_msf_client() -> None:
     """Disconnect and cleanup the singleton MSF client.
 
