@@ -102,7 +102,7 @@ const MetasploitPanel = ({ sessionId }) => {
           <ExploitsTab metasploitData={metasploitData} loading={loading} sessionId={sessionId} />
         )}
         {activeTab === 'sessions' && (
-          <SessionsTab metasploitData={metasploitData} loading={loading} sessionId={sessionId} />
+          <SessionsTab metasploitData={metasploitData} loading={loading} />
         )}
       </div>
 
@@ -631,7 +631,29 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
   );
 };
 
-const SessionsTab = ({ metasploitData, loading, sessionId }) => {
+const SessionsTab = ({ metasploitData, loading }) => {
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [commandInput, setCommandInput] = useState('');
+  const [commandHistory, setCommandHistory] = useState([]);
+  const [executing, setExecuting] = useState(false);
+  const scrollRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  // Set up component lifecycle
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Auto-scroll to bottom when new command history arrives
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [commandHistory]);
+
   if (loading && !metasploitData) {
     return <div className="loading">Loading sessions...</div>;
   }
@@ -642,94 +664,158 @@ const SessionsTab = ({ metasploitData, loading, sessionId }) => {
     return <div className="no-data">No active sessions</div>;
   }
 
-  const handleStopSession = async (sessionIdToStop) => {
+  const handleSessionSelect = (session) => {
+    setSelectedSession(session);
+    setCommandHistory([]);
+  };
+
+  const handleExecuteCommand = async (e) => {
+    e.preventDefault();
+    if (!commandInput.trim() || !selectedSession || executing) {
+      return;
+    }
+
+    const command = commandInput.trim();
+    setExecuting(true);
+
+    // Add command to history
+    setCommandHistory(prev => [...prev, { type: 'command', text: command }]);
+    setCommandInput('');
+
     try {
-      await api.stopMetasploitSession(sessionId, sessionIdToStop);
+      const result = await api.executeSessionCommand(selectedSession.id, command);
+      if (isMountedRef.current) {
+        setCommandHistory(prev => [...prev, { type: 'output', text: result.output || 'Command executed' }]);
+      }
     } catch (err) {
-      // Error handling
+      if (isMountedRef.current) {
+        setCommandHistory(prev => [...prev, { type: 'error', text: err.message || 'Command failed' }]);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setExecuting(false);
+      }
     }
   };
 
   return (
     <div className="sessions-tab">
-      <div className="sessions-list">
-        {sessions.map((session, index) => (
-          <div key={index} className="session-card card">
-            <div className="session-header">
+      <div className="sessions-container">
+        <div className="sessions-list">
+          {sessions.map((session, index) => (
+            <div
+              key={index}
+              className={`session-card card ${selectedSession?.id === session.id ? 'selected' : ''}`}
+              onClick={() => handleSessionSelect(session)}
+            >
+              <div className="session-header">
+                <Terminal size={16} />
+                <span className="session-id">Session #{session.id || index + 1}</span>
+                <div className="flex-spacer" />
+                <span className={`status-dot ${session.status || 'active'}`} />
+              </div>
+              <div className="session-details">
+                {session.target && (
+                  <div className="detail-row">
+                    <span className="detail-label">Target:</span>
+                    <span className="detail-value">{session.target}</span>
+                  </div>
+                )}
+                {session.type && (
+                  <div className="detail-row">
+                    <span className="detail-label">Type:</span>
+                    <span className="detail-value">{session.type}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {selectedSession && (
+          <div className="shell-container">
+            <div className="shell-header">
               <Terminal size={16} />
-              <span className="session-id">Session #{session.id || index + 1}</span>
-              <div className="flex-spacer" />
-              <span className={`status-dot ${session.status || 'active'}`} />
+              <span>Shell - Session #{selectedSession.id}</span>
             </div>
-            <div className="session-details">
-              {session.target && (
-                <div className="detail-row">
-                  <span className="detail-label">Target:</span>
-                  <span className="detail-value">{session.target}</span>
+            <div className="shell-output" ref={scrollRef}>
+              {commandHistory.length === 0 && (
+                <div className="shell-welcome">
+                  Enter commands to execute in Session #{selectedSession.id}
                 </div>
               )}
-              {session.type && (
-                <div className="detail-row">
-                  <span className="detail-label">Type:</span>
-                  <span className="detail-value">{session.type}</span>
+              {commandHistory.map((entry, index) => (
+                <div key={index} className={`shell-line ${entry.type}`}>
+                  {entry.type === 'command' && <span className="prompt">$ </span>}
+                  <span className="text">{entry.text}</span>
                 </div>
-              )}
-              {session.via_exploit && (
-                <div className="detail-row">
-                  <span className="detail-label">Via:</span>
-                  <span className="detail-value">{session.via_exploit}</span>
-                </div>
-              )}
-              {session.created_at && (
-                <div className="detail-row">
-                  <span className="detail-label">Created:</span>
-                  <span className="detail-value">{new Date(session.created_at).toLocaleString()}</span>
-                </div>
-              )}
+              ))}
             </div>
-            <div className="session-footer">
-              <button
-                className="btn-danger"
-                onClick={() => handleStopSession(session.id)}
-                title="Stop Session"
-              >
-                <StopCircle size={14} />
-                Stop
+            <form className="shell-input-form" onSubmit={handleExecuteCommand}>
+              <span className="input-prompt">$</span>
+              <input
+                type="text"
+                className="shell-input"
+                value={commandInput}
+                onChange={(e) => setCommandInput(e.target.value)}
+                placeholder="Enter command..."
+                disabled={executing}
+              />
+              <button type="submit" className="btn-execute" disabled={executing || !commandInput.trim()}>
+                <Play size={14} />
+                Execute
               </button>
-            </div>
+            </form>
           </div>
-        ))}
+        )}
       </div>
 
       <style jsx>{`
-        .sessions-tab { display: flex; flex-direction: column; gap: 12px; }
+        .sessions-tab { display: flex; flex-direction: column; gap: 12px; height: 100%; }
         .loading, .no-data {
           text-align: center;
           color: var(--text-muted);
           padding: 40px 20px;
           font-size: 0.9rem;
         }
+        .sessions-container {
+          display: grid;
+          grid-template-columns: 300px 1fr;
+          gap: 12px;
+          height: 500px;
+        }
         .sessions-list {
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 8px;
+          overflow-y: auto;
+          padding-right: 4px;
         }
         .card {
           background: var(--bg-tertiary);
           border: 1px solid var(--border-color);
           border-radius: 6px;
           padding: 12px;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .card:hover {
+          border-color: var(--accent-primary);
+        }
+        .card.selected {
+          background: rgba(59, 130, 246, 0.1);
+          border-color: var(--accent-primary);
         }
         .session-header {
           display: flex;
           align-items: center;
           gap: 8px;
-          margin-bottom: 12px;
+          margin-bottom: 8px;
           color: var(--text-primary);
         }
         .flex-spacer { flex: 1; }
         .session-id {
-          font-size: 0.9rem;
+          font-size: 0.85rem;
           font-weight: 600;
           font-family: monospace;
         }
@@ -748,42 +834,116 @@ const SessionsTab = ({ metasploitData, loading, sessionId }) => {
         .session-details {
           display: flex;
           flex-direction: column;
-          gap: 6px;
-          margin-bottom: 12px;
+          gap: 4px;
         }
         .detail-row {
           display: flex;
           gap: 8px;
-          font-size: 0.85rem;
+          font-size: 0.75rem;
         }
         .detail-label {
           color: var(--text-secondary);
-          min-width: 80px;
+          min-width: 50px;
         }
         .detail-value {
           color: var(--text-primary);
           font-family: monospace;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
-        .session-footer {
+        .shell-container {
           display: flex;
-          justify-content: flex-end;
+          flex-direction: column;
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-radius: 6px;
+          overflow: hidden;
         }
-        .btn-danger {
+        .shell-header {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 12px;
+          background: var(--bg-secondary);
+          border-bottom: 1px solid var(--border-color);
+          color: var(--text-primary);
+          font-size: 0.85rem;
+          font-weight: 600;
+        }
+        .shell-output {
+          flex: 1;
+          overflow-y: auto;
+          padding: 12px;
+          font-family: 'Courier New', monospace;
+          font-size: 0.85rem;
+          line-height: 1.5;
+          background: #1a1a1a;
+        }
+        .shell-welcome {
+          color: var(--text-muted);
+          font-style: italic;
+        }
+        .shell-line {
+          margin-bottom: 4px;
+        }
+        .shell-line.command {
+          color: #4ade80;
+        }
+        .shell-line.output {
+          color: var(--text-primary);
+          white-space: pre-wrap;
+          margin-left: 12px;
+        }
+        .shell-line.error {
+          color: var(--error);
+          margin-left: 12px;
+        }
+        .shell-line .prompt {
+          color: #3b82f6;
+          margin-right: 4px;
+        }
+        .shell-input-form {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 12px;
+          background: var(--bg-secondary);
+          border-top: 1px solid var(--border-color);
+        }
+        .input-prompt {
+          color: #3b82f6;
+          font-family: 'Courier New', monospace;
+          font-weight: bold;
+        }
+        .shell-input {
+          flex: 1;
+          background: transparent;
+          border: none;
+          outline: none;
+          color: var(--text-primary);
+          font-family: 'Courier New', monospace;
+          font-size: 0.85rem;
+        }
+        .btn-execute {
           display: flex;
           align-items: center;
           gap: 4px;
           padding: 6px 12px;
-          background: transparent;
-          color: var(--error);
-          border: 1px solid var(--error);
+          background: var(--accent-primary);
+          color: white;
+          border: none;
           border-radius: 4px;
           font-size: 0.8rem;
           cursor: pointer;
           transition: all 0.2s;
         }
-        .btn-danger:hover {
-          background: var(--error);
-          color: white;
+        .btn-execute:hover:not(:disabled) {
+          background: var(--accent-secondary);
+        }
+        .btn-execute:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
         }
       `}</style>
     </div>
