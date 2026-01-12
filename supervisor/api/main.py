@@ -11,13 +11,15 @@ authenticating reverse proxy. All endpoints are unauthenticated by default.
 
 import asyncio
 from contextlib import asynccontextmanager
+from collections import defaultdict
+from datetime import datetime, timedelta
 import logging
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import Dict, Any, Optional, Literal, List
 from pathlib import Path
 import os
@@ -52,6 +54,11 @@ logger = logging.getLogger(__name__)
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
+
+# Security: Rate limiting for exploit execution (10 executions per minute)
+MAX_EXPLOIT_EXECUTIONS_PER_MINUTE = 10
+_exploit_execution_timestamps: Dict[str, List[datetime]] = defaultdict(list)
+_rate_limit_lock = asyncio.Lock()
 
 # Locks for session deletion to prevent race conditions during cleanup
 # Uses per-session locks to allow concurrent operations on different sessions
@@ -151,6 +158,45 @@ async def verify_metasploit_auth(
     return token
 
 
+async def check_exploit_rate_limit(token: str) -> None:
+    """
+    Check if exploit execution rate limit has been exceeded.
+
+    Enforces a limit of MAX_EXPLOIT_EXECUTIONS_PER_MINUTE executions per minute
+    per authenticated token to prevent abuse.
+
+    Args:
+        token: Authentication token to track rate limit for
+
+    Raises:
+        HTTPException: 429 if rate limit exceeded
+    """
+    async with _rate_limit_lock:
+        now = datetime.now()
+        one_minute_ago = now - timedelta(minutes=1)
+
+        # Clean up timestamps older than 1 minute
+        _exploit_execution_timestamps[token] = [
+            ts for ts in _exploit_execution_timestamps[token] if ts > one_minute_ago
+        ]
+
+        # Check if rate limit exceeded
+        if len(_exploit_execution_timestamps[token]) >= MAX_EXPLOIT_EXECUTIONS_PER_MINUTE:
+            # Calculate when the oldest request will expire
+            oldest_ts = min(_exploit_execution_timestamps[token])
+            retry_after = int((oldest_ts + timedelta(minutes=1) - now).total_seconds()) + 1
+
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded. Maximum {MAX_EXPLOIT_EXECUTIONS_PER_MINUTE} "
+                f"exploit executions per minute allowed.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        # Record this execution
+        _exploit_execution_timestamps[token].append(now)
+
+
 class ConfigFile(BaseModel):
     path: str
     content: Dict[str, Any]
@@ -184,8 +230,51 @@ class SessionCreate(BaseModel):
 class ExecuteExploitRequest(BaseModel):
     """Request model for executing a Metasploit exploit."""
 
-    options: Dict[str, Any]
-    payload: Optional[str] = None
+    options: Dict[str, Any] = Field(
+        ...,
+        description="Exploit options including RHOST/RHOSTS (required)",
+        min_length=1,
+    )
+    payload: Optional[str] = Field(
+        None,
+        description="Optional payload to use (e.g., 'windows/meterpreter/reverse_tcp')",
+        min_length=1,
+        max_length=500,
+    )
+
+    @field_validator("options")
+    @classmethod
+    def validate_options(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        """Validate that options is a non-empty dictionary with required fields."""
+        if not v:
+            raise ValueError("options cannot be empty")
+
+        # Check that at least RHOST or RHOSTS is present
+        if "RHOST" not in v and "RHOSTS" not in v:
+            raise ValueError("options must include RHOST or RHOSTS")
+
+        # Validate option values are not empty
+        for key, value in v.items():
+            if value is None or (isinstance(value, str) and not value.strip()):
+                raise ValueError(f"option '{key}' cannot be empty")
+
+        return v
+
+    @field_validator("payload")
+    @classmethod
+    def validate_payload(cls, v: Optional[str]) -> Optional[str]:
+        """Validate payload format if provided."""
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("payload cannot be empty string")
+            # Basic sanity check for payload format
+            if "/" not in v:
+                raise ValueError(
+                    "payload should be in format 'platform/type/name' "
+                    "(e.g., 'windows/meterpreter/reverse_tcp')"
+                )
+        return v
 
 
 class ExecuteCommandRequest(BaseModel):
@@ -1530,6 +1619,11 @@ async def execute_metasploit_exploit(
     """
     Execute a Metasploit exploit module.
 
+    Security:
+    - Requires authentication via Bearer token
+    - Rate limited to 10 executions per minute per token
+    - Input validation on exploit_id, options, and payload
+
     Args:
         exploit_id: The exploit module name (e.g., "exploit/windows/smb/ms17_010_eternalblue")
         data: Request body with options and optional payload
@@ -1540,14 +1634,25 @@ async def execute_metasploit_exploit(
     Raises:
         HTTPException 400: If exploit_id is invalid or required options are missing
         HTTPException 404: If exploit module not found
+        HTTPException 429: If rate limit exceeded
         HTTPException 500: If execution fails
     """
+    # Check rate limit before processing request
+    await check_exploit_rate_limit(token)
+
     try:
         # Validate exploit_id format (should start with "exploit/")
         if not exploit_id or not exploit_id.startswith("exploit/"):
             raise HTTPException(
                 status_code=400,
                 detail="Invalid exploit ID. Must start with 'exploit/' (e.g., 'exploit/windows/smb/ms17_010_eternalblue')"
+            )
+
+        # Validate exploit_id doesn't contain path traversal or dangerous characters
+        if ".." in exploit_id or "\\" in exploit_id or any(c in exploit_id for c in ["\x00", "\n", "\r"]):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid exploit ID. Contains forbidden characters."
             )
 
         # Verify exploit exists in available modules

@@ -554,10 +554,27 @@ class TestMetasploitSecurity:
             response = api_client.post(
                 "/api/metasploit/exploits/exploit/../../../etc/passwd/execute",
                 json={"options": {"RHOST": "192.168.1.100"}},
+                headers=AUTH_HEADERS,
             )
 
-            # Should return 404 (not found) or 400 (invalid format)
-            assert response.status_code in [400, 404]
+            # Should return 400 (invalid format)
+            assert response.status_code == 400
+            assert "forbidden characters" in response.json()["detail"].lower()
+
+    def test_exploit_id_null_byte_prevention(self, api_client):
+        """Test that null bytes in exploit_id are rejected."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits:
+            mock_get_exploits.return_value = AsyncMock(return_value=[])()
+
+            # Try null byte injection
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/test\x00/execute",
+                json={"options": {"RHOST": "192.168.1.100"}},
+                headers=AUTH_HEADERS,
+            )
+
+            # Should return 400 (invalid format)
+            assert response.status_code == 400
 
     def test_session_id_validation(self, api_client):
         """Test that session IDs are validated."""
@@ -598,3 +615,215 @@ class TestMetasploitSecurity:
             assert response.status_code == 200
             # Verify command was passed as-is to Metasploit
             mock_execute.assert_called_once()
+
+
+class TestInputValidation:
+    """Tests for input validation on exploit execution."""
+
+    def test_execute_exploit_empty_options(self, api_client):
+        """Test that empty options dictionary is rejected."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={"options": {}},
+            headers=AUTH_HEADERS,
+        )
+
+        # Pydantic validation error returns 422
+        assert response.status_code == 422
+        assert "options" in response.json()["detail"][0]["loc"]
+
+    def test_execute_exploit_missing_options(self, api_client):
+        """Test that missing options field is rejected."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={},
+            headers=AUTH_HEADERS,
+        )
+
+        # Pydantic validation error returns 422
+        assert response.status_code == 422
+
+    def test_execute_exploit_empty_option_value(self, api_client):
+        """Test that empty option values are rejected."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={"options": {"RHOST": "", "LPORT": "4444"}},
+            headers=AUTH_HEADERS,
+        )
+
+        # Pydantic validation error returns 422
+        assert response.status_code == 422
+
+    def test_execute_exploit_invalid_payload_format(self, api_client):
+        """Test that invalid payload format is rejected."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={
+                "options": {"RHOST": "192.168.1.100"},
+                "payload": "invalid_payload_without_slashes"
+            },
+            headers=AUTH_HEADERS,
+        )
+
+        # Pydantic validation error returns 422
+        assert response.status_code == 422
+        detail_str = str(response.json()["detail"])
+        assert "payload" in detail_str.lower() or "format" in detail_str.lower()
+
+    def test_execute_exploit_valid_payload_format(self, api_client):
+        """Test that valid payload format is accepted."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
+             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
+
+            mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
+            mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
+
+            mock_result = {"success": True, "job_id": "1"}
+            mock_execute.return_value = AsyncMock(return_value=mock_result)()
+
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                json={
+                    "options": {"RHOST": "192.168.1.100"},
+                    "payload": "windows/meterpreter/reverse_tcp"
+                },
+                headers=AUTH_HEADERS,
+            )
+
+            assert response.status_code == 200
+
+    def test_execute_exploit_empty_payload_string(self, api_client):
+        """Test that empty payload string is rejected."""
+        response = api_client.post(
+            "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+            json={
+                "options": {"RHOST": "192.168.1.100"},
+                "payload": ""
+            },
+            headers=AUTH_HEADERS,
+        )
+
+        # Pydantic validation error returns 422
+        assert response.status_code == 422
+
+
+class TestRateLimiting:
+    """Tests for exploit execution rate limiting."""
+
+    def test_rate_limit_allows_up_to_10_requests(self, api_client):
+        """Test that up to 10 exploit executions per minute are allowed."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
+             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
+
+            mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
+            mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
+
+            mock_result = {"success": True, "job_id": "1"}
+            mock_execute.return_value = AsyncMock(return_value=mock_result)()
+
+            # Make 10 requests - all should succeed
+            for i in range(10):
+                response = api_client.post(
+                    "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                    json={"options": {"RHOST": "192.168.1.100"}},
+                    headers=AUTH_HEADERS,
+                )
+                assert response.status_code == 200, f"Request {i+1} failed with {response.status_code}"
+
+    def test_rate_limit_blocks_11th_request(self, api_client):
+        """Test that the 11th exploit execution within a minute is blocked."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
+             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
+
+            mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
+            mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
+
+            mock_result = {"success": True, "job_id": "1"}
+            mock_execute.return_value = AsyncMock(return_value=mock_result)()
+
+            # Make 10 successful requests
+            for _ in range(10):
+                response = api_client.post(
+                    "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                    json={"options": {"RHOST": "192.168.1.100"}},
+                    headers=AUTH_HEADERS,
+                )
+                assert response.status_code == 200
+
+            # 11th request should be rate limited
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                json={"options": {"RHOST": "192.168.1.100"}},
+                headers=AUTH_HEADERS,
+            )
+            assert response.status_code == 429
+            assert "rate limit" in response.json()["detail"].lower()
+
+    def test_rate_limit_includes_retry_after_header(self, api_client):
+        """Test that rate limit response includes Retry-After header."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
+             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
+
+            mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
+            mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
+
+            mock_result = {"success": True, "job_id": "1"}
+            mock_execute.return_value = AsyncMock(return_value=mock_result)()
+
+            # Make 10 successful requests
+            for _ in range(10):
+                api_client.post(
+                    "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                    json={"options": {"RHOST": "192.168.1.100"}},
+                    headers=AUTH_HEADERS,
+                )
+
+            # 11th request should include Retry-After header
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                json={"options": {"RHOST": "192.168.1.100"}},
+                headers=AUTH_HEADERS,
+            )
+            assert response.status_code == 429
+            assert "Retry-After" in response.headers
+            # Retry-After should be a positive integer (seconds)
+            retry_after = int(response.headers["Retry-After"])
+            assert retry_after > 0
+
+    def test_rate_limit_per_token(self, api_client):
+        """Test that rate limiting is per-token (different tokens have separate limits)."""
+        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
+             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
+
+            mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
+            mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
+
+            mock_result = {"success": True, "job_id": "1"}
+            mock_execute.return_value = AsyncMock(return_value=mock_result)()
+
+            # Make 10 requests with first token
+            auth_headers_1 = {"Authorization": "Bearer token-1"}
+            for _ in range(10):
+                response = api_client.post(
+                    "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                    json={"options": {"RHOST": "192.168.1.100"}},
+                    headers=auth_headers_1,
+                )
+                assert response.status_code == 200
+
+            # First token should be rate limited
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                json={"options": {"RHOST": "192.168.1.100"}},
+                headers=auth_headers_1,
+            )
+            assert response.status_code == 429
+
+            # Second token should still be able to make requests
+            auth_headers_2 = {"Authorization": "Bearer token-2"}
+            response = api_client.post(
+                "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
+                json={"options": {"RHOST": "192.168.1.100"}},
+                headers=auth_headers_2,
+            )
+            assert response.status_code == 200

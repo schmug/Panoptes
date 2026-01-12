@@ -448,7 +448,9 @@
             "headers": {},
             "expected_status": 401
           },
-          "status": "pending"
+          "status": "completed",
+          "notes": "Implemented authentication enforcement on all Metasploit endpoints. Added HTTPBearer security scheme and verify_metasploit_auth dependency to all 5 Metasploit endpoints (status, list exploits, execute exploit, list sessions, execute session command). WebSocket endpoint also validates Bearer token in connection headers. Updated all tests to include authentication headers and added 5 new authentication requirement tests that verify 401 responses without auth.",
+          "updated_at": "2026-01-12T02:10:05.937332+00:00"
         },
         {
           "id": "subtask-4-4",
@@ -637,5 +639,5 @@
   "status": "in_progress",
   "planStatus": "in_progress",
   "updated_at": "2026-01-12T01:29:03.960Z",
-  "last_updated": "2026-01-12T02:04:23.656799+00:00"
+  "last_updated": "2026-01-12T02:10:05.937339+00:00"
 }
