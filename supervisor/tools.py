@@ -106,8 +106,28 @@ class SupervisorTools:
         if not logs:
             return logs
 
+        # Bolt optimization: Fast path check (1 token >= 1 char)
+        if len(logs) <= max_tokens:
+            return logs
+
+        truncation_msg = "[... earlier logs truncated due to token limit]"
+        pre_truncated = False
+
+        # Bolt optimization: Pre-slice huge logs to avoid O(N) split/encode on full content
+        # Average token is ~4 chars. 10 chars/token is a safe upper bound.
+        estimated_chars = max_tokens * 10
+        if len(logs) > estimated_chars:
+            logs = logs[-estimated_chars:]
+            # Align to next newline to ensure clean start
+            first_newline = logs.find('\n')
+            if first_newline != -1:
+                logs = logs[first_newline + 1:]
+            pre_truncated = True
+
         current_tokens = self._count_text_tokens(logs)
         if current_tokens <= max_tokens:
+            if pre_truncated:
+                return truncation_msg + "\n\n" + logs
             return logs
 
         lines = logs.split("\n")
@@ -117,26 +137,44 @@ class SupervisorTools:
         truncated_lines = []
         running_tokens = 0
 
-        truncation_msg = "[... earlier logs truncated due to token limit]"
         truncation_tokens = self._count_text_tokens(truncation_msg)
         available_tokens = max_tokens - truncation_tokens
 
-        for line in reversed(lines):
-            line_tokens = self._count_text_tokens(line + "\n")
-            if running_tokens + line_tokens > available_tokens:
+        # Bolt optimization: Process in chunks to reduce expensive encode calls
+        # Iterate backwards in chunks
+        CHUNK_SIZE = 100
+        n = len(lines)
+
+        for i in range(n, 0, -CHUNK_SIZE):
+            start = max(0, i - CHUNK_SIZE)
+            end = i
+            # Get chunk in normal order
+            chunk = lines[start:end]
+            # Reverse for processing
+            chunk_reversed = chunk[::-1]
+
+            # Estimate tokens for the whole chunk
+            chunk_text = "\n".join(chunk_reversed) + "\n"
+            chunk_tokens = self._count_text_tokens(chunk_text)
+
+            if running_tokens + chunk_tokens <= available_tokens:
+                truncated_lines.extend(chunk_reversed)
+                running_tokens += chunk_tokens
+            else:
+                # Process this chunk line by line to find exact cutoff
+                for line in chunk_reversed:
+                    line_tokens = self._count_text_tokens(line + "\n")
+                    if running_tokens + line_tokens > available_tokens:
+                        break
+                    truncated_lines.append(line)
+                    running_tokens += line_tokens
                 break
-            # Bolt optimization: Append to list then reverse at end instead of insert(0)
-            # This changes complexity from O(N^2) to O(N)
-            truncated_lines.append(line)
-            running_tokens += line_tokens
 
         # Restore original order
         truncated_lines.reverse()
 
-        if len(truncated_lines) < len(lines):
-            truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
-        else:
-            truncated_logs = "\n".join(truncated_lines)
+        # Always add truncation message if we entered the truncation logic
+        truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
 
         return truncated_logs
 
