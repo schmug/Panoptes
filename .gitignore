@@ -99,3 +99,6 @@ settings/
 
 # research
 research/
+
+# Auto Claude data directory
+.auto-claude/

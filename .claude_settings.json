@@ -1,0 +1,44 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Read(./**)",
+      "Write(./**)",
+      "Edit(./**)",
+      "Glob(./**)",
+      "Grep(./**)",
+      "Read(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Write(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Edit(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Glob(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Grep(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Read(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/.auto-claude/specs/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Write(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/.auto-claude/specs/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Edit(/Users/cory/Panoptes/.auto-claude/worktrees/tasks/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/.auto-claude/specs/003-let-s-aggregate-findings-on-a-new-sidebar-pane-tha/**)",
+      "Read(/Users/cory/Panoptes/.auto-claude/**)",
+      "Write(/Users/cory/Panoptes/.auto-claude/**)",
+      "Edit(/Users/cory/Panoptes/.auto-claude/**)",
+      "Glob(/Users/cory/Panoptes/.auto-claude/**)",
+      "Grep(/Users/cory/Panoptes/.auto-claude/**)",
+      "Read(/Users/cory/Panoptes/.worktrees/**)",
+      "Write(/Users/cory/Panoptes/.worktrees/**)",
+      "Edit(/Users/cory/Panoptes/.worktrees/**)",
+      "Glob(/Users/cory/Panoptes/.worktrees/**)",
+      "Grep(/Users/cory/Panoptes/.worktrees/**)",
+      "Bash(*)",
+      "WebFetch(*)",
+      "WebSearch(*)",
+      "mcp__context7__resolve-library-id(*)",
+      "mcp__context7__get-library-docs(*)",
+      "mcp__graphiti-memory__search_nodes(*)",
+      "mcp__graphiti-memory__search_facts(*)",
+      "mcp__graphiti-memory__add_episode(*)",
+      "mcp__graphiti-memory__get_episodes(*)",
+      "mcp__graphiti-memory__get_entity_edge(*)"
+    ]
+  }
+}
