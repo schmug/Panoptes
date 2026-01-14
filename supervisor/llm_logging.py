@@ -98,10 +98,9 @@ class LLMCallMetrics:
 
 
 # API key patterns to redact
+# Bolt optimization: Combined patterns into one regex for performance (3 passes -> 1 pass)
 API_KEY_PATTERNS = [
-    re.compile(r"(sk-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # OpenAI keys
-    re.compile(r"(sk-or-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # OpenRouter keys
-    re.compile(r"(sk-ant-[a-zA-Z0-9]{20,})", re.IGNORECASE),  # Anthropic keys
+    re.compile(r"(sk-(?:or-|ant-)?[a-zA-Z0-9]{20,})", re.IGNORECASE),
 ]
 
 # Fields that commonly contain sensitive data

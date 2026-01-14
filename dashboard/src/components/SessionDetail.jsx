@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign } from 'lucide-react';
+import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign, Shield, LayoutDashboard } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
+import FindingsTab from './FindingsTab';
 import LogPanel from './LogPanel';
 
 const TodoItem = ({ item, sessionId, onUpdate }) => {
@@ -436,19 +437,23 @@ const CostPanel = ({ sessionId }) => {
 };
 
 const SessionDetail = ({ sessionId }) => {
+  const [activeView, setActiveView] = useState('overview');
   const [instances, setInstances] = useState([]);
   const [todos, setTodos] = useState([]);
   const [status, setStatus] = useState(null);
   const [triage, setTriage] = useState(null);
+  const [findingsCount, setFindingsCount] = useState({ ctf: 0, vulns: 0 });
   const isMountedRef = useRef(true);
 
   const fetchData = useCallback(async () => {
     try {
-      const [inst, todo, stat, tri] = await Promise.all([
+      const [inst, todo, stat, tri, ctfData, vulnData] = await Promise.all([
         api.listInstances(sessionId),
         api.getTodos(sessionId),
         api.getSessionStatus(sessionId),
-        api.getTriageStatus(sessionId)
+        api.getTriageStatus(sessionId),
+        api.getCtfFindings(sessionId),
+        api.getVulnerabilityFindings(sessionId)
       ]);
       if (isMountedRef.current) {
         // Null check before Object.values to handle API errors gracefully
@@ -456,6 +461,10 @@ const SessionDetail = ({ sessionId }) => {
         setTodos(todo || []);
         setStatus(stat);
         setTriage(tri);
+        setFindingsCount({
+          ctf: Object.keys(ctfData?.submissions || {}).length,
+          vulns: (vulnData?.vulnerabilities || []).length
+        });
       }
     } catch (err) {
       if (isMountedRef.current) {
@@ -477,6 +486,8 @@ const SessionDetail = ({ sessionId }) => {
     };
   }, [fetchData]);
 
+  const totalFindings = findingsCount.ctf + findingsCount.vulns;
+
   return (
     <div className="session-detail">
       {status?.working_hours && !status.working_hours.in_working_hours && (
@@ -485,7 +496,7 @@ const SessionDetail = ({ sessionId }) => {
             <div className="banner-content">
                 <div className="banner-title">Panoptes is Sleeping</div>
                 <div className="banner-subtitle">
-                    Outside working hours ({status.working_hours.config}). 
+                    Outside working hours ({status.working_hours.config}).
                     Next working time: <strong>{status.working_hours.next_working_time}</strong>
                 </div>
             </div>
@@ -507,6 +518,71 @@ const SessionDetail = ({ sessionId }) => {
             `}</style>
         </div>
       )}
+
+      <div className="main-tabs">
+        <button
+          className={`main-tab ${activeView === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveView('overview')}
+        >
+          <LayoutDashboard size={18} />
+          <span>Overview</span>
+        </button>
+        <button
+          className={`main-tab ${activeView === 'findings' ? 'active' : ''}`}
+          onClick={() => setActiveView('findings')}
+        >
+          <Shield size={18} />
+          <span>Findings</span>
+          {totalFindings > 0 && (
+            <span className="tab-badge">{totalFindings}</span>
+          )}
+        </button>
+        <style jsx>{`
+          .main-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+          }
+          .main-tab {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+          .main-tab:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+          }
+          .main-tab.active {
+            color: var(--text-primary);
+            background: var(--bg-tertiary);
+            border-color: var(--border-color);
+          }
+          .tab-badge {
+            background: var(--accent-primary);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 99px;
+            margin-left: 0.25rem;
+          }
+        `}</style>
+      </div>
+
+      {activeView === 'findings' ? (
+        <FindingsTab sessionId={sessionId} />
+      ) : (
       <div className="detail-grid">
         <div className="main-column">
           <LogPanel sessionId={sessionId} />
@@ -629,6 +705,7 @@ const SessionDetail = ({ sessionId }) => {
           </div>
         </div>
       </div>
+      )}
 
       <style jsx>{`
         .session-detail { display: flex; flex-direction: column; gap: 2rem; }
