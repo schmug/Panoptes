@@ -50,6 +50,207 @@ const SORT_OPTIONS = [
   { value: 'target', label: 'Target' },
 ];
 
+const UnifiedFindingCard = ({ finding }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  const severity = (finding.severity || 'medium').toLowerCase();
+  const severityColor = severityColors[severity] || severityColors.medium;
+  const source = (finding.source || 'artemis').toLowerCase();
+  const sourceColor = sourceColors[source] || sourceColors.artemis;
+  const timestamp = finding.timestamp
+    ? new Date(finding.timestamp).toLocaleString()
+    : 'Unknown';
+
+  return (
+    <div className="unified-finding-card">
+      <div className="finding-header" onClick={() => setExpanded(!expanded)}>
+        <button className="expand-btn">
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {finding.type === 'ctf' ? (
+          <Flag size={16} style={{ color: sourceColor }} />
+        ) : (
+          <AlertTriangle size={16} style={{ color: severityColor }} />
+        )}
+        <span className="finding-title">{finding.title || 'Untitled Finding'}</span>
+        <span className="source-badge" style={{
+          background: `${sourceColor}20`,
+          color: sourceColor,
+          borderColor: sourceColor
+        }}>
+          {source.toUpperCase()}
+        </span>
+        <span className="severity-badge" style={{
+          background: `${severityColor}20`,
+          color: severityColor,
+          borderColor: severityColor
+        }}>
+          {severity.toUpperCase()}
+        </span>
+      </div>
+
+      {expanded && (
+        <div className="finding-details">
+          {finding.target && (
+            <div className="detail-row">
+              <span className="detail-label">Target:</span>
+              <span className="detail-value">{finding.target}</span>
+            </div>
+          )}
+          {finding.type && (
+            <div className="detail-row">
+              <span className="detail-label">Type:</span>
+              <span className="detail-value">{finding.type === 'ctf' ? 'CTF Flag' : 'Vulnerability'}</span>
+            </div>
+          )}
+          {finding.vuln_type && (
+            <div className="detail-row">
+              <span className="detail-label">Vuln Type:</span>
+              <span className="detail-value">{finding.vuln_type}</span>
+            </div>
+          )}
+          {finding.description && (
+            <div className="description">
+              <span className="detail-label">Description:</span>
+              <p>{finding.description}</p>
+            </div>
+          )}
+          {finding.impact && (
+            <div className="description">
+              <span className="detail-label">Impact:</span>
+              <p>{finding.impact}</p>
+            </div>
+          )}
+          {finding.steps_to_reproduce && (
+            <div className="description">
+              <span className="detail-label">Steps to Reproduce:</span>
+              <pre>{finding.steps_to_reproduce}</pre>
+            </div>
+          )}
+          {finding.flag && (
+            <div className="flag-value-wrapper">
+              <span className="detail-label">Flag:</span>
+              <div className="flag-value">{finding.flag}</div>
+            </div>
+          )}
+          {finding.cvss_score !== undefined && (
+            <div className="detail-row">
+              <span className="detail-label">CVSS Score:</span>
+              <span className="detail-value">{finding.cvss_score}</span>
+            </div>
+          )}
+          <div className="detail-row meta">
+            <span className="detail-label">Found:</span>
+            <span className="detail-value">{timestamp}</span>
+          </div>
+          {finding.id && (
+            <div className="detail-row meta">
+              <span className="detail-label">ID:</span>
+              <span className="detail-value mono">{finding.id}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <style jsx>{`
+        .unified-finding-card {
+          background: rgba(255, 255, 255, 0.02);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: var(--radius-sm);
+          margin-bottom: 8px;
+          overflow: hidden;
+        }
+        .unified-finding-card:last-child {
+          margin-bottom: 0;
+        }
+        .finding-header {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px;
+          cursor: pointer;
+          transition: background 0.2s;
+        }
+        .finding-header:hover {
+          background: rgba(255, 255, 255, 0.03);
+        }
+        .expand-btn {
+          color: var(--text-muted);
+          padding: 0;
+        }
+        .finding-title {
+          flex: 1;
+          font-weight: 500;
+          font-size: 0.9rem;
+        }
+        .source-badge, .severity-badge {
+          font-size: 0.6rem;
+          font-weight: 700;
+          padding: 2px 6px;
+          border-radius: 99px;
+          border: 1px solid;
+        }
+        .finding-details {
+          padding: 0 12px 12px 38px;
+          border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .detail-row {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 6px;
+          font-size: 0.85rem;
+        }
+        .detail-row.meta {
+          font-size: 0.75rem;
+          color: var(--text-muted);
+        }
+        .detail-label {
+          color: var(--text-muted);
+          min-width: 90px;
+        }
+        .detail-value {
+          color: var(--text-secondary);
+        }
+        .detail-value.mono {
+          font-family: monospace;
+          font-size: 0.75rem;
+        }
+        .description {
+          margin-bottom: 8px;
+        }
+        .description p {
+          margin-top: 4px;
+          font-size: 0.85rem;
+          color: var(--text-secondary);
+          line-height: 1.5;
+        }
+        .description pre {
+          margin-top: 4px;
+          font-size: 0.8rem;
+          color: var(--text-secondary);
+          background: rgba(0, 0, 0, 0.3);
+          padding: 8px;
+          border-radius: 4px;
+          white-space: pre-wrap;
+          overflow-x: auto;
+        }
+        .flag-value-wrapper {
+          margin-bottom: 8px;
+        }
+        .flag-value {
+          margin-top: 4px;
+          font-family: 'JetBrains Mono', 'Fira Code', monospace;
+          font-size: 0.85rem;
+          background: rgba(0, 0, 0, 0.3);
+          padding: 8px 12px;
+          border-radius: 4px;
+          word-break: break-all;
+        }
+      `}</style>
+    </div>
+  );
+};
+
 const AggregatedFindingsPanel = ({ sessionId }) => {
   const [findings, setFindings] = useState([]);
   const [counts, setCounts] = useState({ total: 0, ctf: 0, vulnerabilities: 0, bySeverity: {} });
@@ -424,51 +625,9 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
               </button>
             )}
           </div>
-        ) : filteredFindings.map((finding, idx) => {
-          const severity = finding.severity || 'medium';
-          const severityColor = severityColors[severity] || severityColors.medium;
-          const source = finding.source || 'artemis';
-          const sourceColor = sourceColors[source] || sourceColors.artemis;
-          const timestamp = finding.timestamp
-            ? new Date(finding.timestamp).toLocaleString()
-            : 'Unknown';
-
-          return (
-            <div key={finding.id || idx} className="finding-item">
-              <div className="finding-header">
-                {finding.type === 'ctf' ? (
-                  <Flag size={16} style={{ color: sourceColor }} />
-                ) : (
-                  <AlertTriangle size={16} style={{ color: severityColor }} />
-                )}
-                <span className="finding-title">{finding.title}</span>
-                <span className="source-badge" style={{
-                  background: `${sourceColor}20`,
-                  color: sourceColor,
-                  borderColor: sourceColor
-                }}>
-                  {source.toUpperCase()}
-                </span>
-                <span className="severity-badge" style={{
-                  background: `${severityColor}20`,
-                  color: severityColor,
-                  borderColor: severityColor
-                }}>
-                  {severity.toUpperCase()}
-                </span>
-              </div>
-              <div className="finding-meta">
-                {finding.target && (
-                  <span className="meta-item">Target: {finding.target}</span>
-                )}
-                <span className="meta-item">
-                  <Clock size={12} />
-                  {timestamp}
-                </span>
-              </div>
-            </div>
-          );
-        })}
+        ) : filteredFindings.map((finding, idx) => (
+          <UnifiedFindingCard key={finding.id || idx} finding={finding} />
+        ))}
       </div>
 
       <style jsx="true">{`
@@ -683,46 +842,6 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .findings-content {
           max-height: 400px;
           overflow-y: auto;
-        }
-        .finding-item {
-          background: rgba(255, 255, 255, 0.02);
-          border: 1px solid rgba(255, 255, 255, 0.05);
-          border-radius: var(--radius-sm);
-          padding: 12px;
-          margin-bottom: 8px;
-        }
-        .finding-item:last-child {
-          margin-bottom: 0;
-        }
-        .finding-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 8px;
-        }
-        .finding-title {
-          flex: 1;
-          font-weight: 500;
-          font-size: 0.9rem;
-        }
-        .source-badge, .severity-badge {
-          font-size: 0.6rem;
-          font-weight: 700;
-          padding: 2px 6px;
-          border-radius: 99px;
-          border: 1px solid;
-        }
-        .finding-meta {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 12px;
-          font-size: 0.75rem;
-          color: var(--text-muted);
-        }
-        .meta-item {
-          display: flex;
-          align-items: center;
-          gap: 4px;
         }
       `}</style>
     </div>
