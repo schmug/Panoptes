@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Shield, AlertTriangle, ChevronDown, ChevronRight, Clock, Flag, Search, Filter, X } from 'lucide-react';
+import { Shield, AlertTriangle, ChevronDown, ChevronUp, ChevronRight, Clock, Flag, Search, Filter, X, ArrowUpDown } from 'lucide-react';
 import * as api from '../api';
 
 const SEVERITY_OPTIONS = [
@@ -34,6 +34,22 @@ const sourceColors = {
   ctf: '#f59e0b'
 };
 
+// Severity order for sorting (higher = more severe)
+const SEVERITY_ORDER = {
+  critical: 5,
+  high: 4,
+  medium: 3,
+  low: 2,
+  informational: 1
+};
+
+const SORT_OPTIONS = [
+  { value: 'date', label: 'Date' },
+  { value: 'severity', label: 'Severity' },
+  { value: 'source', label: 'Source' },
+  { value: 'target', label: 'Target' },
+];
+
 const AggregatedFindingsPanel = ({ sessionId }) => {
   const [findings, setFindings] = useState([]);
   const [counts, setCounts] = useState({ total: 0, ctf: 0, vulnerabilities: 0, bySeverity: {} });
@@ -45,6 +61,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [targetSearch, setTargetSearch] = useState('');
+
+  // Sort state
+  const [sortField, setSortField] = useState('date');
+  const [sortDirection, setSortDirection] = useState('desc');
 
   const fetchFindings = useCallback(async () => {
     try {
@@ -73,9 +93,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
     };
   }, [fetchFindings]);
 
-  // Filter findings based on severity, source, and target search
+  // Filter and sort findings
   const filteredFindings = useMemo(() => {
-    return findings.filter(finding => {
+    // First, filter findings
+    const filtered = findings.filter(finding => {
       // Severity filter
       if (severityFilter !== 'all') {
         const findingSeverity = finding.severity || 'medium';
@@ -107,7 +128,56 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
 
       return true;
     });
-  }, [findings, severityFilter, sourceFilter, targetSearch]);
+
+    // Then, sort the filtered results
+    return filtered.sort((a, b) => {
+      let comparison = 0;
+
+      switch (sortField) {
+        case 'severity': {
+          const severityA = SEVERITY_ORDER[a.severity] || SEVERITY_ORDER.medium;
+          const severityB = SEVERITY_ORDER[b.severity] || SEVERITY_ORDER.medium;
+          comparison = severityA - severityB;
+          break;
+        }
+        case 'date': {
+          const dateA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+          const dateB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+          comparison = dateA - dateB;
+          break;
+        }
+        case 'source': {
+          const sourceA = (a.source || 'artemis').toLowerCase();
+          const sourceB = (b.source || 'artemis').toLowerCase();
+          comparison = sourceA.localeCompare(sourceB);
+          break;
+        }
+        case 'target': {
+          const targetA = (a.target || '').toLowerCase();
+          const targetB = (b.target || '').toLowerCase();
+          comparison = targetA.localeCompare(targetB);
+          break;
+        }
+        default:
+          comparison = 0;
+      }
+
+      // Apply sort direction
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [findings, severityFilter, sourceFilter, targetSearch, sortField, sortDirection]);
+
+  // Handle sort header click
+  const handleSortClick = (field) => {
+    if (sortField === field) {
+      // Toggle direction if same field
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      // Set new field with default direction
+      setSortField(field);
+      setSortDirection(field === 'severity' || field === 'date' ? 'desc' : 'asc');
+    }
+  };
 
   const clearFilters = () => {
     setSeverityFilter('all');
@@ -322,6 +392,28 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         )}
       </div>
 
+      <div className="sort-bar">
+        <span className="sort-label">Sort by:</span>
+        {SORT_OPTIONS.map(option => (
+          <button
+            key={option.value}
+            className={`sort-header ${sortField === option.value ? 'active' : ''}`}
+            onClick={() => handleSortClick(option.value)}
+          >
+            {option.label}
+            {sortField === option.value ? (
+              sortDirection === 'asc' ? (
+                <ChevronUp size={12} />
+              ) : (
+                <ChevronDown size={12} />
+              )
+            ) : (
+              <ArrowUpDown size={12} className="sort-icon-inactive" />
+            )}
+          </button>
+        ))}
+      </div>
+
       <div className="findings-content card">
         {filteredFindings.length === 0 ? (
           <div className="no-results">
@@ -515,6 +607,44 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .clear-filters-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.05);
+        }
+        .sort-bar {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-bottom: 12px;
+          flex-wrap: wrap;
+        }
+        .sort-label {
+          font-size: 0.75rem;
+          color: var(--text-muted);
+          margin-right: 4px;
+        }
+        .sort-header {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          padding: 4px 8px;
+          font-size: 0.75rem;
+          border-radius: var(--radius-sm);
+          color: var(--text-secondary);
+          background: transparent;
+          border: 1px solid transparent;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .sort-header:hover {
+          color: var(--text-primary);
+          background: rgba(255, 255, 255, 0.05);
+          border-color: var(--border-color);
+        }
+        .sort-header.active {
+          color: var(--accent-primary);
+          background: rgba(59, 130, 246, 0.1);
+          border-color: var(--accent-primary);
+        }
+        .sort-icon-inactive {
+          opacity: 0.4;
         }
         .no-results {
           text-align: center;
