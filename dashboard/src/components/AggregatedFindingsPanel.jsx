@@ -1,6 +1,23 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Shield, AlertTriangle, ChevronDown, ChevronRight, Clock, Flag } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { Shield, AlertTriangle, ChevronDown, ChevronRight, Clock, Flag, Search, Filter, X } from 'lucide-react';
 import * as api from '../api';
+
+const SEVERITY_OPTIONS = [
+  { value: 'all', label: 'All Severity' },
+  { value: 'critical', label: 'Critical' },
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+  { value: 'informational', label: 'Info' },
+];
+
+const SOURCE_OPTIONS = [
+  { value: 'all', label: 'All Sources' },
+  { value: 'nuclei', label: 'Nuclei' },
+  { value: 'metasploit', label: 'Metasploit' },
+  { value: 'artemis', label: 'Artemis' },
+  { value: 'ctf', label: 'CTF' },
+];
 
 const severityColors = {
   critical: '#ef4444',
@@ -23,6 +40,11 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const isMountedRef = useRef(true);
+
+  // Filter state
+  const [severityFilter, setSeverityFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [targetSearch, setTargetSearch] = useState('');
 
   const fetchFindings = useCallback(async () => {
     try {
@@ -50,6 +72,50 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
       clearInterval(interval);
     };
   }, [fetchFindings]);
+
+  // Filter findings based on severity, source, and target search
+  const filteredFindings = useMemo(() => {
+    return findings.filter(finding => {
+      // Severity filter
+      if (severityFilter !== 'all') {
+        const findingSeverity = finding.severity || 'medium';
+        if (findingSeverity !== severityFilter) {
+          return false;
+        }
+      }
+
+      // Source filter
+      if (sourceFilter !== 'all') {
+        const findingSource = finding.source || 'artemis';
+        if (findingSource !== sourceFilter) {
+          return false;
+        }
+      }
+
+      // Target search (case-insensitive)
+      if (targetSearch.trim()) {
+        const query = targetSearch.toLowerCase();
+        const searchableFields = [
+          finding.target,
+          finding.title,
+        ].filter(Boolean);
+
+        return searchableFields.some(field =>
+          field.toLowerCase().includes(query)
+        );
+      }
+
+      return true;
+    });
+  }, [findings, severityFilter, sourceFilter, targetSearch]);
+
+  const clearFilters = () => {
+    setSeverityFilter('all');
+    setSourceFilter('all');
+    setTargetSearch('');
+  };
+
+  const hasActiveFilters = severityFilter !== 'all' || sourceFilter !== 'all' || targetSearch.trim();
 
   if (loading) {
     return (
@@ -193,10 +259,80 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
             {counts.vulnerabilities} Vuln
           </span>
         )}
+        <span className="result-count">
+          {filteredFindings.length} of {findings.length} finding{findings.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+
+      <div className="filter-bar">
+        <div className="search-input-wrapper">
+          <Search size={14} className="search-icon" />
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Search targets..."
+            value={targetSearch}
+            onChange={(e) => setTargetSearch(e.target.value)}
+          />
+          {targetSearch && (
+            <button
+              className="clear-search-btn"
+              onClick={() => setTargetSearch('')}
+              aria-label="Clear search"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+
+        <div className="filter-dropdown-wrapper">
+          <Filter size={14} className="filter-icon" />
+          <select
+            className="filter-dropdown"
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+          >
+            {SEVERITY_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="filter-dropdown-wrapper">
+          <select
+            className="filter-dropdown source-dropdown"
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+          >
+            {SOURCE_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {hasActiveFilters && (
+          <button className="clear-filters-btn" onClick={clearFilters}>
+            <X size={12} />
+            Clear
+          </button>
+        )}
       </div>
 
       <div className="findings-content card">
-        {findings.map((finding, idx) => {
+        {filteredFindings.length === 0 ? (
+          <div className="no-results">
+            <p>No findings match your filters</p>
+            {hasActiveFilters && (
+              <button className="btn-link" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : filteredFindings.map((finding, idx) => {
           const severity = finding.severity || 'medium';
           const severityColor = severityColors[severity] || severityColors.medium;
           const source = finding.source || 'artemis';
@@ -243,7 +379,7 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         })}
       </div>
 
-      <style jsx>{`
+      <style jsx="true">{`
         .aggregated-findings-panel {
           margin-bottom: 1.5rem;
         }
@@ -269,6 +405,134 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           display: flex;
           gap: 8px;
           margin-bottom: 12px;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+        .result-count {
+          margin-left: auto;
+          font-size: 0.75rem;
+          color: var(--text-muted);
+        }
+        .filter-bar {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 12px;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+        .search-input-wrapper {
+          position: relative;
+          flex: 1;
+          min-width: 140px;
+          max-width: 200px;
+        }
+        .search-icon {
+          position: absolute;
+          left: 8px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: var(--text-muted);
+          pointer-events: none;
+        }
+        .search-input {
+          width: 100%;
+          padding: 0.4rem 1.8rem 0.4rem 1.8rem;
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-sm);
+          background: var(--bg-secondary);
+          color: var(--text-primary);
+          font-size: 0.8rem;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input:focus {
+          outline: none;
+          border-color: var(--accent-primary);
+          box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+        .search-input::placeholder {
+          color: var(--text-muted);
+        }
+        .clear-search-btn {
+          position: absolute;
+          right: 6px;
+          top: 50%;
+          transform: translateY(-50%);
+          padding: 2px;
+          border-radius: 4px;
+          color: var(--text-muted);
+          transition: color 0.2s, background 0.2s;
+        }
+        .clear-search-btn:hover {
+          color: var(--text-primary);
+          background: rgba(255, 255, 255, 0.1);
+        }
+        .filter-dropdown-wrapper {
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+        .filter-icon {
+          position: absolute;
+          left: 8px;
+          color: var(--text-muted);
+          pointer-events: none;
+        }
+        .filter-dropdown {
+          padding: 0.4rem 1.5rem 0.4rem 1.8rem;
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-sm);
+          background: var(--bg-secondary);
+          color: var(--text-primary);
+          font-size: 0.8rem;
+          cursor: pointer;
+          transition: border-color 0.2s;
+          appearance: none;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 6px center;
+        }
+        .filter-dropdown.source-dropdown {
+          padding-left: 0.6rem;
+        }
+        .filter-dropdown:focus {
+          outline: none;
+          border-color: var(--accent-primary);
+        }
+        .filter-dropdown option {
+          background: var(--bg-secondary);
+          color: var(--text-primary);
+        }
+        .clear-filters-btn {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          padding: 0.35rem 0.5rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.75rem;
+          color: var(--text-secondary);
+          transition: color 0.2s, background 0.2s;
+        }
+        .clear-filters-btn:hover {
+          color: var(--text-primary);
+          background: rgba(255, 255, 255, 0.05);
+        }
+        .no-results {
+          text-align: center;
+          padding: 2rem 1rem;
+          color: var(--text-muted);
+        }
+        .no-results p {
+          margin-bottom: 0.75rem;
+          font-size: 0.85rem;
+        }
+        .btn-link {
+          color: var(--accent-primary);
+          font-size: 0.8rem;
+          transition: color 0.2s;
+        }
+        .btn-link:hover {
+          color: var(--accent-secondary);
+          text-decoration: underline;
         }
         .summary-item {
           display: flex;
