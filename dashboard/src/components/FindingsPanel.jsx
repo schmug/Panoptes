@@ -242,7 +242,7 @@ const FindingsPanel = ({ sessionId }) => {
         setError(null);
         setLoading(false);
       }
-    } catch (err) {
+    } catch {
       if (isMountedRef.current) {
         setError('Failed to load findings');
         setLoading(false);

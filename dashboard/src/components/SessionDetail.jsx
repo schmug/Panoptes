@@ -470,7 +470,7 @@ const SessionDetail = ({ sessionId }) => {
           vulns: (vulnData?.vulnerabilities || []).length
         });
       }
-    } catch (err) {
+    } catch {
       if (isMountedRef.current) {
         setFetchError("Failed to load session data. The API server may be unavailable.");
       }
