@@ -210,34 +210,40 @@ export async function getAggregatedFindings(sessionId) {
   ]);
 
   // Normalize CTF findings to unified format
-  const ctfFindings = (ctfResult.findings || []).map(finding => ({
-    id: finding.id || `ctf-${finding.flag?.substring(0, 8) || Date.now()}`,
+  // CTF submissions are returned as an object keyed by challenge name
+  const ctfFindings = Object.entries(ctfResult.submissions || {}).map(([challengeName, submission]) => ({
+    id: submission.id || `ctf-${submission.flag?.substring(0, 8) || Date.now()}`,
     type: 'ctf',
     source: 'artemis',
     severity: 'high', // CTF flags are typically high value
-    title: finding.title || 'CTF Flag Captured',
-    description: finding.description || '',
-    target: finding.target || finding.host || '',
-    flag: finding.flag,
-    timestamp: finding.timestamp || finding.submitted_at || new Date().toISOString(),
-    raw: finding
+    title: challengeName || 'CTF Flag Captured',
+    description: submission.description || '',
+    target: submission.target || submission.host || '',
+    flag: submission.flag,
+    timestamp: submission.timestamp || submission.submitted_at || new Date().toISOString(),
+    raw: { challengeName, ...submission }
   }));
 
   // Normalize vulnerability findings to unified format
-  const vulnFindings = (vulnResult.findings || []).map(finding => ({
-    id: finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-    type: 'vulnerability',
-    source: finding.source || finding.tool || 'artemis',
-    severity: (finding.severity || 'medium').toLowerCase(),
-    title: finding.title || finding.name || 'Vulnerability Found',
-    description: finding.description || '',
-    target: finding.target || finding.host || finding.url || '',
-    cve: finding.cve || finding.cve_id || null,
-    cvss: finding.cvss || finding.cvss_score || null,
-    remediation: finding.remediation || finding.solution || '',
-    timestamp: finding.timestamp || finding.discovered_at || new Date().toISOString(),
-    raw: finding
-  }));
+  // The API returns entries with nested vulnerability objects: { vulnerability: {...}, timestamp, vuln_hash }
+  const vulnFindings = (vulnResult.vulnerabilities || []).map(entry => {
+    // Handle nested vulnerability structure from the API
+    const finding = entry.vulnerability || entry;
+    return {
+      id: entry.vuln_hash || finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      type: 'vulnerability',
+      source: finding.source || finding.tool || 'artemis',
+      severity: (finding.severity || 'medium').toLowerCase(),
+      title: finding.title || finding.name || 'Vulnerability Found',
+      description: finding.description || '',
+      target: finding.target || finding.asset || finding.host || finding.url || '',
+      cve: finding.cve || finding.cve_id || null,
+      cvss: finding.cvss || finding.cvss_score || null,
+      remediation: finding.remediation || finding.solution || '',
+      timestamp: entry.timestamp || finding.timestamp || finding.discovered_at || new Date().toISOString(),
+      raw: entry
+    };
+  });
 
   return {
     findings: [...ctfFindings, ...vulnFindings],
