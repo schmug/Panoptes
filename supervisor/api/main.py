@@ -11,12 +11,15 @@ authenticating reverse proxy. All endpoints are unauthenticated by default.
 
 import asyncio
 from contextlib import asynccontextmanager
+from collections import defaultdict
+from datetime import datetime, timedelta
 import logging
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
-from pydantic import BaseModel
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from pydantic import BaseModel, Field, field_validator
 from typing import Dict, Any, Optional, Literal, List
 from pathlib import Path
 import os
@@ -40,11 +43,22 @@ from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
 from ..cost_tracking import load_session_costs, format_cost, format_tokens
+from ..metasploit import (
+    get_exploits as msf_get_exploits,
+    execute_exploit as msf_execute_exploit,
+    list_sessions as msf_list_sessions,
+    execute_command as msf_execute_command,
+)
 
 logger = logging.getLogger(__name__)
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
 MAX_TAIL_LINES = 10000
+
+# Security: Rate limiting for exploit execution (10 executions per minute)
+MAX_EXPLOIT_EXECUTIONS_PER_MINUTE = 10
+_exploit_execution_timestamps: Dict[str, List[datetime]] = defaultdict(list)
+_rate_limit_lock = asyncio.Lock()
 
 # Locks for session deletion to prevent race conditions during cleanup
 # Uses per-session locks to allow concurrent operations on different sessions
@@ -101,6 +115,87 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Security: Authentication scheme for Metasploit endpoints
+security = HTTPBearer()
+
+
+async def verify_metasploit_auth(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> str:
+    """
+    Verify authentication for Metasploit endpoints.
+
+    Requires a valid Bearer token in the Authorization header.
+    For development/testing, any non-empty token is accepted.
+    In production, this should validate against a proper auth service.
+
+    Args:
+        credentials: HTTP Bearer token from Authorization header
+
+    Returns:
+        The token value if valid
+
+    Raises:
+        HTTPException: 401 if authentication fails
+    """
+    if not credentials or not credentials.credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # TODO: In production, validate token against auth service
+    # For now, accept any non-empty token as valid
+    token = credentials.credentials
+    if not token or len(token.strip()) == 0:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return token
+
+
+async def check_exploit_rate_limit(token: str) -> None:
+    """
+    Check if exploit execution rate limit has been exceeded.
+
+    Enforces a limit of MAX_EXPLOIT_EXECUTIONS_PER_MINUTE executions per minute
+    per authenticated token to prevent abuse.
+
+    Args:
+        token: Authentication token to track rate limit for
+
+    Raises:
+        HTTPException: 429 if rate limit exceeded
+    """
+    async with _rate_limit_lock:
+        now = datetime.now()
+        one_minute_ago = now - timedelta(minutes=1)
+
+        # Clean up timestamps older than 1 minute
+        _exploit_execution_timestamps[token] = [
+            ts for ts in _exploit_execution_timestamps[token] if ts > one_minute_ago
+        ]
+
+        # Check if rate limit exceeded
+        if len(_exploit_execution_timestamps[token]) >= MAX_EXPLOIT_EXECUTIONS_PER_MINUTE:
+            # Calculate when the oldest request will expire
+            oldest_ts = min(_exploit_execution_timestamps[token])
+            retry_after = int((oldest_ts + timedelta(minutes=1) - now).total_seconds()) + 1
+
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded. Maximum {MAX_EXPLOIT_EXECUTIONS_PER_MINUTE} "
+                f"exploit executions per minute allowed.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        # Record this execution
+        _exploit_execution_timestamps[token].append(now)
+
 
 class ConfigFile(BaseModel):
     path: str
@@ -130,6 +225,62 @@ class SessionCreate(BaseModel):
     openrouter_key: Optional[str] = None
     sec_gemini_key: Optional[str] = None
     litellm_key: Optional[str] = None
+
+
+class ExecuteExploitRequest(BaseModel):
+    """Request model for executing a Metasploit exploit."""
+
+    options: Dict[str, Any] = Field(
+        ...,
+        description="Exploit options including RHOST/RHOSTS (required)",
+        min_length=1,
+    )
+    payload: Optional[str] = Field(
+        None,
+        description="Optional payload to use (e.g., 'windows/meterpreter/reverse_tcp')",
+        min_length=1,
+        max_length=500,
+    )
+
+    @field_validator("options")
+    @classmethod
+    def validate_options(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        """Validate that options is a non-empty dictionary with required fields."""
+        if not v:
+            raise ValueError("options cannot be empty")
+
+        # Check that at least RHOST or RHOSTS is present
+        if "RHOST" not in v and "RHOSTS" not in v:
+            raise ValueError("options must include RHOST or RHOSTS")
+
+        # Validate option values are not empty
+        for key, value in v.items():
+            if value is None or (isinstance(value, str) and not value.strip()):
+                raise ValueError(f"option '{key}' cannot be empty")
+
+        return v
+
+    @field_validator("payload")
+    @classmethod
+    def validate_payload(cls, v: Optional[str]) -> Optional[str]:
+        """Validate payload format if provided."""
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("payload cannot be empty string")
+            # Basic sanity check for payload format
+            if "/" not in v:
+                raise ValueError(
+                    "payload should be in format 'platform/type/name' "
+                    "(e.g., 'windows/meterpreter/reverse_tcp')"
+                )
+        return v
+
+
+class ExecuteCommandRequest(BaseModel):
+    """Request model for executing a command in a Metasploit session."""
+
+    command: str
 
 
 @app.get("/sessions", tags=["Sessions"])
@@ -1369,6 +1520,446 @@ async def health_check():
             "endpoint": get_collector_endpoint() if is_tracing_enabled() else None,
         },
     }
+
+
+# --- Metasploit ---
+
+
+@app.get("/api/metasploit/status", tags=["Metasploit"])
+async def get_metasploit_status(
+    token: str = Depends(verify_metasploit_auth),
+):
+    """Metasploit integration health check endpoint."""
+    return {
+        "status": "ok",
+        "service": "metasploit",
+        "available": True,
+    }
+
+
+@app.get("/api/metasploit/exploits", tags=["Metasploit"])
+async def list_metasploit_exploits(
+    page: int = Query(default=1, ge=1, description="Page number (starting from 1)"),
+    limit: int = Query(default=50, ge=1, le=1000, description="Number of exploits per page"),
+    search: Optional[str] = Query(default=None, description="Filter exploits by name (case-insensitive)"),
+    token: str = Depends(verify_metasploit_auth),
+):
+    """
+    Get list of available Metasploit exploit modules with pagination and filtering.
+
+    Returns a paginated list of exploit module names from the connected
+    Metasploit Framework instance.
+
+    Query Parameters:
+    - page: Page number (default: 1)
+    - limit: Results per page (default: 50, max: 1000)
+    - search: Optional search term to filter exploit names
+    """
+    try:
+        # Get all exploits from Metasploit
+        all_exploits = await msf_get_exploits()
+
+        # Apply search filter if provided
+        if search:
+            search_lower = search.lower()
+            filtered_exploits = [
+                exploit for exploit in all_exploits
+                if search_lower in exploit.lower()
+            ]
+        else:
+            filtered_exploits = all_exploits
+
+        # Calculate pagination
+        total_count = len(filtered_exploits)
+        total_pages = (total_count + limit - 1) // limit if total_count > 0 else 0
+
+        # Validate page number
+        if page > total_pages and total_pages > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Page {page} exceeds total pages ({total_pages})"
+            )
+
+        # Apply pagination
+        start_idx = (page - 1) * limit
+        end_idx = start_idx + limit
+        paginated_exploits = filtered_exploits[start_idx:end_idx]
+
+        return {
+            "exploits": paginated_exploits,
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total_count": total_count,
+                "total_pages": total_pages,
+                "has_next": page < total_pages,
+                "has_prev": page > 1,
+            },
+            "filter": {
+                "search": search,
+            }
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to retrieve Metasploit exploits: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve exploits: {str(e)}"
+        )
+
+
+@app.post("/api/metasploit/exploits/{exploit_id}/execute", tags=["Metasploit"])
+async def execute_metasploit_exploit(
+    exploit_id: str,
+    data: ExecuteExploitRequest,
+    token: str = Depends(verify_metasploit_auth),
+):
+    """
+    Execute a Metasploit exploit module.
+
+    Security:
+    - Requires authentication via Bearer token
+    - Rate limited to 10 executions per minute per token
+    - Input validation on exploit_id, options, and payload
+
+    Args:
+        exploit_id: The exploit module name (e.g., "exploit/windows/smb/ms17_010_eternalblue")
+        data: Request body with options and optional payload
+
+    Returns:
+        Execution result with job_id, session_id, and status
+
+    Raises:
+        HTTPException 400: If exploit_id is invalid or required options are missing
+        HTTPException 404: If exploit module not found
+        HTTPException 429: If rate limit exceeded
+        HTTPException 500: If execution fails
+    """
+    # Check rate limit before processing request
+    await check_exploit_rate_limit(token)
+
+    try:
+        # Validate exploit_id format (should start with "exploit/")
+        if not exploit_id or not exploit_id.startswith("exploit/"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid exploit ID. Must start with 'exploit/' (e.g., 'exploit/windows/smb/ms17_010_eternalblue')"
+            )
+
+        # Validate exploit_id doesn't contain path traversal or dangerous characters
+        if ".." in exploit_id or "\\" in exploit_id or any(c in exploit_id for c in ["\x00", "\n", "\r"]):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid exploit ID. Contains forbidden characters."
+            )
+
+        # Verify exploit exists in available modules
+        all_exploits = await msf_get_exploits()
+        if exploit_id not in all_exploits:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Exploit module '{exploit_id}' not found"
+            )
+
+        # Extract target from options
+        target = data.options.get("RHOST") or data.options.get("RHOSTS")
+        if not target:
+            raise HTTPException(
+                status_code=400,
+                detail="Missing required option: RHOST or RHOSTS must be specified in options"
+            )
+
+        # Remove RHOST/RHOSTS from options since we pass it separately
+        exploit_options = {k: v for k, v in data.options.items() if k not in ["RHOST", "RHOSTS"]}
+
+        # Execute the exploit
+        result = await msf_execute_exploit(
+            exploit_name=exploit_id,
+            target=target,
+            options=exploit_options,
+            payload=data.payload
+        )
+
+        # Return appropriate status code based on result
+        if not result.get("success"):
+            error_msg = result.get("error", "Unknown error")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Exploit execution failed: {error_msg}"
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Validation errors from metasploit module
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to execute exploit {exploit_id}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to execute exploit: {str(e)}"
+        )
+
+
+@app.get("/api/metasploit/sessions", tags=["Metasploit"])
+async def list_metasploit_sessions(
+    token: str = Depends(verify_metasploit_auth),
+):
+    """
+    Get list of active Metasploit sessions.
+
+    Returns a list of all active Metasploit sessions from the connected
+    Metasploit Framework instance, including session metadata such as
+    session ID, type, target host, and exploit/payload information.
+
+    Returns:
+        List of session dictionaries with detailed information about each active session.
+
+    Raises:
+        HTTPException 500: If failed to retrieve sessions from Metasploit RPC
+    """
+    try:
+        sessions = await msf_list_sessions()
+        return {
+            "sessions": sessions,
+            "count": len(sessions)
+        }
+    except Exception as e:
+        logger.error(f"Failed to list Metasploit sessions: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve sessions: {str(e)}"
+        )
+
+
+@app.post("/api/metasploit/sessions/{id}/execute", tags=["Metasploit"])
+async def execute_session_command(
+    id: str,
+    data: ExecuteCommandRequest,
+    token: str = Depends(verify_metasploit_auth),
+):
+    """
+    Execute a command in an active Metasploit session.
+
+    Args:
+        id: The Metasploit session ID (e.g., "1", "2")
+        data: Request body containing the command to execute
+
+    Returns:
+        Dictionary with command execution results including output
+
+    Raises:
+        HTTPException 400: If session_id or command is invalid
+        HTTPException 404: If session not found
+        HTTPException 500: If command execution fails
+    """
+    try:
+        # Validate command is not empty
+        if not data.command or not data.command.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Command cannot be empty"
+            )
+
+        # Execute the command
+        result = await msf_execute_command(
+            session_id=id,
+            command=data.command
+        )
+
+        # Check if session was found
+        if not result.get("success"):
+            error_msg = result.get("error", "Unknown error")
+            # Session not found errors should return 404
+            if "not found" in error_msg.lower() or "inactive" in error_msg.lower():
+                raise HTTPException(
+                    status_code=404,
+                    detail=error_msg
+                )
+            # Other errors return 500
+            raise HTTPException(
+                status_code=500,
+                detail=f"Command execution failed: {error_msg}"
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Validation errors from metasploit module
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to execute command in session {id}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to execute command: {str(e)}"
+        )
+
+
+@app.websocket("/api/metasploit/sessions/{id}/stream")
+async def stream_session_output(websocket: WebSocket, id: str):
+    """
+    WebSocket endpoint for streaming real-time output from a Metasploit session.
+
+    Establishes a WebSocket connection and continuously streams session output
+    to the client. The stream remains active until the client disconnects or
+    the session becomes inactive.
+
+    Args:
+        websocket: WebSocket connection object
+        id: The Metasploit session ID to stream output from
+
+    Protocol:
+        - Client connects to WebSocket with Authorization header
+        - Server sends JSON messages with output: {"type": "output", "data": "..."}
+        - Server sends errors: {"type": "error", "message": "..."}
+        - Server sends status updates: {"type": "status", "message": "..."}
+        - Connection closes when session ends or client disconnects
+    """
+    # WebSocket authentication: Check for Bearer token in headers
+    auth_header = websocket.headers.get("authorization") or websocket.headers.get("Authorization")
+    if not auth_header:
+        await websocket.close(code=1008, reason="Missing authentication token")
+        return
+
+    # Validate Bearer token format
+    if not auth_header.startswith("Bearer "):
+        await websocket.close(code=1008, reason="Invalid authentication format")
+        return
+
+    token = auth_header[7:]  # Remove "Bearer " prefix
+    if not token or len(token.strip()) == 0:
+        await websocket.close(code=1008, reason="Invalid authentication token")
+        return
+
+    # Token validated, accept connection
+    await websocket.accept()
+
+    try:
+        # Validate session exists
+        from ..metasploit import get_msf_client
+
+        client = await get_msf_client()
+
+        # Get session object
+        def _get_session():
+            """Get the session object in thread."""
+            try:
+                sessions_dict = client.sessions.list
+                if not sessions_dict or id not in sessions_dict:
+                    return None
+                return client.sessions.session(id)
+            except Exception as e:
+                logger.error(f"Failed to get session {id}: {e}")
+                return None
+
+        session = await asyncio.to_thread(_get_session)
+
+        if not session:
+            await websocket.send_json({
+                "type": "error",
+                "message": f"Session {id} not found or inactive"
+            })
+            await websocket.close()
+            return
+
+        # Send initial connection confirmation
+        await websocket.send_json({
+            "type": "status",
+            "message": f"Connected to session {id}"
+        })
+
+        # Stream output in a loop
+        # Note: pymetasploit3 doesn't have a native streaming API,
+        # so we poll for new output at regular intervals
+        last_output = ""
+        poll_interval = 0.5  # Poll every 500ms
+
+        while True:
+            try:
+                # Check if client sent a message (could be a ping or close signal)
+                try:
+                    # Non-blocking receive with timeout
+                    message = await asyncio.wait_for(
+                        websocket.receive_text(),
+                        timeout=poll_interval
+                    )
+                    # If client sends "ping", respond with "pong"
+                    if message == "ping":
+                        await websocket.send_json({"type": "pong"})
+                except asyncio.TimeoutError:
+                    # No message received, continue polling for output
+                    pass
+
+                # Read session output in thread pool
+                def _read_output():
+                    """Read current session output."""
+                    try:
+                        # Session's read() method gets current output buffer
+                        # Note: This may vary depending on session type
+                        if hasattr(session, 'read'):
+                            return session.read()
+                        else:
+                            # For sessions without read(), we can't stream
+                            return None
+                    except Exception as e:
+                        logger.error(f"Error reading session output: {e}")
+                        return None
+
+                current_output = await asyncio.to_thread(_read_output)
+
+                # If we got new output, send it to the client
+                if current_output and current_output != last_output:
+                    # Send only the new portion
+                    if last_output and current_output.startswith(last_output):
+                        new_data = current_output[len(last_output):]
+                    else:
+                        new_data = current_output
+
+                    if new_data:
+                        await websocket.send_json({
+                            "type": "output",
+                            "data": new_data
+                        })
+
+                    last_output = current_output
+
+                # Small delay to prevent excessive polling
+                await asyncio.sleep(poll_interval)
+
+            except WebSocketDisconnect:
+                logger.info(f"WebSocket disconnected for session {id}")
+                break
+            except Exception as e:
+                logger.error(f"Error in WebSocket stream for session {id}: {e}")
+                try:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": str(e)
+                    })
+                except:
+                    # Connection may be broken
+                    pass
+                break
+
+    except WebSocketDisconnect:
+        logger.info(f"WebSocket connection closed for session {id}")
+    except Exception as e:
+        logger.error(f"Failed to establish WebSocket stream for session {id}: {e}")
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": str(e)
+            })
+            await websocket.close()
+        except:
+            # Connection may already be closed
+            pass
 
 
 # --- Prompts ---
