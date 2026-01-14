@@ -10,6 +10,8 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import aiofiles
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_RATE_LIMIT_SECONDS = 60
 DEFAULT_TIMEOUT_SECONDS = 900
 DEFAULT_MAX_FINDINGS = 200
@@ -202,6 +204,14 @@ async def _parse_nuclei_lines(
     severity_counts: Dict[str, int] = {}
     compiled_excludes = _compile_exclude_patterns(exclude_patterns)
 
+    logger.debug(
+        "[nuclei] Parsing lines with filters: severity_allowlist=%s, "
+        "exclude_patterns=%s, max_findings=%s",
+        severity_allowlist,
+        exclude_patterns,
+        max_findings,
+    )
+
     for line in lines:
         line = line.strip()
         if not line:
@@ -237,6 +247,17 @@ async def _parse_nuclei_lines(
         truncated=truncated,
         by_severity=severity_counts,
     )
+
+    logger.debug(
+        "[nuclei] Parsing complete: total_raw=%d, total_filtered=%d, "
+        "parse_errors=%d, truncated=%s, by_severity=%s",
+        total_raw,
+        total_filtered,
+        parse_errors,
+        truncated,
+        severity_counts,
+    )
+
     return findings, summary
 
 
@@ -248,10 +269,18 @@ async def parse_nuclei_output(
     max_findings: Optional[int],
 ) -> Tuple[List[Dict[str, Any]], NucleiScanSummary]:
     if output_path and output_path.exists():
+        logger.debug("[nuclei] Reading output from file: %s", output_path)
         async with aiofiles.open(output_path, "r") as handle:
             lines = [line async for line in handle]
+        logger.debug("[nuclei] Read %d lines from output file", len(lines))
     else:
         lines = stdout_text.splitlines()
+        logger.debug(
+            "[nuclei] Reading from stdout: %d lines (output_path=%s, exists=%s)",
+            len(lines),
+            output_path,
+            output_path.exists() if output_path else None,
+        )
 
     return await _parse_nuclei_lines(
         lines,
@@ -272,11 +301,30 @@ async def run_nuclei_scan(
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
     max_findings: Optional[int] = DEFAULT_MAX_FINDINGS,
 ) -> Dict[str, Any]:
+    logger.info(
+        "[nuclei] Starting scan: target=%s, templates=%s, severity=%s, "
+        "timeout=%ds, max_findings=%s",
+        target,
+        templates,
+        severity,
+        timeout_seconds,
+        max_findings,
+    )
+
     nuclei_binary = nuclei_binary or os.getenv("NUCLEI_BINARY", "nuclei")
     templates_dir = templates_dir or os.getenv("NUCLEI_TEMPLATES_DIR")
     resolved_templates = resolve_templates(templates, templates_dir)
     severity_allowlist = normalize_severities(severity)
     start_time = datetime.now(timezone.utc)
+
+    logger.debug(
+        "[nuclei] Resolved config: binary=%s, templates_dir=%s, "
+        "resolved_templates=%s, severity_allowlist=%s",
+        nuclei_binary,
+        templates_dir,
+        resolved_templates,
+        severity_allowlist,
+    )
 
     cmd = build_nuclei_command(
         target=target,
@@ -286,7 +334,7 @@ async def run_nuclei_scan(
         output_path=output_path,
     )
 
-    logging.info("🔍 Running nuclei scan: %s", " ".join(cmd))
+    logger.info("[nuclei] Executing command: %s", " ".join(cmd))
     try:
         process = await asyncio.create_subprocess_exec(
             *cmd,
@@ -294,6 +342,11 @@ async def run_nuclei_scan(
             stderr=asyncio.subprocess.PIPE,
         )
     except FileNotFoundError:
+        logger.error(
+            "[nuclei] Binary not found: %s. Ensure nuclei is installed and "
+            "NUCLEI_BINARY environment variable is set correctly.",
+            nuclei_binary,
+        )
         return {
             "findings": [],
             "summary": {
@@ -320,6 +373,12 @@ async def run_nuclei_scan(
             process.communicate(), timeout=timeout_seconds
         )
     except asyncio.TimeoutError:
+        logger.warning(
+            "[nuclei] Scan timed out after %d seconds for target: %s. "
+            "Consider increasing timeout or reducing scan scope.",
+            timeout_seconds,
+            target,
+        )
         process.kill()
         return {
             "findings": [],
@@ -345,6 +404,22 @@ async def run_nuclei_scan(
     stdout_text = stdout_bytes.decode() if stdout_bytes else ""
     stderr_text = stderr_bytes.decode() if stderr_bytes else ""
 
+    logger.debug(
+        "[nuclei] Process completed: returncode=%d, stdout_bytes=%d, stderr_bytes=%d",
+        process.returncode or 0,
+        len(stdout_bytes) if stdout_bytes else 0,
+        len(stderr_bytes) if stderr_bytes else 0,
+    )
+
+    if stderr_text.strip():
+        logger.debug("[nuclei] stderr output: %s", stderr_text.strip()[:500])
+
+    if process.returncode != 0:
+        logger.warning(
+            "[nuclei] Non-zero exit code %d. This may indicate scan issues.",
+            process.returncode or 0,
+        )
+
     findings, summary = await parse_nuclei_output(
         output_path=output_path,
         stdout_text=stdout_text,
@@ -354,6 +429,25 @@ async def run_nuclei_scan(
     )
 
     duration = (datetime.now(timezone.utc) - start_time).total_seconds()
+
+    logger.info(
+        "[nuclei] Scan complete: target=%s, findings=%d, duration=%.2fs, "
+        "by_severity=%s",
+        target,
+        len(findings),
+        duration,
+        summary.by_severity,
+    )
+
+    if not findings:
+        logger.warning(
+            "[nuclei] No findings returned. Check: 1) target is reachable, "
+            "2) templates match target, 3) severity filters are not too restrictive. "
+            "total_raw=%d, total_filtered=%d, parse_errors=%d",
+            summary.total_raw,
+            summary.total_filtered,
+            summary.parse_errors,
+        )
 
     return {
         "findings": findings,
