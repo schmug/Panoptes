@@ -227,6 +227,7 @@ const FindingsPanel = ({ sessionId }) => {
   const [ctfSubmissions, setCtfSubmissions] = useState({});
   const [vulnerabilities, setVulnerabilities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const isMountedRef = useRef(true);
 
   const fetchFindings = useCallback(async () => {
@@ -238,11 +239,12 @@ const FindingsPanel = ({ sessionId }) => {
       if (isMountedRef.current) {
         setCtfSubmissions(ctfData.submissions || {});
         setVulnerabilities(vulnData.vulnerabilities || []);
+        setError(null);
         setLoading(false);
       }
     } catch (err) {
       if (isMountedRef.current) {
-        console.error("Failed to fetch findings", err);
+        setError('Failed to load findings');
         setLoading(false);
       }
     }
@@ -276,6 +278,59 @@ const FindingsPanel = ({ sessionId }) => {
             text-align: center;
             color: var(--text-muted);
             font-size: 0.9rem;
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="findings-panel">
+        <div className="section-header">
+          <Shield size={18} />
+          <h3>Findings</h3>
+        </div>
+        <div className="error-state">
+          <p>{error}</p>
+          <button onClick={fetchFindings} className="retry-btn">Retry</button>
+        </div>
+        <style jsx>{`
+          .findings-panel {
+            margin-bottom: 1.5rem;
+          }
+          .section-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+          }
+          .section-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+          }
+          .error-state {
+            padding: 2rem;
+            text-align: center;
+            color: var(--error);
+            font-size: 0.9rem;
+            border: 1px dashed var(--error);
+            border-radius: var(--radius-md);
+          }
+          .error-state p {
+            margin-bottom: 1rem;
+          }
+          .retry-btn {
+            padding: 8px 16px;
+            background: var(--accent-primary);
+            color: white;
+            border-radius: var(--radius-sm);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+          }
+          .retry-btn:hover {
+            opacity: 0.9;
           }
         `}</style>
       </div>
