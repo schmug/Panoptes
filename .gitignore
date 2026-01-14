@@ -100,5 +100,9 @@ settings/
 # research
 research/
 
-# Auto Claude data directory
+# Claude Code local config (user-specific paths)
 .auto-claude/
+.auto-claude-security.json
+.auto-claude-status
+.claude_settings.json
+.worktrees/
