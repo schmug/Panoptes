@@ -1429,53 +1429,29 @@ class SupervisorTools:
         to_iteration = args.get("to_iteration")
 
         try:
-            # Read conversation history files
-            conversation_files = []
-
-            if from_iteration is not None and to_iteration is not None:
-                # Read specific iteration range
-                for i in range(from_iteration, to_iteration + 1):
-                    iteration_file = (
-                        self.session_dir / f"supervisor_iteration_{i:03d}.json"
-                    )
-                    if iteration_file.exists():
-                        conversation_files.append(iteration_file)
-            else:
-                # Read all iteration files
-                conversation_files = sorted(
-                    self.session_dir.glob("supervisor_iteration_*.json")
-                )
-
-            if not conversation_files:
-                return "No supervisor conversation history found."
-
-            # Collect conversation content
-            all_content = []
-
-            for file_path in conversation_files:
-                async with aiofiles.open(file_path, "r") as f:
-                    data = json.loads(await f.read())
-
+            # Helper to format a single iteration's data into lines
+            def format_iteration(data):
+                lines = []
                 iteration = data.get("iteration", 0)
                 timestamp = data.get("timestamp", "unknown")
                 conversation_history = data.get("conversation_history", [])
 
-                all_content.append(f"=== Iteration {iteration} ({timestamp}) ===")
+                lines.append(f"=== Iteration {iteration} ({timestamp}) ===")
 
                 for msg in conversation_history:
                     role = msg.get("role", "unknown")
                     content = msg.get("content", "")
 
                     if role == "system":
-                        all_content.append(
+                        lines.append(
                             f"SYSTEM: {content[:200]}..."
                             if len(content) > 200
                             else f"SYSTEM: {content}"
                         )
                     elif role == "user":
-                        all_content.append(f"USER: {content}")
+                        lines.append(f"USER: {content}")
                     elif role == "assistant":
-                        all_content.append(f"ASSISTANT: {content}")
+                        lines.append(f"ASSISTANT: {content}")
 
                         # Show tool calls if present
                         if "tool_calls" in msg:
@@ -1486,16 +1462,81 @@ class SupervisorTools:
                                 func_args = tool_call.get("function", {}).get(
                                     "arguments", ""
                                 )
-                                all_content.append(
+                                lines.append(
                                     f"  TOOL_CALL: {func_name}({func_args})"
                                 )
                     elif role == "tool":
                         tool_id = msg.get("tool_call_id", "unknown")
-                        all_content.append(f"TOOL_RESULT[{tool_id}]: {content}")
+                        lines.append(f"TOOL_RESULT[{tool_id}]: {content}")
 
-                all_content.append("")  # Empty line between iterations
+                lines.append("")  # Empty line
+                return lines
 
-            # Apply tail_lines if specified
+            # Case 1: Specific range requested
+            if from_iteration is not None and to_iteration is not None:
+                conversation_files = []
+                for i in range(from_iteration, to_iteration + 1):
+                    iteration_file = (
+                        self.session_dir / f"supervisor_iteration_{i:03d}.json"
+                    )
+                    if iteration_file.exists():
+                        conversation_files.append(iteration_file)
+
+                if not conversation_files:
+                    return "No supervisor conversation history found."
+
+                all_content = []
+                for file_path in conversation_files:
+                    async with aiofiles.open(file_path, "r") as f:
+                        data = json.loads(await f.read())
+                    all_content.extend(format_iteration(data))
+
+            # Case 2: Tail lines requested (Bolt optimization: Read reversed)
+            elif tail_lines:
+                conversation_files = sorted(
+                    self.session_dir.glob("supervisor_iteration_*.json"),
+                    reverse=True
+                )
+
+                if not conversation_files:
+                    return "No supervisor conversation history found."
+
+                collected_chunks = []
+                total_lines = 0
+
+                for file_path in conversation_files:
+                    async with aiofiles.open(file_path, "r") as f:
+                        data = json.loads(await f.read())
+
+                    lines = format_iteration(data)
+                    collected_chunks.append(lines)
+                    total_lines += len(lines)
+
+                    if total_lines >= tail_lines:
+                        break
+
+                # Reverse chunks to restore chronological order
+                collected_chunks.reverse()
+
+                # Flatten
+                all_content = [line for chunk in collected_chunks for line in chunk]
+
+            # Case 3: Read all (default)
+            else:
+                conversation_files = sorted(
+                    self.session_dir.glob("supervisor_iteration_*.json")
+                )
+
+                if not conversation_files:
+                    return "No supervisor conversation history found."
+
+                all_content = []
+                for file_path in conversation_files:
+                    async with aiofiles.open(file_path, "r") as f:
+                        data = json.loads(await f.read())
+                    all_content.extend(format_iteration(data))
+
+            # Apply tail_lines if specified (for Case 1 and Case 3, and to trim exact amount for Case 2)
             if tail_lines:
                 all_content = all_content[-tail_lines:]
 
