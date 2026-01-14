@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Shield, AlertTriangle, ChevronDown, ChevronUp, ChevronRight, Clock, Flag, Search, Filter, X, ArrowUpDown } from 'lucide-react';
+import { Shield, AlertTriangle, ChevronDown, ChevronUp, ChevronRight, Clock, Flag, Search, Filter, X, ArrowUpDown, WifiOff, RefreshCw } from 'lucide-react';
 import * as api from '../api';
 
 const SEVERITY_OPTIONS = [
@@ -422,6 +422,15 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
   }
 
   if (error) {
+    // Detect network/connectivity errors
+    const isNetworkError = error.toLowerCase().includes('network') ||
+                           error.toLowerCase().includes('fetch') ||
+                           error.toLowerCase().includes('failed to fetch') ||
+                           error.toLowerCase().includes('connection') ||
+                           error.toLowerCase().includes('cors') ||
+                           error.toLowerCase().includes('timeout') ||
+                           error.toLowerCase().includes('unreachable');
+
     return (
       <div className="aggregated-findings-panel">
         <div className="section-header">
@@ -429,8 +438,22 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           <h3>All Findings</h3>
         </div>
         <div className="error-state">
-          <p>{error}</p>
-          <button onClick={fetchFindings} className="retry-btn">Retry</button>
+          <div className="error-icon">
+            {isNetworkError ? <WifiOff size={32} /> : <AlertTriangle size={32} />}
+          </div>
+          <p className="error-title">
+            {isNetworkError ? 'Unable to Connect' : 'Failed to Load Findings'}
+          </p>
+          <p className="error-message">{error}</p>
+          {isNetworkError && (
+            <p className="error-hint">
+              Please check that the API server is running and accessible.
+            </p>
+          )}
+          <button onClick={fetchFindings} className="retry-btn">
+            <RefreshCw size={14} />
+            Retry
+          </button>
         </div>
         <style jsx>{`
           .aggregated-findings-panel {
@@ -449,15 +472,37 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           .error-state {
             padding: 2rem;
             text-align: center;
-            color: var(--error);
+            color: var(--text-secondary);
             font-size: 0.9rem;
             border: 1px dashed var(--error);
             border-radius: var(--radius-md);
+            background: rgba(239, 68, 68, 0.05);
           }
-          .error-state p {
+          .error-icon {
+            color: var(--error);
+            margin-bottom: 0.75rem;
+          }
+          .error-title {
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--error);
+            margin-bottom: 0.5rem;
+          }
+          .error-message {
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+          }
+          .error-hint {
             margin-bottom: 1rem;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-style: italic;
           }
           .retry-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             padding: 8px 16px;
             background: var(--accent-primary);
             color: white;

@@ -445,6 +445,7 @@ const SessionDetail = ({ sessionId }) => {
   const [triage, setTriage] = useState(null);
   const [findingsCount, setFindingsCount] = useState({ ctf: 0, vulns: 0 });
   const [findingsPanelView, setFindingsPanelView] = useState('aggregated');
+  const [fetchError, setFetchError] = useState(null);
   const isMountedRef = useRef(true);
 
   const fetchData = useCallback(async () => {
@@ -458,6 +459,7 @@ const SessionDetail = ({ sessionId }) => {
         api.getVulnerabilityFindings(sessionId)
       ]);
       if (isMountedRef.current) {
+        setFetchError(null);
         // Null check before Object.values to handle API errors gracefully
         setInstances(inst ? Object.values(inst) : []);
         setTodos(todo || []);
@@ -468,9 +470,9 @@ const SessionDetail = ({ sessionId }) => {
           vulns: (vulnData?.vulnerabilities || []).length
         });
       }
-    } catch (err) {
+    } catch {
       if (isMountedRef.current) {
-        console.error("Data fetch failed", err);
+        setFetchError("Failed to load session data. The API server may be unavailable.");
       }
     }
   }, [sessionId]);
@@ -518,6 +520,48 @@ const SessionDetail = ({ sessionId }) => {
                 .banner-title { font-weight: 700; font-size: 1.1rem; }
                 .banner-subtitle { font-size: 0.9rem; opacity: 0.8; margin-top: 4px; }
             `}</style>
+        </div>
+      )}
+
+      {fetchError && (
+        <div className="fetch-error-banner card">
+          <div className="error-content">
+            <span className="error-text">{fetchError}</span>
+            <button className="btn-retry" onClick={fetchData}>Retry</button>
+          </div>
+          <style jsx>{`
+            .fetch-error-banner {
+              padding: 1rem 1.5rem;
+              margin-bottom: 1.5rem;
+              background: rgba(239, 68, 68, 0.1);
+              border: 1px solid rgba(239, 68, 68, 0.3);
+            }
+            .error-content {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 1rem;
+            }
+            .error-text {
+              color: var(--error);
+              font-size: 0.9rem;
+            }
+            .btn-retry {
+              background: rgba(239, 68, 68, 0.2);
+              border: 1px solid rgba(239, 68, 68, 0.4);
+              color: var(--error);
+              padding: 0.5rem 1rem;
+              border-radius: var(--radius-sm);
+              font-size: 0.85rem;
+              font-weight: 500;
+              cursor: pointer;
+              transition: all 0.2s;
+            }
+            .btn-retry:hover {
+              background: rgba(239, 68, 68, 0.3);
+              border-color: var(--error);
+            }
+          `}</style>
         </div>
       )}
 
