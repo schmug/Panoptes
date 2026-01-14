@@ -837,10 +837,11 @@ Cleanup:
             logging.info(f"📝 Logged vulnerability to session file: {vuln_log_file}")
 
             # Log to session vulnerability storage
+            # Path: triager_dir → triage_instances/ → session_root/
             storage = get_session_vulnerability_storage(
-                self.session_dir.parent
-            )  # Get session dir from triager dir
-            session_id = self.session_dir.parent.name  # Extract session ID from path
+                self.session_dir.parent.parent
+            )  # Get session dir from triager dir (go up two levels)
+            session_id = self.session_dir.parent.parent.name  # Extract session ID from path
             triager_id = getattr(
                 self, "triager_id", "unknown"
             )  # Will be set by TriagerInstance
