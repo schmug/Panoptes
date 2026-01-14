@@ -210,17 +210,18 @@ export async function getAggregatedFindings(sessionId) {
   ]);
 
   // Normalize CTF findings to unified format
-  const ctfFindings = (ctfResult.findings || []).map(finding => ({
-    id: finding.id || `ctf-${finding.flag?.substring(0, 8) || Date.now()}`,
+  // CTF submissions are returned as an object keyed by challenge name
+  const ctfFindings = Object.entries(ctfResult.submissions || {}).map(([challengeName, submission]) => ({
+    id: submission.id || `ctf-${submission.flag?.substring(0, 8) || Date.now()}`,
     type: 'ctf',
     source: 'artemis',
     severity: 'high', // CTF flags are typically high value
-    title: finding.title || 'CTF Flag Captured',
-    description: finding.description || '',
-    target: finding.target || finding.host || '',
-    flag: finding.flag,
-    timestamp: finding.timestamp || finding.submitted_at || new Date().toISOString(),
-    raw: finding
+    title: challengeName || 'CTF Flag Captured',
+    description: submission.description || '',
+    target: submission.target || submission.host || '',
+    flag: submission.flag,
+    timestamp: submission.timestamp || submission.submitted_at || new Date().toISOString(),
+    raw: { challengeName, ...submission }
   }));
 
   // Normalize vulnerability findings to unified format
