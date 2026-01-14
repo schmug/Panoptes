@@ -22,16 +22,6 @@ async function checkResponse(res, context) {
   return res;
 }
 
-export async function checkHealth() {
-  try {
-    const res = await fetch(`${API_BASE}/health`);
-    await checkResponse(res, 'Health check');
-    return { healthy: true };
-  } catch (err) {
-    return { healthy: false, error: err.message };
-  }
-}
-
 export async function listSessions() {
   const res = await fetch(`${API_BASE}/sessions`);
   await checkResponse(res, 'List sessions');
@@ -220,40 +210,34 @@ export async function getAggregatedFindings(sessionId) {
   ]);
 
   // Normalize CTF findings to unified format
-  // CTF submissions are returned as an object keyed by challenge name
-  const ctfFindings = Object.entries(ctfResult.submissions || {}).map(([challengeName, submission]) => ({
-    id: submission.id || `ctf-${submission.flag?.substring(0, 8) || Date.now()}`,
+  const ctfFindings = (ctfResult.findings || []).map(finding => ({
+    id: finding.id || `ctf-${finding.flag?.substring(0, 8) || Date.now()}`,
     type: 'ctf',
     source: 'artemis',
     severity: 'high', // CTF flags are typically high value
-    title: challengeName || 'CTF Flag Captured',
-    description: submission.description || '',
-    target: submission.target || submission.host || '',
-    flag: submission.flag,
-    timestamp: submission.timestamp || submission.submitted_at || new Date().toISOString(),
-    raw: { challengeName, ...submission }
+    title: finding.title || 'CTF Flag Captured',
+    description: finding.description || '',
+    target: finding.target || finding.host || '',
+    flag: finding.flag,
+    timestamp: finding.timestamp || finding.submitted_at || new Date().toISOString(),
+    raw: finding
   }));
 
   // Normalize vulnerability findings to unified format
-  // The API returns entries with nested vulnerability objects: { vulnerability: {...}, timestamp, vuln_hash }
-  const vulnFindings = (vulnResult.vulnerabilities || []).map(entry => {
-    // Handle nested vulnerability structure from the API
-    const finding = entry.vulnerability || entry;
-    return {
-      id: entry.vuln_hash || finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      type: 'vulnerability',
-      source: finding.source || finding.tool || 'artemis',
-      severity: (finding.severity || 'medium').toLowerCase(),
-      title: finding.title || finding.name || 'Vulnerability Found',
-      description: finding.description || '',
-      target: finding.target || finding.asset || finding.host || finding.url || '',
-      cve: finding.cve || finding.cve_id || null,
-      cvss: finding.cvss || finding.cvss_score || null,
-      remediation: finding.remediation || finding.solution || '',
-      timestamp: entry.timestamp || finding.timestamp || finding.discovered_at || new Date().toISOString(),
-      raw: entry
-    };
-  });
+  const vulnFindings = (vulnResult.findings || []).map(finding => ({
+    id: finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    type: 'vulnerability',
+    source: finding.source || finding.tool || 'artemis',
+    severity: (finding.severity || 'medium').toLowerCase(),
+    title: finding.title || finding.name || 'Vulnerability Found',
+    description: finding.description || '',
+    target: finding.target || finding.host || finding.url || '',
+    cve: finding.cve || finding.cve_id || null,
+    cvss: finding.cvss || finding.cvss_score || null,
+    remediation: finding.remediation || finding.solution || '',
+    timestamp: finding.timestamp || finding.discovered_at || new Date().toISOString(),
+    raw: finding
+  }));
 
   return {
     findings: [...ctfFindings, ...vulnFindings],
@@ -414,52 +398,5 @@ export async function testLiteLLMModel(modelId) {
     method: 'POST'
   });
   await checkResponse(res, 'Test LiteLLM model');
-  return res.json();
-}
-
-// --- Metasploit API ---
-
-export async function getMetasploitStatus() {
-  const res = await fetch(`${API_BASE}/api/metasploit/status`);
-  await checkResponse(res, 'Get Metasploit status');
-  return res.json();
-}
-
-export async function getMetasploitExploits(page = 1, limit = 50, search = '') {
-  const params = new URLSearchParams({
-    page: page.toString(),
-    limit: limit.toString()
-  });
-  if (search) {
-    params.append('search', search);
-  }
-  const res = await fetch(`${API_BASE}/api/metasploit/exploits?${params}`);
-  await checkResponse(res, 'Get Metasploit exploits');
-  return res.json();
-}
-
-export async function executeExploit(exploitId, options) {
-  const res = await fetch(`${API_BASE}/api/metasploit/exploits/${encodeURIComponent(exploitId)}/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ options })
-  });
-  await checkResponse(res, 'Execute exploit');
-  return res.json();
-}
-
-export async function getMetasploitSessions() {
-  const res = await fetch(`${API_BASE}/api/metasploit/sessions`);
-  await checkResponse(res, 'Get Metasploit sessions');
-  return res.json();
-}
-
-export async function executeSessionCommand(sessionId, command) {
-  const res = await fetch(`${API_BASE}/api/metasploit/sessions/${sessionId}/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ command })
-  });
-  await checkResponse(res, 'Execute session command');
   return res.json();
 }

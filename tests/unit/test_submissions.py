@@ -10,6 +10,7 @@ import json
 
 from supervisor.submissions.base import SubmissionResult
 from supervisor.submissions.ctf import CTFSubmissionHandler
+from supervisor.submissions.vulnerability import VulnerabilitySubmissionHandler
 from supervisor.submissions.registry import SubmissionRegistry
 
 
@@ -204,6 +205,237 @@ class TestCTFSubmissionHandler:
 
         assert "misc-1" in log_content
         assert "CTF{logged}" in log_content
+
+
+class TestVulnerabilitySubmissionHandler:
+    """Tests for VulnerabilitySubmissionHandler."""
+
+    def test_get_handler_type(self, tmp_path):
+        """Test handler type is correct."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+        assert handler.get_handler_type() == "vulnerability"
+
+    def test_get_submission_schema_structure(self, tmp_path):
+        """Test schema has correct structure."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+        schema = handler.get_submission_schema()
+
+        assert schema["type"] == "function"
+        assert "function" in schema
+        assert schema["function"]["name"] == "submit"
+        assert "parameters" in schema["function"]
+
+    def test_schema_required_fields(self, tmp_path):
+        """Test schema has required fields defined."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+        schema = handler.get_submission_schema()
+
+        params = schema["function"]["parameters"]
+        required_fields = ["title", "asset", "vuln_type", "severity",
+                          "description", "repro_steps", "impact", "cleanup"]
+
+        for field in required_fields:
+            assert field in params["properties"], f"Missing property: {field}"
+            assert field in params["required"], f"Missing required: {field}"
+
+    @pytest.mark.asyncio
+    async def test_submit_valid_vulnerability(self, tmp_path):
+        """Test submitting a valid vulnerability report."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+
+        result = await handler.submit(
+            {
+                "title": "SQL Injection in Login",
+                "asset": "api.example.com",
+                "vuln_type": "SQL Injection",
+                "severity": "High",
+                "description": "SQL injection in login endpoint",
+                "repro_steps": "1. Enter ' OR '1'='1 in username",
+                "impact": "Full database access",
+                "cleanup": "Parameterize queries",
+            }
+        )
+
+        assert result.success is True
+        assert "SQL Injection in Login" in result.message
+
+    @pytest.mark.asyncio
+    async def test_submit_saves_to_jsonl_file(self, tmp_path):
+        """Test that submission is saved to JSONL file."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {"session_id": "test-session"})
+
+        await handler.submit(
+            {
+                "title": "XSS in Comments",
+                "asset": "web.example.com",
+                "vuln_type": "Cross-Site Scripting",
+                "severity": "Medium",
+                "description": "Stored XSS in comment field",
+                "repro_steps": "1. Post <script>alert(1)</script>",
+                "impact": "Session hijacking",
+                "cleanup": "Sanitize user input",
+            }
+        )
+
+        jsonl_file = tmp_path / "session_vulnerabilities.jsonl"
+        assert jsonl_file.exists()
+
+        with open(jsonl_file) as f:
+            line = f.readline()
+            data = json.loads(line)
+
+        assert data["vulnerability"]["title"] == "XSS in Comments"
+        assert data["vulnerability"]["asset"] == "web.example.com"
+        assert data["session_id"] == "test-session"
+        assert "vuln_hash" in data
+        assert "timestamp" in data
+
+    @pytest.mark.asyncio
+    async def test_submit_multiple_vulnerabilities_to_jsonl(self, tmp_path):
+        """Test that multiple submissions append to JSONL file."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {"session_id": "test-session"})
+
+        # Submit first vulnerability
+        await handler.submit(
+            {
+                "title": "Vuln 1",
+                "asset": "asset1.example.com",
+                "vuln_type": "Type1",
+                "severity": "High",
+                "description": "First vulnerability",
+                "repro_steps": "Steps 1",
+                "impact": "Impact 1",
+                "cleanup": "Cleanup 1",
+            }
+        )
+
+        # Submit second vulnerability
+        await handler.submit(
+            {
+                "title": "Vuln 2",
+                "asset": "asset2.example.com",
+                "vuln_type": "Type2",
+                "severity": "Medium",
+                "description": "Second vulnerability",
+                "repro_steps": "Steps 2",
+                "impact": "Impact 2",
+                "cleanup": "Cleanup 2",
+            }
+        )
+
+        jsonl_file = tmp_path / "session_vulnerabilities.jsonl"
+        assert jsonl_file.exists()
+
+        # Read all lines
+        with open(jsonl_file) as f:
+            lines = f.readlines()
+
+        assert len(lines) == 2
+
+        data1 = json.loads(lines[0])
+        data2 = json.loads(lines[1])
+
+        assert data1["vulnerability"]["title"] == "Vuln 1"
+        assert data2["vulnerability"]["title"] == "Vuln 2"
+
+    @pytest.mark.asyncio
+    async def test_submit_includes_triager_id(self, tmp_path):
+        """Test that triager_id is included in JSONL entry."""
+        handler = VulnerabilitySubmissionHandler(
+            tmp_path,
+            {"session_id": "test-session", "triager_id": "triager-1"}
+        )
+
+        await handler.submit(
+            {
+                "title": "Test Vuln",
+                "asset": "test.example.com",
+                "vuln_type": "Test Type",
+                "severity": "Low",
+                "description": "Test description",
+                "repro_steps": "Test steps",
+                "impact": "Test impact",
+                "cleanup": "Test cleanup",
+            }
+        )
+
+        jsonl_file = tmp_path / "session_vulnerabilities.jsonl"
+        with open(jsonl_file) as f:
+            data = json.loads(f.readline())
+
+        assert data["triager_id"] == "triager-1"
+
+    @pytest.mark.asyncio
+    async def test_submit_default_triager_id(self, tmp_path):
+        """Test that default triager_id is used when not specified."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+
+        await handler.submit(
+            {
+                "title": "Test Vuln",
+                "asset": "test.example.com",
+                "vuln_type": "Test Type",
+                "severity": "Low",
+                "description": "Test description",
+                "repro_steps": "Test steps",
+                "impact": "Test impact",
+                "cleanup": "Test cleanup",
+            }
+        )
+
+        jsonl_file = tmp_path / "session_vulnerabilities.jsonl"
+        with open(jsonl_file) as f:
+            data = json.loads(f.readline())
+
+        assert data["triager_id"] == "direct-submission"
+
+    @pytest.mark.asyncio
+    async def test_submit_returns_details(self, tmp_path):
+        """Test that submission result includes vulnerability details."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+
+        result = await handler.submit(
+            {
+                "title": "IDOR Vulnerability",
+                "asset": "api.example.com/users",
+                "vuln_type": "IDOR",
+                "severity": "High",
+                "description": "Can access other users' data",
+                "repro_steps": "Change user ID in URL",
+                "impact": "Data breach",
+                "cleanup": "Implement proper authorization",
+            }
+        )
+
+        assert result.details is not None
+        assert result.details["title"] == "IDOR Vulnerability"
+        assert result.details["severity"] == "High"
+
+    @pytest.mark.asyncio
+    async def test_log_submission_creates_log_file(self, tmp_path):
+        """Test that submission logging creates log file."""
+        handler = VulnerabilitySubmissionHandler(tmp_path, {})
+
+        await handler.submit(
+            {
+                "title": "Test Logged Vuln",
+                "asset": "test.example.com",
+                "vuln_type": "Test Type",
+                "severity": "Medium",
+                "description": "Test description for logging",
+                "repro_steps": "Test steps",
+                "impact": "Test impact",
+                "cleanup": "Test cleanup",
+            }
+        )
+
+        log_file = tmp_path / "vulnerability_submissions.log"
+        assert log_file.exists()
+
+        with open(log_file) as f:
+            log_content = f.read()
+
+        assert "Test Logged Vuln" in log_content
 
 
 class TestSubmissionRegistry:
