@@ -11,8 +11,7 @@ storage file (session_vulnerabilities.jsonl) that the API reads from.
 
 import json
 import pytest
-from unittest.mock import patch, MagicMock, AsyncMock
-from pathlib import Path
+from unittest.mock import patch, MagicMock
 
 from supervisor.submissions.ctf import CTFSubmissionHandler
 from supervisor.submissions.vulnerability import VulnerabilitySubmissionHandler
@@ -63,15 +62,9 @@ class TestCTFFindingsFlow:
         handler = CTFSubmissionHandler(session_dir, {})
 
         # Submit multiple flags
-        await handler.submit(
-            {"challenge_name": "pwn-1", "flag": "FLAG{pwned1}"}
-        )
-        await handler.submit(
-            {"challenge_name": "crypto-1", "flag": "FLAG{decrypted}"}
-        )
-        await handler.submit(
-            {"challenge_name": "misc-1", "flag": "FLAG{misc_solved}"}
-        )
+        await handler.submit({"challenge_name": "pwn-1", "flag": "FLAG{pwned1}"})
+        await handler.submit({"challenge_name": "crypto-1", "flag": "FLAG{decrypted}"})
+        await handler.submit({"challenge_name": "misc-1", "flag": "FLAG{misc_solved}"})
 
         # Verify all submissions are stored
         submissions_file = session_dir / "ctf_submissions.json"
@@ -192,7 +185,9 @@ class TestVulnerabilityFindingsFlow:
         session_dir.mkdir()
 
         # Create handler with mocked Slack to avoid actual API calls
-        handler = VulnerabilitySubmissionHandler(session_dir, {"slack_webhook_url": None})
+        handler = VulnerabilitySubmissionHandler(
+            session_dir, {"slack_webhook_url": None}
+        )
 
         vuln_data = {
             "title": "XSS in Comment Field",
@@ -338,7 +333,9 @@ class TestEndToEndFindingsFlow:
 
             assert response.status_code == 200
             data = response.json()
-            assert data["submissions"]["final-boss"]["flag"] == "FLAG{e2e_test_complete}"
+            assert (
+                data["submissions"]["final-boss"]["flag"] == "FLAG{e2e_test_complete}"
+            )
 
     @pytest.mark.asyncio
     async def test_vulnerability_submit_to_api_roundtrip(self, api_client, tmp_path):
@@ -378,7 +375,10 @@ class TestEndToEndFindingsFlow:
             data = response.json()
             assert len(data["vulnerabilities"]) == 1
             assert data["vulnerabilities"][0]["vuln_hash"] == vuln_hash
-            assert data["vulnerabilities"][0]["vulnerability"]["title"] == "E2E Test Vulnerability"
+            assert (
+                data["vulnerabilities"][0]["vulnerability"]["title"]
+                == "E2E Test Vulnerability"
+            )
 
 
 class TestVulnerabilityStorageDeduplication:
