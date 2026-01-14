@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Play, Pause, Square, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2, AlertTriangle, Sliders } from 'lucide-react';
+import { Terminal, List, Play, Pause, Square, Settings, Activity, CheckCircle2, Clock, Trash2, Key, Loader2, AlertTriangle, Sliders, Wifi, WifiOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from './api';
 import Dashboard from './components/Dashboard';
@@ -8,6 +8,64 @@ import NewSession from './components/NewSession';
 import ConfigEditor from './components/ConfigEditor';
 import ApiKeysModal from './components/ApiKeysModal';
 import SettingsPage from './components/SettingsPage';
+
+// Health check polling interval (30 seconds per spec)
+const HEALTH_CHECK_INTERVAL = 30000;
+
+// Connectivity status indicator component
+const ConnectivityIndicator = ({ isConnected, isChecking }) => {
+  const getStatusText = () => {
+    if (isChecking) return 'Checking...';
+    return isConnected ? 'API Connected' : 'API Offline';
+  };
+
+  return (
+    <div
+      className={`connectivity-indicator ${isConnected ? 'connected' : 'disconnected'}`}
+      title={getStatusText()}
+      aria-label={getStatusText()}
+    >
+      {isChecking ? (
+        <Loader2 size={14} className="spin" />
+      ) : isConnected ? (
+        <Wifi size={14} />
+      ) : (
+        <WifiOff size={14} />
+      )}
+      <span className="status-text">{isConnected ? 'Connected' : 'Offline'}</span>
+      <style jsx>{`
+        .connectivity-indicator {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 0.35rem 0.75rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.75rem;
+          font-weight: 500;
+          transition: all 0.2s ease;
+        }
+        .connectivity-indicator.connected {
+          background: rgba(16, 185, 129, 0.15);
+          color: var(--success);
+          border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        .connectivity-indicator.disconnected {
+          background: rgba(239, 68, 68, 0.15);
+          color: var(--error);
+          border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        .status-text {
+          display: none;
+        }
+        @media (min-width: 640px) {
+          .status-text {
+            display: inline;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
@@ -144,6 +202,11 @@ const App = () => {
   const [showStopDialog, setShowStopDialog] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
+  // Connectivity state
+  const [isConnected, setIsConnected] = useState(true);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(true);
+  const healthIntervalRef = useRef(null);
+
   // Adaptive polling state
   const pollIntervalRef = useRef(MIN_POLL_INTERVAL);
   const lastSessionsRef = useRef(null);
@@ -197,6 +260,34 @@ const App = () => {
   const resetPolling = useCallback(() => {
     pollIntervalRef.current = MIN_POLL_INTERVAL;
   }, []);
+
+  // Health check for API connectivity
+  const checkHealthStatus = useCallback(async () => {
+    setIsCheckingHealth(true);
+    try {
+      const result = await api.checkHealth();
+      setIsConnected(result.healthy);
+    } catch {
+      setIsConnected(false);
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  }, []);
+
+  // Health check polling (30 second interval)
+  useEffect(() => {
+    // Initial health check
+    checkHealthStatus();
+
+    // Set up polling interval
+    healthIntervalRef.current = setInterval(checkHealthStatus, HEALTH_CHECK_INTERVAL);
+
+    return () => {
+      if (healthIntervalRef.current) {
+        clearInterval(healthIntervalRef.current);
+      }
+    };
+  }, [checkHealthStatus]);
 
   if (loading) return <div className="loading">Loading Panoptes...</div>;
 
@@ -329,6 +420,7 @@ const App = () => {
                 </button>
               </div>
             )}
+            <ConnectivityIndicator isConnected={isConnected} isChecking={isCheckingHealth} />
              <button className="btn btn-primary" onClick={() => setActiveTab('new_session')}>
                <Play size={16} />
                <span>New Session</span>
