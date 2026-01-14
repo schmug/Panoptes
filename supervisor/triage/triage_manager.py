@@ -113,8 +113,9 @@ class TriagerInstance:
             )
 
             # Load previous vulnerabilities for duplicate checking
+            # Path: triager_xxx → triage_instances → session_root
             storage = get_session_vulnerability_storage(
-                self.session_dir.parent
+                self.session_dir.parent.parent
             )  # Get session dir from triager dir
             previous_vulns = await storage.get_vulnerability_summaries()
             vulns_context = storage.format_summaries_for_prompt(previous_vulns)
