@@ -25,6 +25,7 @@ import yaml
 import httpx
 
 from .registry import registry
+from .utils.file import read_last_lines_sync
 from .settings import (
     ApiKeySettings,
     SessionDefaults,
@@ -262,9 +263,10 @@ async def get_session_logs(
     if not log_file.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
-    with open(log_file, "r") as f:
-        lines = f.readlines()
-        return {"logs": "".join(lines[-tail:])}
+    # Security: Use efficient backward reading to prevent memory exhaustion (DoS)
+    # plain open().readlines() loads the entire file into memory
+    lines = read_last_lines_sync(log_file, tail)
+    return {"logs": "\n".join(lines)}
 
 
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
@@ -406,9 +408,10 @@ async def get_instance_logs(
         )
         if not instance_log.exists():
             raise HTTPException(status_code=404, detail="Instance log not found")
-        with open(instance_log, "r") as f:
-            lines = f.readlines()
-            return {"logs": "".join(lines[-tail:])}
+
+        # Security: Use efficient backward reading
+        lines = read_last_lines_sync(instance_log, tail)
+        return {"logs": "\n".join(lines)}
 
     logs = await orchestrator.log_reader.read_instance_logs(
         instance_id, tail_lines=tail
