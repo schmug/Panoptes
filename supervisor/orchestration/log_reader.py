@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -15,6 +16,75 @@ class LogReader:
     def __init__(self, session_dir: Path, instance_manager: "InstanceManager"):
         self.session_dir = session_dir
         self.instance_manager = instance_manager
+
+    async def _read_last_lines_efficient(self, filepath: Path, line_count: int) -> str:
+        """Efficiently read the last N lines of a file without loading it all."""
+        if not filepath.exists():
+            return ""
+
+        # Default chunk size for reading backwards (16KB)
+        chunk_size = 16384
+
+        async with aiofiles.open(filepath, "rb") as f:
+            # Move to end of file
+            await f.seek(0, os.SEEK_END)
+            file_size = await f.tell()
+
+            if file_size == 0:
+                return ""
+
+            remaining_bytes = file_size
+            lines_found = 0
+            blocks = []
+
+            while remaining_bytes > 0 and lines_found <= line_count:
+                # Calculate position to read from
+                read_size = min(chunk_size, remaining_bytes)
+                seek_pos = remaining_bytes - read_size
+
+                await f.seek(seek_pos)
+                chunk = await f.read(read_size)
+
+                # Count newlines in this chunk
+                # We simply count \n characters
+                num_newlines = chunk.count(b'\n')
+                lines_found += num_newlines
+
+                blocks.append(chunk)
+                remaining_bytes -= read_size
+
+        # Reconstruct content from blocks (they are in reverse order)
+        # Combine all blocks
+        content_bytes = b"".join(reversed(blocks))
+
+        # Decode
+        content = content_bytes.decode('utf-8', errors='replace')
+
+        if not content:
+            return ""
+
+        # If we read more lines than needed, trim from start
+        # Use efficient rfind loop similar to previous optimization but on the smaller content
+        pos = len(content)
+        found = 0
+
+        # If content ends with newline, the last split element is empty,
+        # but typically lines are defined by separators.
+        # We need `line_count` lines.
+
+        # Use existing reliable rfind strategy on the partial content
+        while found < line_count and pos > 0:
+            pos = content.rfind("\n", 0, pos)
+            if pos != -1:
+                found += 1
+            else:
+                break
+
+        if pos != -1:
+            # We found the start of the Nth line from end
+            return content[pos + 1:]
+
+        return content
 
     async def read_instance_logs(
         self, instance_id: str, format_type: str = "readable", tail_lines: int = None
@@ -94,29 +164,18 @@ class LogReader:
                 # Fallback to realtime context if final result doesn't exist
                 context_file = instance_log_dir / "realtime_context.txt"
                 if context_file.exists():
-                    async with aiofiles.open(context_file, "r") as f:
-                        content = await f.read()
-                        if tail_lines:
-                            # Bolt optimization: Use rfind to avoid splitting entire large file
-                            # When requesting 100 lines from 500k lines, this is ~5000x faster
-                            # and avoids O(N) memory allocation for the list of lines
-                            pos = len(content)
-                            found = 0
-                            while found < tail_lines and pos > 0:
-                                pos = content.rfind("\n", 0, pos)
-                                if pos != -1:
-                                    found += 1
-                                else:
-                                    break
+                    if tail_lines:
+                        # Bolt optimization: Read backwards from file
+                        content = await self._read_last_lines_efficient(context_file, tail_lines)
+                    else:
+                        async with aiofiles.open(context_file, "r") as f:
+                            content = await f.read()
 
-                            if pos != -1:
-                                content = content[pos + 1 :]
-
-                        # Only append if content is not empty
-                        if content:
-                            logs_content.append(
-                                content
-                            )  # Remove the "=== Realtime Context ===" header
+                    # Only append if content is not empty
+                    if content:
+                        logs_content.append(
+                            content
+                        )  # Remove the "=== Realtime Context ===" header
 
             if not logs_content:
                 return f"📝 No readable logs found for instance {instance_id}"
