@@ -202,6 +202,60 @@ export async function getVulnerabilityFindings(sessionId) {
   return res.json();
 }
 
+export async function getAggregatedFindings(sessionId) {
+  // Fetch both CTF and vulnerability findings in parallel
+  const [ctfResult, vulnResult] = await Promise.all([
+    getCtfFindings(sessionId),
+    getVulnerabilityFindings(sessionId)
+  ]);
+
+  // Normalize CTF findings to unified format
+  const ctfFindings = (ctfResult.findings || []).map(finding => ({
+    id: finding.id || `ctf-${finding.flag?.substring(0, 8) || Date.now()}`,
+    type: 'ctf',
+    source: 'artemis',
+    severity: 'high', // CTF flags are typically high value
+    title: finding.title || 'CTF Flag Captured',
+    description: finding.description || '',
+    target: finding.target || finding.host || '',
+    flag: finding.flag,
+    timestamp: finding.timestamp || finding.submitted_at || new Date().toISOString(),
+    raw: finding
+  }));
+
+  // Normalize vulnerability findings to unified format
+  const vulnFindings = (vulnResult.findings || []).map(finding => ({
+    id: finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    type: 'vulnerability',
+    source: finding.source || finding.tool || 'artemis',
+    severity: (finding.severity || 'medium').toLowerCase(),
+    title: finding.title || finding.name || 'Vulnerability Found',
+    description: finding.description || '',
+    target: finding.target || finding.host || finding.url || '',
+    cve: finding.cve || finding.cve_id || null,
+    cvss: finding.cvss || finding.cvss_score || null,
+    remediation: finding.remediation || finding.solution || '',
+    timestamp: finding.timestamp || finding.discovered_at || new Date().toISOString(),
+    raw: finding
+  }));
+
+  return {
+    findings: [...ctfFindings, ...vulnFindings],
+    counts: {
+      total: ctfFindings.length + vulnFindings.length,
+      ctf: ctfFindings.length,
+      vulnerabilities: vulnFindings.length,
+      bySeverity: {
+        critical: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'critical').length,
+        high: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'high').length,
+        medium: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'medium').length,
+        low: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'low').length,
+        informational: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'informational').length
+      }
+    }
+  };
+}
+
 export async function getSarifUrl(sessionId) {
   return `${API_BASE}/sessions/${sessionId}/sarif`;
 }
