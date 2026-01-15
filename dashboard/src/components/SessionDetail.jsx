@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign, Shield, LayoutDashboard } from 'lucide-react';
+import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign, Shield, LayoutDashboard, Layers } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
 import FindingsTab from './FindingsTab';
 import LogPanel from './LogPanel';
+import AggregatedFindingsPanel from './AggregatedFindingsPanel';
 
 const TodoItem = ({ item, sessionId, onUpdate }) => {
   const [expanded, setExpanded] = useState(true);
@@ -443,6 +444,7 @@ const SessionDetail = ({ sessionId }) => {
   const [status, setStatus] = useState(null);
   const [triage, setTriage] = useState(null);
   const [findingsCount, setFindingsCount] = useState({ ctf: 0, vulns: 0 });
+  const [findingsPanelView, setFindingsPanelView] = useState('aggregated');
   const isMountedRef = useRef(true);
 
   const fetchData = useCallback(async () => {
@@ -617,7 +619,35 @@ const SessionDetail = ({ sessionId }) => {
 
           <CostPanel sessionId={sessionId} />
 
-          <FindingsPanel sessionId={sessionId} />
+          <div className="section findings-section">
+            <div className="section-header">
+              <Shield size={18} />
+              <h3>Findings</h3>
+              <div className="findings-view-toggle">
+                <button
+                  className={`toggle-btn ${findingsPanelView === 'aggregated' ? 'active' : ''}`}
+                  onClick={() => setFindingsPanelView('aggregated')}
+                  title="View aggregated findings with filters"
+                >
+                  <Layers size={14} />
+                  <span>Aggregated</span>
+                </button>
+                <button
+                  className={`toggle-btn ${findingsPanelView === 'summary' ? 'active' : ''}`}
+                  onClick={() => setFindingsPanelView('summary')}
+                  title="View findings summary"
+                >
+                  <Shield size={14} />
+                  <span>Summary</span>
+                </button>
+              </div>
+            </div>
+            {findingsPanelView === 'aggregated' ? (
+              <AggregatedFindingsPanel sessionId={sessionId} />
+            ) : (
+              <FindingsPanel sessionId={sessionId} />
+            )}
+          </div>
 
           {triage && triage.total_triagers > 0 && (
             <div className="section">
@@ -727,6 +757,32 @@ const SessionDetail = ({ sessionId }) => {
         .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent-primary); }
         .btn-block { display: block; width: 100%; }
         .export-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center; }
+        .findings-section .section-header { flex-wrap: wrap; }
+        .findings-view-toggle { display: flex; gap: 4px; margin-left: auto; }
+        .findings-view-toggle .toggle-btn {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          padding: 4px 8px;
+          font-size: 0.7rem;
+          border-radius: var(--radius-sm);
+          color: var(--text-muted);
+          background: transparent;
+          border: 1px solid transparent;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .findings-view-toggle .toggle-btn:hover {
+          color: var(--text-secondary);
+          background: rgba(255, 255, 255, 0.05);
+        }
+        .findings-view-toggle .toggle-btn.active {
+          color: var(--accent-primary);
+          background: rgba(59, 130, 246, 0.1);
+          border-color: var(--accent-primary);
+        }
+        .findings-section > :global(.aggregated-findings-panel) .section-header,
+        .findings-section > :global(.findings-panel) .section-header { display: none; }
 
         @media (max-width: 1024px) {
           .detail-grid { grid-template-columns: 1fr; }
