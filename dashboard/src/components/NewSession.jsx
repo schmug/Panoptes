@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader, Loader2 } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
+  const formId = useId();
   const [configs, setConfigs] = useState([]);
   const [selectedConfigPath, setSelectedConfigPath] = useState('');
   const [configContent, setConfigContent] = useState(null);
@@ -183,8 +184,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor={`${formId}-resume`}>Resume Session ID (Optional)</label>
             <input
+              id={`${formId}-resume`}
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -235,9 +237,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
                 <div className="form-group">
-                <label htmlFor="duration-input">Duration (minutes)</label>
+                <label htmlFor={`${formId}-duration`}>Duration (minutes)</label>
                 <input
-                    id="duration-input"
+                    id={`${formId}-duration`}
                     type="number"
                     value={duration}
                     onChange={(e) => setDuration(parseInt(e.target.value))}
@@ -246,10 +248,10 @@ const NewSession = ({ onStart }) => {
                 </div>
 
                 <div className="form-group model-selector-group">
-                <label htmlFor="model-input">Supervisor Model (Optional)</label>
+                <label htmlFor={`${formId}-model`}>Supervisor Model (Optional)</label>
                 <div className="model-selector">
                     <input
-                        id="model-input"
+                        id={`${formId}-model`}
                         type="text"
                         placeholder="Select or type model name"
                         value={model}
@@ -322,8 +324,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Supervisor Provider (Optional)</label>
+                <label htmlFor={`${formId}-sup-provider`}>Supervisor Provider (Optional)</label>
                 <select
+                  id={`${formId}-sup-provider`}
                   value={providerOverrides.supervisor_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
                 >
@@ -337,8 +340,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Provider (Optional)</label>
+                <label htmlFor={`${formId}-sub-provider`}>Subagent Provider (Optional)</label>
                 <select
+                  id={`${formId}-sub-provider`}
                   value={providerOverrides.subagent_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
                 >
@@ -352,8 +356,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Model (Optional)</label>
+                <label htmlFor={`${formId}-sub-model`}>Subagent Model (Optional)</label>
                 <input
+                  id={`${formId}-sub-model`}
                   type="text"
                   placeholder="Default (Settings)"
                   value={providerOverrides.subagent_model}
@@ -426,9 +431,9 @@ const NewSession = ({ onStart }) => {
                     <div className="form-header">Working Hours</div>
                     <div className="form-row">
                         <div className="form-group">
-                            <label htmlFor="work-start-hour">Start Hour (0-23)</label>
+                            <label htmlFor={`${formId}-start-hour`}>Start Hour (0-23)</label>
                             <input
-                                id="work-start-hour"
+                                id={`${formId}-start-hour`}
                                 type="number"
                                 value={options.working_hours_start}
                                 onChange={(e) => setOptions({...options, working_hours_start: parseInt(e.target.value)})}
@@ -436,9 +441,9 @@ const NewSession = ({ onStart }) => {
                             />
                         </div>
                         <div className="form-group">
-                            <label htmlFor="work-end-hour">End Hour (0-23)</label>
+                            <label htmlFor={`${formId}-end-hour`}>End Hour (0-23)</label>
                             <input
-                                id="work-end-hour"
+                                id={`${formId}-end-hour`}
                                 type="number"
                                 value={options.working_hours_end}
                                 onChange={(e) => setOptions({...options, working_hours_end: parseInt(e.target.value)})}
@@ -446,9 +451,9 @@ const NewSession = ({ onStart }) => {
                             />
                         </div>
                         <div className="form-group">
-                            <label htmlFor="work-timezone">Timezone</label>
+                            <label htmlFor={`${formId}-timezone`}>Timezone</label>
                             <input
-                                id="work-timezone"
+                                id={`${formId}-timezone`}
                                 type="text"
                                 value={options.working_hours_timezone}
                                 onChange={(e) => setOptions({...options, working_hours_timezone: e.target.value})}
