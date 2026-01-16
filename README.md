@@ -172,6 +172,7 @@ docker compose --profile targets up -d
 | [docs/supervisor-usage.md](docs/supervisor-usage.md) | CLI reference and advanced usage |
 | [docs/api-reference.md](docs/api-reference.md) | REST API documentation |
 | [docs/configuration.md](docs/configuration.md) | Configuration options |
+| [docs/specialists.md](docs/specialists.md) | Specialist agent prompts and selection |
 
 ---
 
