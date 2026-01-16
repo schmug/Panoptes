@@ -5,6 +5,7 @@ import FindingsPanel from './FindingsPanel';
 import FindingsTab from './findings';
 import LogPanel from './LogPanel';
 import AggregatedFindingsPanel from './AggregatedFindingsPanel';
+import SkeletonLoader from './SkeletonLoader';
 
 const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
   const [expanded, setExpanded] = useState(true);
@@ -353,7 +354,9 @@ const CostPanel = React.memo(({ sessionId }) => {
           <DollarSign size={18} />
           <h3>Cost Breakdown</h3>
         </div>
-        <div className="card">Loading...</div>
+        <div className="card" style={{ padding: '1rem' }}>
+          <SkeletonLoader variant="stats" count={3} />
+        </div>
       </div>
     );
   }
