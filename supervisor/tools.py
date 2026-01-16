@@ -1134,6 +1134,8 @@ class SupervisorTools:
                     return f"✅ Completed todo item '{todo_item['description']}'"
 
                 elif action == "remove":
+                    if parent_list is None:
+                        return "❌ Todo item not found in parent list"
                     try:
                         parent_list.remove(todo_item)
                     except ValueError:

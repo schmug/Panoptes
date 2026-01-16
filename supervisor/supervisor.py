@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import asyncio
 import argparse
-import yaml
+import yaml  # type: ignore[import-untyped]
 import os
 import signal
 from pathlib import Path

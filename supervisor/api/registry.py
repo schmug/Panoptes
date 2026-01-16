@@ -1,6 +1,6 @@
 import asyncio
 import os
-import yaml
+import yaml  # type: ignore[import-untyped]
 import logging
 from pathlib import Path
 from datetime import datetime, timezone

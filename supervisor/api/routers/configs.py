@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 from typing import Dict, Any
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 

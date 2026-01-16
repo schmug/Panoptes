@@ -4,7 +4,7 @@ Validation rules engine for triage - YAML-based per-vulnerability-type validatio
 """
 
 import logging
-import yaml
+import yaml  # type: ignore[import-untyped]
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, field
