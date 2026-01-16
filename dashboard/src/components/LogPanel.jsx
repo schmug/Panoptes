@@ -83,16 +83,23 @@ const LogPanel = ({ sessionId }) => {
   // Fetch logs from API
   const fetchLogs = useCallback(async () => {
     try {
-      const data = await api.getSessionLogs(sessionId, 500);
+      const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
-        setLogs(data.logs || '');
+        // Append new logs instead of replacing
+        if (data.logs) {
+          setLogs(prev => prev + data.logs);
+        }
+        // Update offset for next fetch
+        if (data.offset !== undefined) {
+          setOffset(data.offset);
+        }
       }
     } catch (err) {
       if (isMountedRef.current) {
         console.error('Failed to fetch logs', err);
       }
     }
-  }, [sessionId]);
+  }, [sessionId, offset]);
 
   // Set up polling
   useEffect(() => {
