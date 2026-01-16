@@ -311,7 +311,7 @@ async def run_nuclei_scan(
         max_findings,
     )
 
-    nuclei_binary = nuclei_binary or os.getenv("NUCLEI_BINARY", "nuclei")
+    nuclei_binary = nuclei_binary or os.getenv("NUCLEI_BINARY") or "nuclei"
     templates_dir = templates_dir or os.getenv("NUCLEI_TEMPLATES_DIR")
     resolved_templates = resolve_templates(templates, templates_dir)
     severity_allowlist = normalize_severities(severity)

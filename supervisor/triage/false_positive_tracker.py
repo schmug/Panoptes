@@ -37,7 +37,7 @@ class FalsePositiveTracker:
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Initialize stats structure
-        self.stats = {
+        self.stats: Dict[str, Any] = {
             "total_triages": 0,
             "phase_1_rejections": 0,
             "phase_2_not_reproduced": 0,

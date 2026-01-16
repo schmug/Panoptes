@@ -1,7 +1,7 @@
 """Settings router for API key management and session defaults."""
 
 import logging
-from typing import Optional
+from typing import Optional, Any, Dict
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -165,7 +165,7 @@ async def test_api_key(data: TestKeyRequest):
     if not api_key or not api_key.strip():
         raise HTTPException(status_code=400, detail="API key is required")
 
-    test_configs = {
+    test_configs: Dict[str, Dict[str, Any]] = {
         "openai": {
             "url": "https://api.openai.com/v1/models",
             "headers": {"Authorization": f"Bearer {api_key}"},

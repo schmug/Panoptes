@@ -179,6 +179,7 @@ class ValidationRulesEngine:
             f"⚠️  No validation rule found for {vuln_type}, creating minimal default"
         )
         self._create_fallback_rules()
+        assert self.default_rule is not None
         return self.default_rule
 
     def get_all_rules(self) -> Dict[str, ValidationRule]:
