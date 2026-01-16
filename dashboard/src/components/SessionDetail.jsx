@@ -65,7 +65,7 @@ const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
   );
 });
 
-const InstanceCard = ({ instance, sessionId, onUpdate }) => {
+const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
   const [followup, setFollowup] = useState('');
   const [showFollowup, setShowFollowup] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
@@ -182,7 +182,7 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
       `}</style>
     </div>
   );
-};
+});
 
 const NotesPanel = ({ sessionId }) => {
   const [notes, setNotes] = useState([]);
