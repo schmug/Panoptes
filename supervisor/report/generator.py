@@ -42,13 +42,13 @@ class ReportGenerator:
         )
 
     async def generate(
-        self, format: ReportFormat, data: dict[str, Any] | None = None
+        self, fmt: ReportFormat, data: dict[str, Any] | None = None
     ) -> Path:
         """
         Generate a report in the specified format.
 
         Args:
-            format: Output format ('csv', 'pdf', 'docx', or 'markdown')
+            fmt: Output format ('csv', 'pdf', 'docx', or 'markdown')
             data: Pre-aggregated session data (if None, will aggregate)
 
         Returns:
@@ -62,16 +62,16 @@ class ReportGenerator:
             data = await self.aggregator.aggregate()
 
         # Generate report based on format
-        if format == "csv":
+        if fmt == "csv":
             return await self._generate_csv(data)
-        elif format == "pdf":
+        elif fmt == "pdf":
             return await self._generate_pdf(data)
-        elif format == "docx":
+        elif fmt == "docx":
             return await self._generate_docx(data)
-        elif format == "markdown":
+        elif fmt == "markdown":
             return await self._generate_markdown(data)
         else:
-            raise ValueError(f"Unsupported format: {format}")
+            raise ValueError(f"Unsupported format: {fmt}")
 
     async def generate_all(self, data: dict[str, Any] | None = None) -> dict[str, Path]:
         """
@@ -87,11 +87,11 @@ class ReportGenerator:
             data = await self.aggregator.aggregate()
 
         results: dict[str, Path] = {}
-        for fmt in ["csv", "pdf", "docx", "markdown"]:
+        for format_name in ["csv", "pdf", "docx", "markdown"]:
             try:
-                results[fmt] = await self.generate(fmt, data)  # type: ignore[arg-type]
+                results[format_name] = await self.generate(format_name, data)  # type: ignore[arg-type]
             except Exception as e:
-                self.logger.error(f"Failed to generate {fmt} report: {e}")
+                self.logger.error(f"Failed to generate {format_name} report: {e}")
 
         return results
 
