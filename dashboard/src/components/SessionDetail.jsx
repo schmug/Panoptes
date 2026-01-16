@@ -260,7 +260,7 @@ const NotesPanel = React.memo(({ sessionId }) => {
   );
 });
 
-const HistoryPanel = ({ sessionId }) => {
+const HistoryPanel = React.memo(({ sessionId }) => {
   const [history, setHistory] = useState('');
   const [expanded, setExpanded] = useState(false);
 
@@ -302,9 +302,9 @@ const HistoryPanel = ({ sessionId }) => {
       `}</style>
     </div>
   );
-};
+});
 
-const CostPanel = ({ sessionId }) => {
+const CostPanel = React.memo(({ sessionId }) => {
   const [costs, setCosts] = useState(null);
   const [error, setError] = useState(null);
   const [expanded, setExpanded] = useState(false);
@@ -435,7 +435,7 @@ const CostPanel = ({ sessionId }) => {
       `}</style>
     </div>
   );
-};
+});
 
 const SessionDetail = ({ sessionId }) => {
   const [activeView, setActiveView] = useState('overview');
