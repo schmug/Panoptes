@@ -184,7 +184,7 @@ const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
   );
 });
 
-const NotesPanel = ({ sessionId }) => {
+const NotesPanel = React.memo(({ sessionId }) => {
   const [notes, setNotes] = useState([]);
   const [newNote, setNewNote] = useState('');
   const [error, setError] = useState(null);
@@ -241,9 +241,9 @@ const NotesPanel = ({ sessionId }) => {
         {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
       </div>
       <div className="note-input">
-        <textarea 
-          placeholder="New note..." 
-          value={newNote} 
+        <textarea
+          placeholder="New note..."
+          value={newNote}
           onChange={(e) => setNewNote(e.target.value)}
         />
         <button className="btn btn-primary btn-sm" onClick={handleAddNote}>Add Note</button>
@@ -258,7 +258,7 @@ const NotesPanel = ({ sessionId }) => {
       `}</style>
     </div>
   );
-};
+});
 
 const HistoryPanel = ({ sessionId }) => {
   const [history, setHistory] = useState('');
