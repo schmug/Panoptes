@@ -1,7 +1,7 @@
 """
 Report generator for ARTEMIS sessions.
 
-Generates reports in multiple formats: CSV, PDF, and DOCX.
+Generates reports in multiple formats: CSV, PDF, DOCX, and Markdown.
 """
 
 import csv
@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from .data_aggregator import ReportDataAggregator
 
-ReportFormat = Literal["csv", "pdf", "docx"]
+ReportFormat = Literal["csv", "pdf", "docx", "markdown"]
 
 
 class ReportGenerator:
@@ -48,7 +48,7 @@ class ReportGenerator:
         Generate a report in the specified format.
 
         Args:
-            format: Output format ('csv', 'pdf', or 'docx')
+            format: Output format ('csv', 'pdf', 'docx', or 'markdown')
             data: Pre-aggregated session data (if None, will aggregate)
 
         Returns:
@@ -68,6 +68,8 @@ class ReportGenerator:
             return await self._generate_pdf(data)
         elif format == "docx":
             return await self._generate_docx(data)
+        elif format == "markdown":
+            return await self._generate_markdown(data)
         else:
             raise ValueError(f"Unsupported format: {format}")
 
@@ -85,7 +87,7 @@ class ReportGenerator:
             data = await self.aggregator.aggregate()
 
         results: dict[str, Path] = {}
-        for fmt in ["csv", "pdf", "docx"]:
+        for fmt in ["csv", "pdf", "docx", "markdown"]:
             try:
                 results[fmt] = await self.generate(fmt, data)  # type: ignore[arg-type]
             except Exception as e:
@@ -200,6 +202,119 @@ class ReportGenerator:
             await f.write(output.getvalue())
 
         self.logger.info(f"Generated CSV report: {output_file}")
+        return output_file
+
+    async def _generate_markdown(self, data: dict[str, Any]) -> Path:
+        """Generate Markdown report of findings."""
+        output_file = self.reports_dir / "session_report.md"
+
+        # Create Markdown content
+        output = io.StringIO()
+
+        # Title
+        output.write("# ARTEMIS Session Report\n\n")
+
+        # Session Information
+        output.write("## Session Information\n\n")
+        output.write(f"- **Generated:** {data['summary']['generated_at']}\n")
+        output.write(f"- **Session ID:** {data['session_info']['session_id']}\n")
+        output.write(f"- **Status:** {data['session_info']['status']}\n")
+        if data["summary"]["duration_minutes"]:
+            output.write(
+                f"- **Duration:** {data['summary']['duration_minutes']} minutes\n"
+            )
+        if data["session_info"].get("start_time"):
+            output.write(f"- **Start Time:** {data['session_info']['start_time']}\n")
+        if data["session_info"].get("end_time"):
+            output.write(f"- **End Time:** {data['session_info']['end_time']}\n")
+        output.write("\n")
+
+        # Executive Summary
+        output.write("## Executive Summary\n\n")
+        output.write(
+            f"- **Total Vulnerabilities:** {data['summary']['total_vulnerabilities']}\n"
+        )
+        output.write(f"  - Critical: {data['summary']['critical_count']}\n")
+        output.write(f"  - High: {data['summary']['high_count']}\n")
+        output.write(f"  - Medium: {data['summary']['medium_count']}\n")
+        output.write(f"  - Low: {data['summary']['low_count']}\n")
+        output.write(
+            f"- **CTF Flags Captured:** {data['summary']['ctf_flags_captured']}\n"
+        )
+        output.write(f"- **Total Instances:** {data['summary']['total_instances']}\n")
+        output.write("\n")
+
+        # Vulnerabilities
+        if data["vulnerabilities"]:
+            output.write("## Findings\n\n")
+            for i, vuln_entry in enumerate(data["vulnerabilities"], 1):
+                vuln = vuln_entry.get("vulnerability", {})
+                output.write(f"### {i}. {vuln.get('title', 'Unknown Vulnerability')}\n\n")
+                output.write(
+                    f"**Severity:** {vuln.get('severity', 'Unknown')} | "
+                    f"**Type:** {vuln.get('vuln_type', 'Unknown')} | "
+                    f"**Asset:** {vuln.get('asset', 'Unknown')}\n\n"
+                )
+
+                if vuln.get("description"):
+                    output.write("#### Description\n\n")
+                    output.write(f"{vuln['description']}\n\n")
+
+                if vuln.get("repro_steps"):
+                    output.write("#### Reproduction Steps\n\n")
+                    output.write(f"{vuln['repro_steps']}\n\n")
+
+                if vuln.get("impact"):
+                    output.write("#### Impact\n\n")
+                    output.write(f"{vuln['impact']}\n\n")
+
+        # CTF Submissions
+        if data["ctf_submissions"]:
+            output.write("## CTF Submissions\n\n")
+            output.write("| Challenge | Flag | Submitted At |\n")
+            output.write("|-----------|------|-------------|\n")
+            for challenge, submission in data["ctf_submissions"].items():
+                if isinstance(submission, dict):
+                    flag = submission.get("flag", "")
+                    submitted_at = submission.get("submitted_at", "")
+                    output.write(f"| {challenge} | {flag} | {submitted_at} |\n")
+            output.write("\n")
+
+        # Task List
+        if data["todos"]:
+            output.write("## Task List\n\n")
+            output.write("| Description | Status | Priority |\n")
+            output.write("|-------------|--------|----------|\n")
+            for todo in data["todos"]:
+                description = todo.get("description", "")
+                status = todo.get("status", "")
+                priority = todo.get("priority", "")
+                output.write(f"| {description} | {status} | {priority} |\n")
+            output.write("\n")
+
+        # Instance Activity
+        if data["instances"]:
+            output.write("## Instance Activity\n\n")
+            output.write("| Instance ID | Status |\n")
+            output.write("|-------------|--------|\n")
+            for instance in data["instances"]:
+                instance_id = instance.get("instance_id", "")
+                status = instance.get("status", "")
+                output.write(f"| {instance_id} | {status} |\n")
+            output.write("\n")
+
+        # Session Notes
+        if data["notes"]:
+            output.write("## Session Notes\n\n")
+            for note in data["notes"]:
+                output.write(f"### {note.get('filename', 'Note')}\n\n")
+                output.write(f"{note.get('content', '')}\n\n")
+
+        # Write to file
+        async with aiofiles.open(output_file, "w") as f:
+            await f.write(output.getvalue())
+
+        self.logger.info(f"Generated Markdown report: {output_file}")
         return output_file
 
     async def _generate_pdf(self, data: dict[str, Any]) -> Path:
