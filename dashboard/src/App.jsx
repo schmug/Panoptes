@@ -478,6 +478,11 @@ const App = () => {
           color: var(--text-primary);
         }
 
+        .sidebar-item:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .sidebar-item.active {
           background: rgba(59, 130, 246, 0.1);
           color: var(--accent-primary);
@@ -495,6 +500,42 @@ const App = () => {
           letter-spacing: 0.05em;
           color: var(--text-muted);
           font-weight: 700;
+        }
+
+        .sidebar-item-row {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          position: relative;
+        }
+
+        .sidebar-item-row .sidebar-item {
+          flex: 1;
+        }
+
+        .btn-icon {
+          padding: 6px;
+          border-radius: var(--radius-sm);
+          transition: all 0.2s ease;
+        }
+
+        .btn-icon:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-icon:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
+        .delete-btn {
+          color: var(--text-muted);
+          opacity: 0.7;
+        }
+
+        .delete-btn:hover {
+          color: var(--error);
+          opacity: 1;
         }
 
         .main-content {
@@ -563,6 +604,11 @@ const App = () => {
           transform: scale(0.95);
         }
 
+        .btn-control:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .btn-play {
           border-color: var(--success);
           color: var(--success);
@@ -622,6 +668,11 @@ const App = () => {
           box-shadow: 0 0 15px var(--accent-glow);
         }
 
+        .btn-primary:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .btn-secondary {
           background: var(--bg-tertiary);
           color: var(--text-primary);
@@ -630,6 +681,11 @@ const App = () => {
 
         .btn-secondary:hover {
           background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-secondary:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .btn-danger {
@@ -642,6 +698,11 @@ const App = () => {
 
         .btn-danger:hover {
           opacity: 0.9;
+        }
+
+        .btn-danger:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .mr-2 {
