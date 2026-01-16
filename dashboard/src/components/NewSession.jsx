@@ -484,6 +484,7 @@ const NewSession = ({ onStart }) => {
         .config-list { display: flex; flex-direction: column; gap: 4px; }
         .config-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; color: var(--text-secondary); border: 1px solid transparent; text-align: left; background: none; cursor: pointer; word-break: break-word; }
         .config-item:hover { background: rgba(255,255,255,0.05); }
+        .config-item:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .config-item.selected { background: rgba(59, 130, 246, 0.1); border-color: var(--accent-primary); color: var(--accent-primary); }
         .section-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; }
 
@@ -492,7 +493,9 @@ const NewSession = ({ onStart }) => {
         .form-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
         .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; width: 100%; min-width: 0; }
+        .form-group input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .form-group select { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; width: 100%; min-width: 0; appearance: none; cursor: pointer; }
+        .form-group select:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .model-select-wrapper { position: relative; }
         .model-select-wrapper .select-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
         .model-input-wrapper { display: flex; flex-direction: column; gap: 4px; }
@@ -502,16 +505,19 @@ const NewSession = ({ onStart }) => {
 
         .checkbox-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.5rem; }
         .checkbox-item { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; cursor: pointer; color: var(--text-secondary); }
-        .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); flex-shrink: 0; }
+        .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); flex-shrink: 0; cursor: pointer; }
+        .checkbox-item input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
         .advanced-options { padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid var(--border-color); }
         .form-header { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin: 1rem 0 0.5rem; text-transform: uppercase; }
 
         .start-btn { width: 100%; justify-content: center; padding: 0.75rem; font-size: 1rem; margin-top: 1rem; }
+        .start-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .config-preview { font-family: monospace; font-size: 0.8rem; max-height: 300px; overflow-y: auto; overflow-x: auto; padding: 1rem; border: 1px solid var(--border-color); }
         .config-preview pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
         .preview-header { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
         .btn-text { background: none; border: none; cursor: pointer; padding: 0; }
+        .btn-text:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
 
         /* Model Selector Styles */
         .model-selector-group { position: relative; }
@@ -529,6 +535,7 @@ const NewSession = ({ onStart }) => {
           align-items: center;
         }
         .model-selector .dropdown-toggle:hover { background: var(--bg-secondary); }
+        .model-selector .dropdown-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .model-dropdown {
           position: absolute;
           top: 100%;
@@ -569,6 +576,7 @@ const NewSession = ({ onStart }) => {
           text-align: left;
         }
         .model-option:hover { background: rgba(255, 255, 255, 0.05); }
+        .model-option:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
         .model-name { font-weight: 500; }
         .model-provider { font-size: 0.75rem; color: var(--text-muted); }
         .model-meta { display: flex; gap: 6px; font-size: 0.7rem; color: var(--text-muted); }
