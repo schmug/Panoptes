@@ -189,15 +189,19 @@ const NotesPanel = React.memo(({ sessionId }) => {
   const [notes, setNotes] = useState([]);
   const [newNote, setNewNote] = useState('');
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const fetchNotes = useCallback(async () => {
     try {
+      setLoading(true);
       setError(null);
       const data = await api.getNotes(sessionId);
       setNotes(data.notes || []);
     } catch (err) {
       console.error("Failed to fetch notes", err);
       setError("Failed to load notes");
+    } finally {
+      setLoading(false);
     }
   }, [sessionId]);
 
@@ -234,12 +238,18 @@ const NotesPanel = React.memo(({ sessionId }) => {
         </div>
       )}
       <div className="notes-list card">
-        {notes.map((note, i) => (
-          <div key={i} className="note-item">
-            <div className="note-content">{note.content}</div>
-          </div>
-        ))}
-        {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
+        {loading ? (
+          <SkeletonLoader variant="list" count={3} />
+        ) : (
+          <>
+            {notes.map((note, i) => (
+              <div key={i} className="note-item">
+                <div className="note-content">{note.content}</div>
+              </div>
+            ))}
+            {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
+          </>
+        )}
       </div>
       <div className="note-input">
         <textarea
@@ -264,14 +274,18 @@ const NotesPanel = React.memo(({ sessionId }) => {
 const HistoryPanel = React.memo(({ sessionId }) => {
   const [history, setHistory] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchHistory = async () => {
       try {
+        setLoading(true);
         const data = await api.getSessionHistory(sessionId, expanded ? 500 : 50);
         setHistory(data.history || '');
       } catch (err) {
         console.error("Failed to fetch history", err);
+      } finally {
+        setLoading(false);
       }
     };
     const timer = setTimeout(() => {
@@ -294,7 +308,11 @@ const HistoryPanel = React.memo(({ sessionId }) => {
         </button>
       </div>
       <div className="history-content card">
-        <pre>{history || 'No history available'}</pre>
+        {loading ? (
+          <SkeletonLoader variant="text" count={5} height="0.8rem" />
+        ) : (
+          <pre>{history || 'No history available'}</pre>
+        )}
       </div>
       <style jsx>{`
         .history-content { padding: 12px; max-height: ${expanded ? '800px' : '200px'}; overflow-y: auto; background: #080808; border: 1px solid #1a1a1a; }
