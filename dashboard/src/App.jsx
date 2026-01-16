@@ -11,6 +11,26 @@ import SettingsPage from './components/SettingsPage';
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
+  const cancelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (isOpen) {
+      // Focus cancel button on mount for safety
+      setTimeout(() => cancelRef.current?.focus(), 50);
+
+      const handleEscape = (e) => {
+        if (e.key === 'Escape') onCloseRef.current();
+      };
+      document.addEventListener('keydown', handleEscape);
+      return () => document.removeEventListener('keydown', handleEscape);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -21,17 +41,26 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stop-dialog-title"
+        aria-describedby="stop-dialog-desc"
       >
         <div className="dialog-header">
           <AlertTriangle size={24} className="text-warning" />
-          <h3>Stop Session?</h3>
+          <h3 id="stop-dialog-title">Stop Session?</h3>
         </div>
-        <p className="dialog-message">
+        <p id="stop-dialog-desc" className="dialog-message">
           Are you sure you want to stop session <strong>{sessionId}</strong>?
           This will terminate all running instances and cannot be undone.
         </p>
         <div className="dialog-actions">
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button
+            ref={cancelRef}
+            className="btn btn-secondary"
+            onClick={onClose}
+            aria-label="Cancel stop session"
+          >
             Cancel
           </button>
           <button className="btn btn-danger" onClick={onConfirm}>
