@@ -657,7 +657,6 @@ class SupervisorTools:
                         self.orchestrator.submission_made = True
                     result = await self.submission_handler.submit(arguments)
                     return result.message
-                return f"Unknown tool: {tool_name}"
             else:
                 return f"Unknown tool: {tool_name}"
         except Exception as e:
@@ -888,7 +887,7 @@ class SupervisorTools:
 
     def _find_todo_recursive(
         self, todos: List[Dict[str, Any]], item_id: str
-    ) -> Tuple[Dict[str, Any] | None, List[Dict[str, Any]] | None]:
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Find a todo item recursively and return (item, parent_list)."""
         for todo in todos:
             if todo["id"] == item_id:
@@ -1134,8 +1133,6 @@ class SupervisorTools:
                     return f"✅ Completed todo item '{todo_item['description']}'"
 
                 elif action == "remove":
-                    if parent_list is None:
-                        return "❌ Todo item not found in parent list"
                     try:
                         parent_list.remove(todo_item)
                     except ValueError:
@@ -1143,7 +1140,8 @@ class SupervisorTools:
                     await self._save_todo_list(todos)
                     return f"✅ Removed todo item '{todo_item['description']}'"
 
-            return f"❌ Unknown action: {action}"
+            else:
+                return f"❌ Unknown action: {action}"
 
         except Exception as e:
             return f"❌ Error managing todo list: {e}"
@@ -1376,7 +1374,7 @@ class SupervisorTools:
 
     async def _run_nuclei_scan(self, args: Dict[str, Any]) -> str:
         """Run a nuclei scan and return structured findings."""
-        nuclei_config: Dict[str, Any] = {}
+        nuclei_config = {}
         if self.orchestrator and isinstance(self.orchestrator.config, dict):
             nuclei_config = self.orchestrator.config.get("nuclei") or {}
 
