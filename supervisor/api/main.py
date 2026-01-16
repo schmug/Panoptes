@@ -249,6 +249,7 @@ async def delete_session(session_id: str):
 async def get_session_logs(
     session_id: str,
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
+    offset: int = Query(default=0, ge=0, description="Number of lines to skip from the beginning"),
 ):
     """Get supervisor logs for a session."""
     orchestrator = registry.get_session(session_id)
@@ -264,6 +265,9 @@ async def get_session_logs(
 
     with open(log_file, "r") as f:
         lines = f.readlines()
+        # Apply offset first, then tail
+        if offset > 0:
+            lines = lines[offset:]
         return {"logs": "".join(lines[-tail:])}
 
 
