@@ -6,7 +6,7 @@ import FindingsTab from './findings';
 import LogPanel from './LogPanel';
 import AggregatedFindingsPanel from './AggregatedFindingsPanel';
 
-const TodoItem = ({ item, sessionId, onUpdate }) => {
+const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
   const [expanded, setExpanded] = useState(true);
   const hasSubtasks = item.subtasks && item.subtasks.length > 0;
 
@@ -31,11 +31,11 @@ const TodoItem = ({ item, sessionId, onUpdate }) => {
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         ) : <div className="spacer" />}
-        
+
         <button className={`status-icon ${item.status}`} onClick={toggleStatus}>
           {item.status === 'completed' ? <CheckCircle2 size={16} /> : <div className="circle" />}
         </button>
-        
+
         <div className="todo-text">
           <span className="description">{item.description}</span>
           {item.priority === 'high' && <span className="priority high">High</span>}
@@ -63,7 +63,7 @@ const TodoItem = ({ item, sessionId, onUpdate }) => {
       `}</style>
     </div>
   );
-};
+});
 
 const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   const [followup, setFollowup] = useState('');
