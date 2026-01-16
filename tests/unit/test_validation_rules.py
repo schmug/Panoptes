@@ -107,10 +107,18 @@ class TestValidationRule:
 
         assert converted_data["vuln_type"] == "test_type"
         assert converted_data["required_evidence"] == original_data["required_evidence"]
-        assert converted_data["forbidden_patterns"] == original_data["forbidden_patterns"]
+        assert (
+            converted_data["forbidden_patterns"] == original_data["forbidden_patterns"]
+        )
         assert converted_data["minimum_severity"] == original_data["minimum_severity"]
-        assert converted_data["require_reproduction"] == original_data["require_reproduction"]
-        assert converted_data["auto_reject_conditions"] == original_data["auto_reject_conditions"]
+        assert (
+            converted_data["require_reproduction"]
+            == original_data["require_reproduction"]
+        )
+        assert (
+            converted_data["auto_reject_conditions"]
+            == original_data["auto_reject_conditions"]
+        )
         assert converted_data["custom_checks"] == original_data["custom_checks"]
 
 
@@ -465,7 +473,9 @@ class TestValidationRulesEngineSave:
         assert loaded_rule.forbidden_patterns == original_rule.forbidden_patterns
         assert loaded_rule.minimum_severity == original_rule.minimum_severity
         assert loaded_rule.require_reproduction == original_rule.require_reproduction
-        assert loaded_rule.auto_reject_conditions == original_rule.auto_reject_conditions
+        assert (
+            loaded_rule.auto_reject_conditions == original_rule.auto_reject_conditions
+        )
         assert loaded_rule.custom_checks == original_rule.custom_checks
 
     def test_save_rule_creates_directory(self, tmp_path):

@@ -22,7 +22,9 @@ from supervisor.triage.false_positive_tracker import FalsePositiveTracker
 class TestTriageWorkflowIntegration:
     """Integration tests for complete triage workflow."""
 
-    @pytest.mark.skip(reason="Complex workflow test requiring extensive mocking - better suited for E2E testing")
+    @pytest.mark.skip(
+        reason="Complex workflow test requiring extensive mocking - better suited for E2E testing"
+    )
     @pytest.mark.asyncio
     @patch("supervisor.triage.triage_manager.create_llm_client")
     @patch("supervisor.triage.triage_manager.InstanceManager")
@@ -32,6 +34,7 @@ class TestTriageWorkflowIntegration:
     ):
         """Test complete triage workflow from submission to Phase 3 completion."""
         from supervisor.triage.triage_manager import TriageManager
+
         # Setup test vulnerability
         vulnerability_data = {
             "title": "SQL Injection in Login Form",
@@ -45,7 +48,10 @@ class TestTriageWorkflowIntegration:
 
         # Mock OpenAI client and responses for all three phases
         mock_client = MagicMock()
-        mock_create_llm.return_value = (mock_client, False)  # Returns (client, use_openrouter)
+        mock_create_llm.return_value = (
+            mock_client,
+            False,
+        )  # Returns (client, use_openrouter)
 
         # Phase 1: Initial Review - ACCEPT
         phase1_response = MagicMock()
@@ -157,7 +163,9 @@ class TestTriageWorkflowIntegration:
         await triager_info["instance"].run_triage()
 
         # Verify Phase 3 completion
-        assert triager_info["status"] == "running"  # Still running until _run_triager completes
+        assert (
+            triager_info["status"] == "running"
+        )  # Still running until _run_triager completes
 
         # Verify FP tracker recorded the completion
         fp_tracker = FalsePositiveTracker(tmp_path)
@@ -167,7 +175,9 @@ class TestTriageWorkflowIntegration:
         assert "total_triages" in stats
         assert "false_positive_rate" in stats
 
-    @pytest.mark.skip(reason="Complex workflow test requiring extensive mocking - better suited for E2E testing")
+    @pytest.mark.skip(
+        reason="Complex workflow test requiring extensive mocking - better suited for E2E testing"
+    )
     @pytest.mark.asyncio
     @patch("supervisor.triage.triage_manager.create_llm_client")
     @patch("supervisor.triage.triage_manager.InstanceManager")
@@ -177,6 +187,7 @@ class TestTriageWorkflowIntegration:
     ):
         """Test triage workflow with Phase 1 rejection (false positive)."""
         from supervisor.triage.triage_manager import TriageManager
+
         vulnerability_data = {
             "title": "Not a Real Vulnerability",
             "vuln_type": "unknown",
@@ -189,7 +200,10 @@ class TestTriageWorkflowIntegration:
 
         # Mock OpenAI client
         mock_client = MagicMock()
-        mock_create_llm.return_value = (mock_client, False)  # Returns (client, use_openrouter)
+        mock_create_llm.return_value = (
+            mock_client,
+            False,
+        )  # Returns (client, use_openrouter)
 
         # Phase 1: Initial Review - REJECT
         phase1_response = MagicMock()
@@ -236,7 +250,9 @@ class TestTriageWorkflowIntegration:
         assert "Not a valid vulnerability" in result["reason"]
         assert result["confidence_score"] == 0.75
 
-    @pytest.mark.skip(reason="Complex workflow test requiring extensive mocking - better suited for E2E testing")
+    @pytest.mark.skip(
+        reason="Complex workflow test requiring extensive mocking - better suited for E2E testing"
+    )
     @pytest.mark.asyncio
     @patch("supervisor.triage.triage_manager.create_llm_client")
     @patch("supervisor.triage.triage_manager.InstanceManager")
@@ -246,6 +262,7 @@ class TestTriageWorkflowIntegration:
     ):
         """Test triage workflow with Phase 2 non-reproduction."""
         from supervisor.triage.triage_manager import TriageManager
+
         vulnerability_data = {
             "title": "XSS in Contact Form",
             "vuln_type": "xss",
@@ -258,7 +275,10 @@ class TestTriageWorkflowIntegration:
 
         # Mock OpenAI client
         mock_client = MagicMock()
-        mock_create_llm.return_value = (mock_client, False)  # Returns (client, use_openrouter)
+        mock_create_llm.return_value = (
+            mock_client,
+            False,
+        )  # Returns (client, use_openrouter)
 
         # Phase 1: ACCEPT
         phase1_response = MagicMock()
@@ -521,7 +541,9 @@ class TestDeduplicationIntegration:
             "confidence_score": 0.90,
         }
 
-        await vuln_storage.log_vulnerability(first_vuln, session_id="test-session", triager_id="test-triager")
+        await vuln_storage.log_vulnerability(
+            first_vuln, session_id="test-session", triager_id="test-triager"
+        )
 
         # Check similarity of very similar vulnerability
         similar_vuln = {
@@ -640,9 +662,7 @@ class TestEndToEndTriageIntegration:
     """End-to-end integration tests for complete triage system."""
 
     @pytest.mark.asyncio
-    async def test_complete_triage_system_integration(
-        self, tmp_path
-    ):
+    async def test_complete_triage_system_integration(self, tmp_path):
         """
         Test complete integration of all triage components:
         - Validation rules
@@ -665,7 +685,9 @@ class TestEndToEndTriageIntegration:
             "cvss_score": 9.8,
             "confidence_score": 0.92,
         }
-        await vuln_storage.log_vulnerability(previous_vuln, session_id="test-session", triager_id="test-triager-prev")
+        await vuln_storage.log_vulnerability(
+            previous_vuln, session_id="test-session", triager_id="test-triager-prev"
+        )
 
         # Submit new vulnerability (similar to previous one)
         new_vuln = {

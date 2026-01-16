@@ -76,7 +76,9 @@ class TestGetMsfConfig:
 
         from supervisor.metasploit import get_msf_config
 
-        with pytest.raises(ValueError, match="MSF_RPC_PASSWORD environment variable is required"):
+        with pytest.raises(
+            ValueError, match="MSF_RPC_PASSWORD environment variable is required"
+        ):
             get_msf_config()
 
 
@@ -90,13 +92,19 @@ class TestGetMsfClient:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
         mock_client = MagicMock()
         mock_msfrpc_class = MagicMock(return_value=mock_client)
 
-        with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
-            with patch.dict("sys.modules", {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)}):
+        with patch(
+            "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+        ) as mock_to_thread:
+            with patch.dict(
+                "sys.modules",
+                {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)},
+            ):
                 mock_to_thread.return_value = mock_client
 
                 from supervisor.metasploit import get_msf_client
@@ -113,13 +121,19 @@ class TestGetMsfClient:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
         mock_client = MagicMock()
         mock_msfrpc_class = MagicMock(return_value=mock_client)
 
-        with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
-            with patch.dict("sys.modules", {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)}):
+        with patch(
+            "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+        ) as mock_to_thread:
+            with patch.dict(
+                "sys.modules",
+                {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)},
+            ):
                 mock_to_thread.return_value = mock_client
 
                 from supervisor.metasploit import get_msf_client
@@ -138,14 +152,20 @@ class TestGetMsfClient:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
         mock_client1 = MagicMock()
         mock_client2 = MagicMock()
         mock_msfrpc_class = MagicMock(side_effect=[mock_client1, mock_client2])
 
-        with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
-            with patch.dict("sys.modules", {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)}):
+        with patch(
+            "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+        ) as mock_to_thread:
+            with patch.dict(
+                "sys.modules",
+                {"pymetasploit3.msfrpc": MagicMock(MsfRpcClient=mock_msfrpc_class)},
+            ):
                 mock_to_thread.side_effect = [mock_client1, mock_client2]
 
                 from supervisor.metasploit import get_msf_client
@@ -163,9 +183,12 @@ class TestGetMsfClient:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
-        with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+        ) as mock_to_thread:
             mock_to_thread.side_effect = ImportError("No module named 'pymetasploit3'")
 
             from supervisor.metasploit import get_msf_client
@@ -180,9 +203,12 @@ class TestGetMsfClient:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
-        with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+        ) as mock_to_thread:
             mock_to_thread.side_effect = Exception("Connection refused")
 
             from supervisor.metasploit import get_msf_client
@@ -201,13 +227,18 @@ class TestCheckMsfConnection:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
         mock_client = MagicMock()
         mock_client.core.version = {"version": "6.3.0", "api": "1.0"}
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {"version": "6.3.0", "api": "1.0"}
 
@@ -227,6 +258,7 @@ class TestCheckMsfConnection:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
         from supervisor.metasploit import check_msf_connection
@@ -244,9 +276,12 @@ class TestCheckMsfConnection:
 
         # Reset singleton
         import supervisor.metasploit as msf_module
+
         msf_module._msf_client = None
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
             mock_get_client.side_effect = Exception("Connection refused")
 
             from supervisor.metasploit import check_msf_connection
@@ -267,10 +302,17 @@ class TestGetExploits:
         monkeypatch.setenv("MSF_RPC_PASSWORD", "test_password")
 
         mock_client = MagicMock()
-        mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue", "exploit/unix/webapp/php_eval"]
+        mock_exploits = [
+            "exploit/windows/smb/ms17_010_eternalblue",
+            "exploit/unix/webapp/php_eval",
+        ]
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = mock_exploits
 
@@ -297,7 +339,9 @@ class TestGetExploits:
         """Test exploit listing with connection error."""
         monkeypatch.setenv("MSF_RPC_PASSWORD", "test_password")
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
             mock_get_client.side_effect = Exception("Connection failed")
 
             from supervisor.metasploit import get_exploits
@@ -322,8 +366,12 @@ class TestExecuteExploit:
         mock_client.modules.use.return_value = mock_exploit
         mock_client.sessions.list = {"1": {"type": "meterpreter"}}
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": True,
@@ -353,8 +401,12 @@ class TestExecuteExploit:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": True,
@@ -372,7 +424,7 @@ class TestExecuteExploit:
                 result = await execute_exploit(
                     "exploit/test",
                     "192.168.1.1",
-                    payload="windows/meterpreter/reverse_tcp"
+                    payload="windows/meterpreter/reverse_tcp",
                 )
 
                 assert result["success"] is True
@@ -385,8 +437,12 @@ class TestExecuteExploit:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": True,
@@ -404,7 +460,7 @@ class TestExecuteExploit:
                 result = await execute_exploit(
                     "exploit/test",
                     "192.168.1.1",
-                    options={"LPORT": 4444, "LHOST": "192.168.1.100"}
+                    options={"LPORT": 4444, "LHOST": "192.168.1.100"},
                 )
 
                 assert result["success"] is True
@@ -446,8 +502,12 @@ class TestExecuteExploit:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": False,
@@ -478,8 +538,12 @@ class TestListSessions:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = [
                     {
@@ -514,8 +578,12 @@ class TestListSessions:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = []
 
@@ -541,7 +609,9 @@ class TestListSessions:
         """Test session listing with connection error."""
         monkeypatch.setenv("MSF_RPC_PASSWORD", "test_password")
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
             mock_get_client.side_effect = Exception("Connection failed")
 
             from supervisor.metasploit import list_sessions
@@ -561,8 +631,12 @@ class TestGetSession:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": True,
@@ -591,8 +665,12 @@ class TestGetSession:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": False,
@@ -625,7 +703,9 @@ class TestGetSession:
         """Test session retrieval with connection error."""
         monkeypatch.setenv("MSF_RPC_PASSWORD", "test_password")
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
             mock_get_client.side_effect = Exception("Connection failed")
 
             from supervisor.metasploit import get_session
@@ -647,8 +727,12 @@ class TestExecuteCommand:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": True,
@@ -697,8 +781,12 @@ class TestExecuteCommand:
 
         mock_client = MagicMock()
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
-            with patch("supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
+            with patch(
+                "supervisor.metasploit.asyncio.to_thread", new_callable=AsyncMock
+            ) as mock_to_thread:
                 mock_get_client.return_value = mock_client
                 mock_to_thread.return_value = {
                     "success": False,
@@ -721,7 +809,9 @@ class TestExecuteCommand:
         """Test command execution with connection error."""
         monkeypatch.setenv("MSF_RPC_PASSWORD", "test_password")
 
-        with patch("supervisor.metasploit.get_msf_client", new_callable=AsyncMock) as mock_get_client:
+        with patch(
+            "supervisor.metasploit.get_msf_client", new_callable=AsyncMock
+        ) as mock_get_client:
             mock_get_client.side_effect = Exception("Connection failed")
 
             from supervisor.metasploit import execute_command

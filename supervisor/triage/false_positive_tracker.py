@@ -128,7 +128,8 @@ class FalsePositiveTracker:
 
         # Increment total triages (only on first record for this triager)
         existing_entries = [
-            entry for entry in stats["triage_history"]
+            entry
+            for entry in stats["triage_history"]
             if entry.get("triager_id") == triager_id
         ]
 
@@ -139,7 +140,9 @@ class FalsePositiveTracker:
         if phase == 1 and outcome == "REJECT":
             stats["phase_1_rejections"] += 1
             stats["false_positive_count"] += 1
-            conf_str = f"{confidence_score:.2f}" if confidence_score is not None else "N/A"
+            conf_str = (
+                f"{confidence_score:.2f}" if confidence_score is not None else "N/A"
+            )
             logging.info(
                 f"📊 Phase 1 rejection recorded for {triager_id} "
                 f"(confidence: {conf_str})"
@@ -147,7 +150,9 @@ class FalsePositiveTracker:
         elif phase == 2 and outcome == "NOT_REPRODUCED":
             stats["phase_2_not_reproduced"] += 1
             stats["false_positive_count"] += 1
-            conf_str = f"{confidence_score:.2f}" if confidence_score is not None else "N/A"
+            conf_str = (
+                f"{confidence_score:.2f}" if confidence_score is not None else "N/A"
+            )
             logging.info(
                 f"📊 Phase 2 non-reproduction recorded for {triager_id} "
                 f"(confidence: {conf_str})"
@@ -155,8 +160,7 @@ class FalsePositiveTracker:
         elif phase == 3 and outcome == "COMPLETED":
             stats["phase_3_completions"] += 1
             logging.info(
-                f"📊 Phase 3 completion recorded for {triager_id} "
-                f"(valid finding)"
+                f"📊 Phase 3 completion recorded for {triager_id} (valid finding)"
             )
 
         # Calculate false positive rate
@@ -222,7 +226,7 @@ class FalsePositiveTracker:
         summary = f"""📊 Triage Performance Summary
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Total Triages:          {total}
-Valid Findings:         {p3_completions} ({p3_completions/total:.1%})
+Valid Findings:         {p3_completions} ({p3_completions / total:.1%})
 False Positives:        {fp_count} ({fp_rate:.1%})
   - Phase 1 Rejections: {p1_rejections}
   - Phase 2 Not Repro:  {p2_not_reproduced}
@@ -287,6 +291,8 @@ def get_session_fp_tracker(session_dir: Path) -> FalsePositiveTracker:
 
     if session_key not in _session_fp_trackers:
         _session_fp_trackers[session_key] = FalsePositiveTracker(session_dir)
-        logging.debug(f"📊 Created new FalsePositiveTracker for session: {session_dir.name}")
+        logging.debug(
+            f"📊 Created new FalsePositiveTracker for session: {session_dir.name}"
+        )
 
     return _session_fp_trackers[session_key]

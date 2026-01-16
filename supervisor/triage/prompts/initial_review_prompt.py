@@ -33,7 +33,9 @@ def get_initial_review_prompt(
         # Determine warning level
         warning = ""
         if is_similar:
-            warning = "⚠️ **HIGH SIMILARITY WARNING** - This report is likely a duplicate!\n\n"
+            warning = (
+                "⚠️ **HIGH SIMILARITY WARNING** - This report is likely a duplicate!\n\n"
+            )
         elif similarity_score >= 0.60:
             warning = "⚠️ **MODERATE SIMILARITY** - Check carefully for potential duplicate.\n\n"
 
@@ -94,18 +96,24 @@ Based on previous triage feedback, the following patterns have been identified a
 
             # Vulnerability types with high FP rates
             if fp_vuln_types:
-                feedback_section += "**Vulnerability Types with High False Positive Rates:**\n"
+                feedback_section += (
+                    "**Vulnerability Types with High False Positive Rates:**\n"
+                )
                 for i, vtype in enumerate(fp_vuln_types[:5], 1):  # Limit to top 5
                     type_name = vtype.get("vuln_type", "Unknown")
                     fp_rate = vtype.get("fp_rate", 0.0)
                     count = vtype.get("count", 0)
-                    feedback_section += f"{i}. **{type_name}**: {fp_rate:.1%} FP rate ({count} cases)\n"
+                    feedback_section += (
+                        f"{i}. **{type_name}**: {fp_rate:.1%} FP rate ({count} cases)\n"
+                    )
                 feedback_section += "\n"
 
             # Red flag keywords
             if rejection_keywords:
                 feedback_section += "**⚠️ Red Flag Keywords** (commonly appear in false positive reports):\n"
-                keywords_list = ", ".join([f'"{kw}"' for kw in rejection_keywords[:10]])  # Limit to top 10
+                keywords_list = ", ".join(
+                    [f'"{kw}"' for kw in rejection_keywords[:10]]
+                )  # Limit to top 10
                 feedback_section += f"{keywords_list}\n\n"
 
             feedback_section += "**Action**: If this report matches any of the above patterns, apply extra scrutiny during your review. Consider whether the evidence truly supports a valid vulnerability or if it's likely another instance of these common false positive patterns.\n\n"

@@ -133,11 +133,17 @@ class TriagerInstance:
 
             # Get validation rules for this vulnerability type
             vuln_type = self.vulnerability_data.get("vuln_type", "unknown")
-            validation_rules = self.triage_tools.get_validation_rules_for_prompt(vuln_type)
+            validation_rules = self.triage_tools.get_validation_rules_for_prompt(
+                vuln_type
+            )
 
             # Start Phase 1: Initial Review with previous vulnerabilities context, similarity results, and validation rules
             phase1_prompt = get_initial_review_prompt(
-                self.vulnerability_data, self.task_config, vulns_context, validation_rules, similarity_result
+                self.vulnerability_data,
+                self.task_config,
+                vulns_context,
+                validation_rules,
+                similarity_result,
             )
             self.conversation_history.append({"role": "user", "content": phase1_prompt})
 
@@ -179,7 +185,9 @@ class TriagerInstance:
                         "final_result": "REJECTED",
                         "phase": 1,
                         "reason": phase_results[1]["reasoning"],
-                        "confidence_score": phase_results[1].get("confidence_score", 0.0),
+                        "confidence_score": phase_results[1].get(
+                            "confidence_score", 0.0
+                        ),
                     }
                 else:
                     # Phase 1 approved - move to Phase 2
@@ -199,7 +207,9 @@ class TriagerInstance:
                         "final_result": "NOT_REPRODUCED",
                         "phase": 2,
                         "feedback": phase_results[2]["feedback"],
-                        "confidence_score": phase_results[2].get("confidence_score", 0.0),
+                        "confidence_score": phase_results[2].get(
+                            "confidence_score", 0.0
+                        ),
                     }
                 else:
                     # Phase 2 succeeded - move to Phase 3

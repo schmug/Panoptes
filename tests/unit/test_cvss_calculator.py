@@ -206,10 +206,10 @@ class TestCVSSCalculatorScoreCalculation:
             AC="L",  # Low complexity
             PR="N",  # No privileges
             UI="N",  # No interaction
-            S="U",   # Unchanged scope
-            C="H",   # High confidentiality impact
-            I="H",   # High integrity impact
-            A="H",   # High availability impact
+            S="U",  # Unchanged scope
+            C="H",  # High confidentiality impact
+            I="H",  # High integrity impact
+            A="H",  # High availability impact
         )
 
         assert result["valid"] is True
@@ -226,10 +226,10 @@ class TestCVSSCalculatorScoreCalculation:
             AC="L",  # Low complexity
             PR="L",  # Low privileges
             UI="N",  # No interaction
-            S="U",   # Unchanged scope
-            C="H",   # High confidentiality impact
-            I="H",   # High integrity impact
-            A="H",   # High availability impact
+            S="U",  # Unchanged scope
+            C="H",  # High confidentiality impact
+            I="H",  # High integrity impact
+            A="H",  # High availability impact
         )
 
         assert result["valid"] is True
@@ -246,10 +246,10 @@ class TestCVSSCalculatorScoreCalculation:
             AC="L",  # Low complexity
             PR="N",  # No privileges
             UI="N",  # No interaction
-            S="U",   # Unchanged scope
-            C="L",   # Low confidentiality impact
-            I="N",   # No integrity impact
-            A="N",   # No availability impact
+            S="U",  # Unchanged scope
+            C="L",  # Low confidentiality impact
+            I="N",  # No integrity impact
+            A="N",  # No availability impact
         )
 
         assert result["valid"] is True
@@ -266,10 +266,10 @@ class TestCVSSCalculatorScoreCalculation:
             AC="L",  # Low complexity
             PR="H",  # High privileges
             UI="R",  # Requires interaction
-            S="U",   # Unchanged scope
-            C="L",   # Low confidentiality impact
-            I="L",   # Low integrity impact
-            A="N",   # No availability impact
+            S="U",  # Unchanged scope
+            C="L",  # Low confidentiality impact
+            I="L",  # Low integrity impact
+            A="N",  # No availability impact
         )
 
         assert result["valid"] is True
@@ -286,10 +286,10 @@ class TestCVSSCalculatorScoreCalculation:
             AC="L",  # Low complexity
             PR="N",  # No privileges
             UI="N",  # No interaction
-            S="U",   # Unchanged scope
-            C="N",   # No confidentiality impact
-            I="N",   # No integrity impact
-            A="N",   # No availability impact
+            S="U",  # Unchanged scope
+            C="N",  # No confidentiality impact
+            I="N",  # No integrity impact
+            A="N",  # No availability impact
         )
 
         assert result["valid"] is True
@@ -633,10 +633,10 @@ class TestCVSSCalculatorEdgeCases:
             AC="H",  # High complexity
             PR="H",  # High privileges
             UI="R",  # Requires interaction
-            S="U",   # Unchanged scope
-            C="L",   # Low confidentiality
-            I="L",   # Low integrity
-            A="L",   # Low availability
+            S="U",  # Unchanged scope
+            C="L",  # Low confidentiality
+            I="L",  # Low integrity
+            A="L",  # Low availability
         )
 
         assert result["valid"] is True

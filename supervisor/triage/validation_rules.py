@@ -79,9 +79,7 @@ class ValidationRulesEngine:
         rule_files = list(self.rules_dir.glob("*.yaml"))
 
         if not rule_files:
-            logging.warning(
-                f"⚠️  No validation rule files found in {self.rules_dir}"
-            )
+            logging.warning(f"⚠️  No validation rule files found in {self.rules_dir}")
             self._create_fallback_rules()
             return
 
@@ -221,9 +219,7 @@ class ValidationRulesEngine:
             formatted += "\n"
 
         formatted += f"**Minimum Severity:** {rule.minimum_severity.upper()}\n"
-        formatted += (
-            f"**Reproduction Required:** {'Yes' if rule.require_reproduction else 'No'}\n\n"
-        )
+        formatted += f"**Reproduction Required:** {'Yes' if rule.require_reproduction else 'No'}\n\n"
 
         if rule.auto_reject_conditions:
             formatted += "**Auto-Reject Conditions:**\n"

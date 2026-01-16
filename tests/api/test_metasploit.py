@@ -78,7 +78,9 @@ class TestListExploits:
             mock_exploits = [f"exploit/test/module_{i}" for i in range(100)]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            response = api_client.get("/api/metasploit/exploits?page=2&limit=25", headers=AUTH_HEADERS)
+            response = api_client.get(
+                "/api/metasploit/exploits?page=2&limit=25", headers=AUTH_HEADERS
+            )
 
             assert response.status_code == 200
             data = response.json()
@@ -101,7 +103,9 @@ class TestListExploits:
             ]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            response = api_client.get("/api/metasploit/exploits?search=windows", headers=AUTH_HEADERS)
+            response = api_client.get(
+                "/api/metasploit/exploits?search=windows", headers=AUTH_HEADERS
+            )
 
             assert response.status_code == 200
             data = response.json()
@@ -115,7 +119,9 @@ class TestListExploits:
             mock_get_exploits.return_value = AsyncMock(return_value=[])()
 
             # Test page exceeds total pages
-            response = api_client.get("/api/metasploit/exploits?page=999", headers=AUTH_HEADERS)
+            response = api_client.get(
+                "/api/metasploit/exploits?page=999", headers=AUTH_HEADERS
+            )
             # Empty list should return empty results, not error
             assert response.status_code == 200
 
@@ -158,9 +164,10 @@ class TestExecuteExploit:
 
     def test_execute_exploit_success(self, api_client):
         """Test executing an exploit successfully."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -233,9 +240,10 @@ class TestExecuteExploit:
 
     def test_execute_exploit_failure(self, api_client):
         """Test handling of exploit execution failure."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -255,9 +263,10 @@ class TestExecuteExploit:
 
     def test_execute_exploit_with_payload(self, api_client):
         """Test executing exploit with custom payload."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/multi/handler"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -474,15 +483,18 @@ class TestMetasploitIntegration:
 
     def test_exploit_to_session_workflow(self, api_client):
         """Test complete workflow: list exploits -> execute -> check sessions."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute, \
-             patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+            patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions,
+        ):
             # Step 1: List exploits
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
-            exploits_response = api_client.get("/api/metasploit/exploits", headers=AUTH_HEADERS)
+            exploits_response = api_client.get(
+                "/api/metasploit/exploits", headers=AUTH_HEADERS
+            )
             assert exploits_response.status_code == 200
 
             # Step 2: Execute exploit
@@ -509,20 +521,25 @@ class TestMetasploitIntegration:
             ]
             mock_list_sessions.return_value = AsyncMock(return_value=mock_sessions)()
 
-            sessions_response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
+            sessions_response = api_client.get(
+                "/api/metasploit/sessions", headers=AUTH_HEADERS
+            )
             assert sessions_response.status_code == 200
             assert sessions_response.json()["count"] == 1
 
     def test_session_command_execution_workflow(self, api_client):
         """Test workflow: check sessions -> execute command."""
-        with patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions, \
-             patch("supervisor.api.main.msf_execute_command") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_list_sessions") as mock_list_sessions,
+            patch("supervisor.api.main.msf_execute_command") as mock_execute,
+        ):
             # Step 1: List sessions
             mock_sessions = [{"session_id": "1", "type": "meterpreter"}]
             mock_list_sessions.return_value = AsyncMock(return_value=mock_sessions)()
 
-            sessions_response = api_client.get("/api/metasploit/sessions", headers=AUTH_HEADERS)
+            sessions_response = api_client.get(
+                "/api/metasploit/sessions", headers=AUTH_HEADERS
+            )
             assert sessions_response.status_code == 200
             session_id = sessions_response.json()["sessions"][0]["session_id"]
 
@@ -660,7 +677,7 @@ class TestInputValidation:
             "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
             json={
                 "options": {"RHOST": "192.168.1.100"},
-                "payload": "invalid_payload_without_slashes"
+                "payload": "invalid_payload_without_slashes",
             },
             headers=AUTH_HEADERS,
         )
@@ -672,9 +689,10 @@ class TestInputValidation:
 
     def test_execute_exploit_valid_payload_format(self, api_client):
         """Test that valid payload format is accepted."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -685,7 +703,7 @@ class TestInputValidation:
                 "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
                 json={
                     "options": {"RHOST": "192.168.1.100"},
-                    "payload": "windows/meterpreter/reverse_tcp"
+                    "payload": "windows/meterpreter/reverse_tcp",
                 },
                 headers=AUTH_HEADERS,
             )
@@ -696,10 +714,7 @@ class TestInputValidation:
         """Test that empty payload string is rejected."""
         response = api_client.post(
             "/api/metasploit/exploits/exploit/windows/smb/ms17_010_eternalblue/execute",
-            json={
-                "options": {"RHOST": "192.168.1.100"},
-                "payload": ""
-            },
+            json={"options": {"RHOST": "192.168.1.100"}, "payload": ""},
             headers=AUTH_HEADERS,
         )
 
@@ -712,9 +727,10 @@ class TestRateLimiting:
 
     def test_rate_limit_allows_up_to_10_requests(self, api_client):
         """Test that up to 10 exploit executions per minute are allowed."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -728,13 +744,16 @@ class TestRateLimiting:
                     json={"options": {"RHOST": "192.168.1.100"}},
                     headers=AUTH_HEADERS,
                 )
-                assert response.status_code == 200, f"Request {i+1} failed with {response.status_code}"
+                assert response.status_code == 200, (
+                    f"Request {i + 1} failed with {response.status_code}"
+                )
 
     def test_rate_limit_blocks_11th_request(self, api_client):
         """Test that the 11th exploit execution within a minute is blocked."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -761,9 +780,10 @@ class TestRateLimiting:
 
     def test_rate_limit_includes_retry_after_header(self, api_client):
         """Test that rate limit response includes Retry-After header."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 
@@ -792,9 +812,10 @@ class TestRateLimiting:
 
     def test_rate_limit_per_token(self, api_client):
         """Test that rate limiting is per-token (different tokens have separate limits)."""
-        with patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits, \
-             patch("supervisor.api.main.msf_execute_exploit") as mock_execute:
-
+        with (
+            patch("supervisor.api.main.msf_get_exploits") as mock_get_exploits,
+            patch("supervisor.api.main.msf_execute_exploit") as mock_execute,
+        ):
             mock_exploits = ["exploit/windows/smb/ms17_010_eternalblue"]
             mock_get_exploits.return_value = AsyncMock(return_value=mock_exploits)()
 

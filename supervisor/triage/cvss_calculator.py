@@ -34,7 +34,7 @@ CVSS_METRICS = {
     },
     "S": {  # Scope
         "U": False,  # Unchanged
-        "C": True,   # Changed
+        "C": True,  # Changed
     },
     "C": {  # Confidentiality Impact
         "H": 0.56,  # High
@@ -62,10 +62,10 @@ class CVSSMetrics:
     AC: str  # Attack Complexity: L, H
     PR: str  # Privileges Required: N, L, H
     UI: str  # User Interaction: N, R
-    S: str   # Scope: U, C
-    C: str   # Confidentiality Impact: N, L, H
-    I: str   # Integrity Impact: N, L, H  # noqa: E741
-    A: str   # Availability Impact: N, L, H
+    S: str  # Scope: U, C
+    C: str  # Confidentiality Impact: N, L, H
+    I: str  # Integrity Impact: N, L, H  # noqa: E741
+    A: str  # Availability Impact: N, L, H
 
     def validate(self) -> tuple[bool, Optional[str]]:
         """Validate metric values."""

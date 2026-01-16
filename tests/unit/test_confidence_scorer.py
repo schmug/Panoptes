@@ -178,8 +178,8 @@ class TestConfidenceFactors:
         """Test that integer values are accepted (treated as floats)."""
         factors = ConfidenceFactors(
             reproduction_success=1,  # Integer
-            evidence_quality=0,     # Integer
-            llm_certainty=1,        # Integer
+            evidence_quality=0,  # Integer
+            llm_certainty=1,  # Integer
             historical_accuracy=0,  # Integer
         )
         is_valid, error = factors.validate()
@@ -238,9 +238,9 @@ class TestConfidenceScorerScoreCalculation:
         scorer = ConfidenceScorer()
         result = scorer.calculate(
             reproduction_success=1.0,  # Fully reproduced
-            evidence_quality=0.9,      # Strong evidence
-            llm_certainty=0.8,         # High certainty
-            historical_accuracy=0.5,   # Novel pattern
+            evidence_quality=0.9,  # Strong evidence
+            llm_certainty=0.8,  # High certainty
+            historical_accuracy=0.5,  # Novel pattern
         )
 
         assert result["valid"] is True
@@ -252,9 +252,9 @@ class TestConfidenceScorerScoreCalculation:
         scorer = ConfidenceScorer()
         result = scorer.calculate(
             reproduction_success=0.5,  # Partial success
-            evidence_quality=0.5,      # Moderate evidence
-            llm_certainty=0.5,         # Moderate certainty
-            historical_accuracy=0.5,   # Similar pattern
+            evidence_quality=0.5,  # Moderate evidence
+            llm_certainty=0.5,  # Moderate certainty
+            historical_accuracy=0.5,  # Similar pattern
         )
 
         assert result["valid"] is True
@@ -266,9 +266,9 @@ class TestConfidenceScorerScoreCalculation:
         scorer = ConfidenceScorer()
         result = scorer.calculate(
             reproduction_success=0.0,  # Failed to reproduce
-            evidence_quality=0.3,      # Weak evidence
-            llm_certainty=0.4,         # Low certainty
-            historical_accuracy=0.2,   # Unknown pattern
+            evidence_quality=0.3,  # Weak evidence
+            llm_certainty=0.4,  # Low certainty
+            historical_accuracy=0.2,  # Unknown pattern
         )
 
         assert result["valid"] is True
@@ -311,10 +311,19 @@ class TestConfidenceScorerScoreCalculation:
         )
 
         breakdown = result["breakdown"]
-        assert breakdown["reproduction_success"] == 1.0 * CONFIDENCE_WEIGHTS["reproduction_success"]
-        assert breakdown["evidence_quality"] == 1.0 * CONFIDENCE_WEIGHTS["evidence_quality"]
+        assert (
+            breakdown["reproduction_success"]
+            == 1.0 * CONFIDENCE_WEIGHTS["reproduction_success"]
+        )
+        assert (
+            breakdown["evidence_quality"]
+            == 1.0 * CONFIDENCE_WEIGHTS["evidence_quality"]
+        )
         assert breakdown["llm_certainty"] == 0.5 * CONFIDENCE_WEIGHTS["llm_certainty"]
-        assert breakdown["historical_accuracy"] == 0.0 * CONFIDENCE_WEIGHTS["historical_accuracy"]
+        assert (
+            breakdown["historical_accuracy"]
+            == 0.0 * CONFIDENCE_WEIGHTS["historical_accuracy"]
+        )
 
         # Sum of breakdown should equal total score
         assert sum(breakdown.values()) == result["score"]
@@ -419,7 +428,7 @@ class TestConfidenceScorerInvalidInput:
         scorer = ConfidenceScorer()
         result = scorer.calculate(
             reproduction_success=1.5,  # Invalid
-            evidence_quality=2.0,      # Also invalid
+            evidence_quality=2.0,  # Also invalid
             llm_certainty=0.5,
             historical_accuracy=0.5,
         )
@@ -701,8 +710,8 @@ class TestConfidenceScorerEdgeCases:
         scorer = ConfidenceScorer()
         result = scorer.calculate(
             reproduction_success=1,  # Integer
-            evidence_quality=0,     # Integer
-            llm_certainty=1,        # Integer
+            evidence_quality=0,  # Integer
+            llm_certainty=1,  # Integer
             historical_accuracy=0,  # Integer
         )
         assert result["valid"] is True
@@ -713,10 +722,10 @@ class TestConfidenceScorerEdgeCases:
         """Test with mixed integer and float values."""
         scorer = ConfidenceScorer()
         result = scorer.calculate(
-            reproduction_success=1,     # Integer
-            evidence_quality=0.5,       # Float
-            llm_certainty=1,            # Integer
-            historical_accuracy=0.25,   # Float
+            reproduction_success=1,  # Integer
+            evidence_quality=0.5,  # Float
+            llm_certainty=1,  # Integer
+            historical_accuracy=0.25,  # Float
         )
         assert result["valid"] is True
         expected = (1 * 0.40) + (0.5 * 0.25) + (1 * 0.20) + (0.25 * 0.15)

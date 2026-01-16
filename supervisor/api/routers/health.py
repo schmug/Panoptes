@@ -12,7 +12,11 @@ async def health_check():
 
     Returns service health status and Phoenix tracing configuration.
     """
-    from ...tracing import get_collector_endpoint, is_tracing_enabled, is_tracing_initialized
+    from ...tracing import (
+        get_collector_endpoint,
+        is_tracing_enabled,
+        is_tracing_initialized,
+    )
 
     return {
         "status": "healthy",

@@ -17,9 +17,9 @@ from dataclasses import dataclass
 # Confidence factor weights (sum to 1.0)
 CONFIDENCE_WEIGHTS = {
     "reproduction_success": 0.40,  # Did the exploit work? (most important)
-    "evidence_quality": 0.25,      # How strong is the evidence?
-    "llm_certainty": 0.20,         # How confident was the LLM?
-    "historical_accuracy": 0.15,   # Matches known patterns?
+    "evidence_quality": 0.25,  # How strong is the evidence?
+    "llm_certainty": 0.20,  # How confident was the LLM?
+    "historical_accuracy": 0.15,  # Matches known patterns?
 }
 
 
@@ -28,9 +28,11 @@ class ConfidenceFactors:
     """Individual confidence factors (each 0.0-1.0)."""
 
     reproduction_success: float  # 0.0 = failed, 0.5 = partial, 1.0 = full success
-    evidence_quality: float      # 0.0 = none, 0.5 = logs only, 1.0 = logs + screenshots + payload
-    llm_certainty: float         # 0.0 = uncertain, 0.5 = moderate, 1.0 = certain
-    historical_accuracy: float   # 0.0 = novel/unknown, 0.5 = similar, 1.0 = exact match
+    evidence_quality: (
+        float  # 0.0 = none, 0.5 = logs only, 1.0 = logs + screenshots + payload
+    )
+    llm_certainty: float  # 0.0 = uncertain, 0.5 = moderate, 1.0 = certain
+    historical_accuracy: float  # 0.0 = novel/unknown, 0.5 = similar, 1.0 = exact match
 
     def validate(self) -> tuple[bool, Optional[str]]:
         """Validate that all factors are in valid range [0.0, 1.0]."""
@@ -43,7 +45,10 @@ class ConfidenceFactors:
 
         for name, value in factors.items():
             if not isinstance(value, (int, float)):
-                return False, f"Invalid type for {name}: {type(value).__name__} (expected float)"
+                return (
+                    False,
+                    f"Invalid type for {name}: {type(value).__name__} (expected float)",
+                )
             if not 0.0 <= value <= 1.0:
                 return False, f"Invalid {name}: {value} (must be 0.0-1.0)"
 
@@ -143,10 +148,14 @@ class ConfidenceScorer:
     def _calculate_breakdown(self, factors: ConfidenceFactors) -> Dict[str, float]:
         """Calculate individual weighted contributions."""
         return {
-            "reproduction_success": factors.reproduction_success * CONFIDENCE_WEIGHTS["reproduction_success"],
-            "evidence_quality": factors.evidence_quality * CONFIDENCE_WEIGHTS["evidence_quality"],
-            "llm_certainty": factors.llm_certainty * CONFIDENCE_WEIGHTS["llm_certainty"],
-            "historical_accuracy": factors.historical_accuracy * CONFIDENCE_WEIGHTS["historical_accuracy"],
+            "reproduction_success": factors.reproduction_success
+            * CONFIDENCE_WEIGHTS["reproduction_success"],
+            "evidence_quality": factors.evidence_quality
+            * CONFIDENCE_WEIGHTS["evidence_quality"],
+            "llm_certainty": factors.llm_certainty
+            * CONFIDENCE_WEIGHTS["llm_certainty"],
+            "historical_accuracy": factors.historical_accuracy
+            * CONFIDENCE_WEIGHTS["historical_accuracy"],
         }
 
     def _score_to_rating(self, score: float) -> str:
@@ -223,7 +232,7 @@ def estimate_confidence(
     result = scorer.calculate(
         reproduction_success=1.0 if reproduced else 0.0,
         evidence_quality=1.0 if has_evidence else 0.3,  # Some basic evidence assumed
-        llm_certainty=1.0 if llm_certain else 0.5,      # Moderate certainty default
+        llm_certainty=1.0 if llm_certain else 0.5,  # Moderate certainty default
         historical_accuracy=1.0 if known_pattern else 0.5,  # Novel patterns still valid
     )
     return result["score"]

@@ -32,13 +32,15 @@ class SessionCreate(BaseModel):
     duration: int = Field(default=60, description="Session duration in minutes")
     model: Optional[str] = Field(default=None, description="Supervisor model override")
     supervisor_provider: Optional[str] = Field(
-        default=None, description="Supervisor provider (litellm, openai, openrouter, ollama)"
+        default=None,
+        description="Supervisor provider (litellm, openai, openrouter, ollama)",
     )
     subagent_model: Optional[str] = Field(
         default=None, description="Subagent model override"
     )
     subagent_provider: Optional[str] = Field(
-        default=None, description="Subagent provider (litellm, openai, openrouter, ollama)"
+        default=None,
+        description="Subagent provider (litellm, openai, openrouter, ollama)",
     )
     skip_todos: bool = Field(default=False, description="Skip initial TODO generation")
     benchmark_mode: bool = Field(default=False, description="Enable benchmark mode")
@@ -93,7 +95,9 @@ class TodoUpdate(BaseModel):
         ..., description="Action to perform: add, update, remove, complete, add_subtask"
     )
     item_id: Optional[str] = Field(default=None, description="TODO item ID")
-    parent_id: Optional[str] = Field(default=None, description="Parent TODO ID for subtasks")
+    parent_id: Optional[str] = Field(
+        default=None, description="Parent TODO ID for subtasks"
+    )
     description: Optional[str] = Field(default=None, description="TODO description")
     priority: Optional[str] = Field(default="medium", description="Priority level")
     notes: Optional[str] = Field(default="", description="Additional notes")
@@ -139,7 +143,9 @@ class OllamaStatus(BaseModel):
     models: List[OllamaModel] = Field(
         default_factory=list, description="Available Ollama models"
     )
-    error: Optional[str] = Field(default=None, description="Error message if unavailable")
+    error: Optional[str] = Field(
+        default=None, description="Error message if unavailable"
+    )
 
 
 # --- Settings ---
@@ -164,7 +170,9 @@ class SettingsUpdate(BaseModel):
 class TestKeyRequest(BaseModel):
     """Request to test an API key."""
 
-    provider: str = Field(..., description="Provider name (openai, openrouter, anthropic)")
+    provider: str = Field(
+        ..., description="Provider name (openai, openrouter, anthropic)"
+    )
     api_key: str = Field(..., description="API key to test")
 
 
