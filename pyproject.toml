@@ -51,6 +51,8 @@ dev-dependencies = [
     "pytest-mock>=3.10.0",
     "ruff>=0.14.10",
     "types-aiofiles>=25.1.0.20251011",
+    "types-PyYAML>=6.0.12.20240808",
+    "types-pytz>=2025.2.0.20250809",
 ]
 
 [tool.pytest.ini_options]
