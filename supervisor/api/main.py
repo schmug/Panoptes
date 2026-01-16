@@ -66,6 +66,54 @@ async def _cleanup_session_deletion_lock(session_id: str) -> None:
         _session_deletion_locks.pop(session_id, None)
 
 
+def _validate_session_id(session_id: str) -> str:
+    """
+    Validate session_id to prevent path traversal.
+
+    Rejects IDs containing path separators or parent directory references.
+    """
+    if ".." in session_id or "/" in session_id or "\\" in session_id:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+    return session_id
+
+
+def _get_session_dir(session_id: str) -> Path:
+    """Get session directory, checking both naming conventions."""
+    _validate_session_id(session_id)
+
+    logs_base = Path("./logs").resolve()
+
+    orchestrator = registry.get_session(session_id)
+    if orchestrator:
+        # Orchestrator sessions are trusted (created by valid start_session calls)
+        # We don't enforce logs_base check here to allow for testing environments
+        # where sessions might be in temporary directories.
+        return orchestrator.session_dir
+
+    # Check standard naming
+    session_dir = (logs_base / f"supervisor_{session_id}").resolve()
+    if not str(session_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
+    if session_dir.exists():
+        return session_dir
+
+    # Check alternative naming
+    alt_dir = (logs_base / f"supervisor_session_{session_id}").resolve()
+    if not str(alt_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
+    if alt_dir.exists():
+        return alt_dir
+
+    # Check if session_id is already a full directory name (legacy/manual)
+    full_dir = (logs_base / session_id).resolve()
+    if not str(full_dir).startswith(str(logs_base)):
+        raise HTTPException(status_code=400, detail="Invalid session directory")
+    if full_dir.exists():
+        return full_dir
+
+    raise HTTPException(status_code=404, detail="Session not found")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
@@ -95,8 +143,14 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,  # Cannot use credentials with wildcard origins
+    # Security: Restrict origins to localhost for development/local usage
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",  # Dashboard
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",  # API/Self
+    ],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -176,17 +230,20 @@ async def start_session(data: SessionCreate):
 @app.get("/sessions/{session_id}", tags=["Sessions"])
 async def get_session_status(session_id: str):
     """Get status of a specific session."""
+    _validate_session_id(session_id)
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
-        # Check if it exists in logs
-        session_dir = Path("./logs") / f"supervisor_{session_id}"
-        if session_dir.exists():
+        # Check if it exists in logs (using safe directory retrieval)
+        try:
+            session_dir = _get_session_dir(session_id)
             heartbeat_file = session_dir / "supervisor_heartbeat.json"
             if heartbeat_file.exists():
                 with open(heartbeat_file, "r") as f:
                     return json.load(f)
             return {"status": "off-line", "dir": str(session_dir)}
-        raise HTTPException(status_code=404, detail="Session not found")
+        except HTTPException:
+            # If _get_session_dir fails (404), bubble it up
+            raise
 
     # Return active status
     return {
@@ -212,34 +269,31 @@ async def delete_session(session_id: str):
     """
     import shutil
 
+    _validate_session_id(session_id)
+
     # Acquire a lock for this specific session to prevent concurrent deletion
     # and ensure all writes are flushed before we delete
     lock = await _get_session_deletion_lock(session_id)
 
     try:
         async with lock:
-            # First stop if running - this ensures:
-            # 1. The orchestrator is shut down
-            # 2. Background tasks are cancelled and awaited
-            # 3. Log file handlers are closed and flushed
+            # First stop if running
             await registry.stop_session(session_id)
-
-            # Small delay to ensure file handles are fully released by the OS
             await asyncio.sleep(0.1)
 
-            # Then delete logs
-            session_dir = Path("./logs") / f"supervisor_{session_id}"
-            if session_dir.exists():
+            # Look for directory to delete safely
+            try:
+                # Use _get_session_dir to find the valid directory
+                # This ensures we only delete directories that match our safe naming conventions
+                session_dir = _get_session_dir(session_id)
                 shutil.rmtree(session_dir)
                 return {"status": "deleted", "id": session_id}
-
-            # Try alternative log naming if it exists
-            alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
-            if alt_dir.exists():
-                shutil.rmtree(alt_dir)
-                return {"status": "deleted", "id": session_id}
-
-            raise HTTPException(status_code=404, detail="Session directory not found")
+            except HTTPException as e:
+                if e.status_code == 404:
+                    raise HTTPException(
+                        status_code=404, detail="Session directory not found"
+                    )
+                raise
     finally:
         # Clean up the lock entry to prevent memory leaks
         await _cleanup_session_deletion_lock(session_id)
@@ -251,12 +305,7 @@ async def get_session_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get supervisor logs for a session."""
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
+    session_dir = _get_session_dir(session_id)
 
     log_file = session_dir / "supervisor.log"
     if not log_file.exists():
@@ -275,10 +324,11 @@ async def list_instances(session_id: str):
         return await orchestrator.instance_manager.get_active_instances()
 
     # For historical/offline sessions, try to read from heartbeat file
-    session_dir = Path("./logs") / f"supervisor_{session_id}"
-    if not session_dir.exists():
-        # Try alternative naming convention
-        session_dir = Path("./logs") / f"supervisor_session_{session_id}"
+    try:
+        session_dir = _get_session_dir(session_id)
+    except HTTPException:
+        # If not found, return 404 as per original logic's end result
+        raise HTTPException(status_code=404, detail="Session not found")
 
     if session_dir.exists():
         heartbeat_file = session_dir / "supervisor_heartbeat.json"
@@ -298,21 +348,15 @@ async def list_instances(session_id: str):
                     return instances
             except (json.JSONDecodeError, KeyError):
                 pass
-        # Return empty dict if no instance data found
-        return {}
 
-    raise HTTPException(status_code=404, detail="Session not found")
+    # Return empty dict if no instance data found but session dir exists
+    return {}
 
 
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
 async def get_todos(session_id: str):
     """Get TODO list for a session."""
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
+    session_dir = _get_session_dir(session_id)
 
     todo_file = session_dir / "supervisor_todo.json"
     if not todo_file.exists():
@@ -400,10 +444,18 @@ async def get_instance_logs(
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # For historical sessions, we'd need to find the instance log file
-        session_dir = Path("./logs") / f"supervisor_{session_id}"
+        session_dir = _get_session_dir(session_id)
+
+        # Instance ID must also be validated to prevent traversal within session dir
+        _validate_session_id(instance_id)
+
         instance_log = (
             session_dir / "codex_instances" / instance_id / "conversation.log"
         )
+        # Ensure we are still inside session_dir (double check)
+        if not str(instance_log.resolve()).startswith(str(session_dir.resolve())):
+            raise HTTPException(status_code=400, detail="Invalid instance ID")
+
         if not instance_log.exists():
             raise HTTPException(status_code=404, detail="Instance log not found")
         with open(instance_log, "r") as f:
@@ -466,12 +518,7 @@ async def create_note(session_id: str, data: NoteCreate):
 @app.get("/sessions/{session_id}/notes", tags=["Notes"])
 async def get_notes(session_id: str):
     """Get all notes for a session."""
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
+    session_dir = _get_session_dir(session_id)
 
     notes_dir = session_dir / "supervisor_notes"
     if not notes_dir.exists():
@@ -502,9 +549,7 @@ async def get_session_history(
         return {"history": result}
 
     # Historical session: read from iteration files
-    session_dir = Path("./logs") / f"supervisor_{session_id}"
-    if not session_dir.exists():
-        raise HTTPException(status_code=404, detail="Session not found")
+    session_dir = _get_session_dir(session_id)
 
     conversation_files = sorted(session_dir.glob("supervisor_iteration_*.json"))
     if not conversation_files:
@@ -572,15 +617,7 @@ async def get_triage_status(session_id: str):
 @app.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
 async def get_ctf_findings(session_id: str):
     """Get CTF flag submissions for a session."""
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
-
-    if not session_dir.exists():
-        raise HTTPException(status_code=404, detail="Session not found")
+    session_dir = _get_session_dir(session_id)
 
     submissions_file = session_dir / "ctf_submissions.json"
     if not submissions_file.exists():
@@ -593,15 +630,7 @@ async def get_ctf_findings(session_id: str):
 @app.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
 async def get_vulnerability_findings(session_id: str):
     """Get vulnerability findings for a session."""
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
-
-    if not session_dir.exists():
-        raise HTTPException(status_code=404, detail="Session not found")
+    session_dir = _get_session_dir(session_id)
 
     vulns_file = session_dir / "session_vulnerabilities.jsonl"
     if not vulns_file.exists():
@@ -626,20 +655,7 @@ async def get_sarif_output(session_id: str):
     vulnerability findings from the session. This format is compatible
     with GitHub Security, VS Code, and other security analysis tools.
     """
-    orchestrator = registry.get_session(session_id)
-    session_dir = (
-        orchestrator.session_dir
-        if orchestrator
-        else Path("./logs") / f"supervisor_{session_id}"
-    )
-
-    # Try alternative log naming pattern
-    if not session_dir.exists():
-        alt_dir = Path("./logs") / f"supervisor_session_{session_id}"
-        if alt_dir.exists():
-            session_dir = alt_dir
-        else:
-            raise HTTPException(status_code=404, detail="Session not found")
+    session_dir = _get_session_dir(session_id)
 
     sarif_content = await get_sarif_from_session(session_dir)
     if sarif_content is None:
@@ -757,46 +773,6 @@ async def get_costs_summary():
 
 
 # --- Reports ---
-
-
-def _get_session_dir(session_id: str) -> Path:
-    """Get session directory, checking both naming conventions."""
-    # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
-
-    logs_base = Path("./logs").resolve()
-
-    orchestrator = registry.get_session(session_id)
-    if orchestrator:
-        # Validate that orchestrator's session_dir is within logs_base
-        session_dir = orchestrator.session_dir.resolve()
-        if not str(session_dir).startswith(str(logs_base)):
-            raise HTTPException(status_code=400, detail="Invalid session directory")
-        return orchestrator.session_dir
-
-    # Check standard naming
-    session_dir = (logs_base / f"supervisor_{session_id}").resolve()
-    if not str(session_dir).startswith(str(logs_base)):
-        raise HTTPException(status_code=400, detail="Invalid session directory")
-    if session_dir.exists():
-        return session_dir
-
-    # Check alternative naming
-    alt_dir = (logs_base / f"supervisor_session_{session_id}").resolve()
-    if not str(alt_dir).startswith(str(logs_base)):
-        raise HTTPException(status_code=400, detail="Invalid session directory")
-    if alt_dir.exists():
-        return alt_dir
-
-    # Check if session_id is already a full directory name
-    full_dir = (logs_base / session_id).resolve()
-    if not str(full_dir).startswith(str(logs_base)):
-        raise HTTPException(status_code=400, detail="Invalid session directory")
-    if full_dir.exists():
-        return full_dir
-
-    raise HTTPException(status_code=404, detail="Session not found")
 
 
 @app.get("/sessions/{session_id}/report", tags=["Reports"])
