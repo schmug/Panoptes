@@ -76,6 +76,7 @@ const LogPanel = ({ sessionId }) => {
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [offset, setOffset] = useState(0);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
 
