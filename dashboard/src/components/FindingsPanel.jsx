@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Flag, Shield, AlertTriangle, ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import * as api from '../api';
+import SkeletonLoader from './SkeletonLoader';
 
 const CtfSubmission = ({ challengeName, submission }) => {
   const submittedAt = submission.submitted_at
@@ -271,15 +272,7 @@ const FindingsPanel = ({ sessionId }) => {
           <Shield size={18} />
           <h3>Findings</h3>
         </div>
-        <div className="loading">Loading findings...</div>
-        <style jsx>{`
-          .loading {
-            padding: 2rem;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-          }
-        `}</style>
+        <SkeletonLoader variant="list" count={4} />
       </div>
     );
   }
