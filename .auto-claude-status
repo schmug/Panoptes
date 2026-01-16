@@ -1,25 +1,25 @@
 {
   "active": true,
-  "spec": "002-incorporate-metasploit",
+  "spec": "010-technical-debt-cleanup",
   "state": "building",
   "subtasks": {
-    "completed": 19,
-    "total": 21,
+    "completed": 7,
+    "total": 9,
     "in_progress": 1,
     "failed": 0
   },
   "phase": {
-    "current": "Integration Testing and Security",
+    "current": "Verify Test Files Organization",
     "id": null,
-    "total": 5
+    "total": 1
   },
   "workers": {
     "active": 0,
     "max": 1
   },
   "session": {
-    "number": 20,
-    "started_at": "2026-01-11T20:29:33.435699"
+    "number": 9,
+    "started_at": "2026-01-14T21:44:52.116688"
   },
-  "last_update": "2026-01-11T21:10:25.594034"
+  "last_update": "2026-01-14T22:16:06.205945"
 }
