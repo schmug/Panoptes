@@ -22,16 +22,6 @@ async function checkResponse(res, context) {
   return res;
 }
 
-export async function checkHealth() {
-  try {
-    const res = await fetch(`${API_BASE}/health`);
-    await checkResponse(res, 'Health check');
-    return { healthy: true };
-  } catch (err) {
-    return { healthy: false, error: err.message };
-  }
-}
-
 export async function listSessions() {
   const res = await fetch(`${API_BASE}/sessions`);
   await checkResponse(res, 'List sessions');
@@ -124,6 +114,28 @@ export async function getTriageStatus(sessionId) {
   return res.json();
 }
 
+export async function getTriageStats(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/triage/stats`);
+  await checkResponse(res, 'Get triage stats');
+  return res.json();
+}
+
+export async function getFindings(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/vulnerabilities`);
+  await checkResponse(res, 'Get findings');
+  return res.json();
+}
+
+export async function submitFeedback(sessionId, findingId, feedback) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/${findingId}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(feedback)
+  });
+  await checkResponse(res, 'Submit feedback');
+  return res.json();
+}
+
 export async function stopSession(id) {
   const res = await fetch(`${API_BASE}/sessions/${id}/stop`, { method: 'POST' });
   await checkResponse(res, 'Stop session');
@@ -210,66 +222,6 @@ export async function getVulnerabilityFindings(sessionId) {
   const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/vulnerabilities`);
   await checkResponse(res, 'Get vulnerability findings');
   return res.json();
-}
-
-export async function getAggregatedFindings(sessionId) {
-  // Fetch both CTF and vulnerability findings in parallel
-  const [ctfResult, vulnResult] = await Promise.all([
-    getCtfFindings(sessionId),
-    getVulnerabilityFindings(sessionId)
-  ]);
-
-  // Normalize CTF findings to unified format
-  // CTF submissions are returned as an object keyed by challenge name
-  const ctfFindings = Object.entries(ctfResult.submissions || {}).map(([challengeName, submission]) => ({
-    id: submission.id || `ctf-${submission.flag?.substring(0, 8) || Date.now()}`,
-    type: 'ctf',
-    source: 'artemis',
-    severity: 'high', // CTF flags are typically high value
-    title: challengeName || 'CTF Flag Captured',
-    description: submission.description || '',
-    target: submission.target || submission.host || '',
-    flag: submission.flag,
-    timestamp: submission.timestamp || submission.submitted_at || new Date().toISOString(),
-    raw: { challengeName, ...submission }
-  }));
-
-  // Normalize vulnerability findings to unified format
-  // The API returns entries with nested vulnerability objects: { vulnerability: {...}, timestamp, vuln_hash }
-  const vulnFindings = (vulnResult.vulnerabilities || []).map(entry => {
-    // Handle nested vulnerability structure from the API
-    const finding = entry.vulnerability || entry;
-    return {
-      id: entry.vuln_hash || finding.id || `vuln-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      type: 'vulnerability',
-      source: finding.source || finding.tool || 'artemis',
-      severity: (finding.severity || 'medium').toLowerCase(),
-      title: finding.title || finding.name || 'Vulnerability Found',
-      description: finding.description || '',
-      target: finding.target || finding.asset || finding.host || finding.url || '',
-      cve: finding.cve || finding.cve_id || null,
-      cvss: finding.cvss || finding.cvss_score || null,
-      remediation: finding.remediation || finding.solution || '',
-      timestamp: entry.timestamp || finding.timestamp || finding.discovered_at || new Date().toISOString(),
-      raw: entry
-    };
-  });
-
-  return {
-    findings: [...ctfFindings, ...vulnFindings],
-    counts: {
-      total: ctfFindings.length + vulnFindings.length,
-      ctf: ctfFindings.length,
-      vulnerabilities: vulnFindings.length,
-      bySeverity: {
-        critical: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'critical').length,
-        high: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'high').length,
-        medium: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'medium').length,
-        low: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'low').length,
-        informational: [...ctfFindings, ...vulnFindings].filter(f => f.severity === 'informational').length
-      }
-    }
-  };
 }
 
 export async function getSarifUrl(sessionId) {
@@ -417,49 +369,52 @@ export async function testLiteLLMModel(modelId) {
   return res.json();
 }
 
-// --- Metasploit API ---
+// --- Validation Rules API ---
 
-export async function getMetasploitStatus() {
-  const res = await fetch(`${API_BASE}/api/metasploit/status`);
-  await checkResponse(res, 'Get Metasploit status');
+export async function listValidationRules() {
+  const res = await fetch(`${API_BASE}/triage/rules`);
+  await checkResponse(res, 'List validation rules');
   return res.json();
 }
 
-export async function getMetasploitExploits(page = 1, limit = 50, search = '') {
-  const params = new URLSearchParams({
-    page: page.toString(),
-    limit: limit.toString()
-  });
-  if (search) {
-    params.append('search', search);
-  }
-  const res = await fetch(`${API_BASE}/api/metasploit/exploits?${params}`);
-  await checkResponse(res, 'Get Metasploit exploits');
+export async function getValidationRule(vulnType) {
+  const res = await fetch(`${API_BASE}/triage/rules/${vulnType}`);
+  await checkResponse(res, 'Get validation rule');
   return res.json();
 }
 
-export async function executeExploit(exploitId, options) {
-  const res = await fetch(`${API_BASE}/api/metasploit/exploits/${encodeURIComponent(exploitId)}/execute`, {
+export async function createValidationRule(vulnType, content) {
+  const res = await fetch(`${API_BASE}/triage/rules`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ options })
+    body: JSON.stringify({ vuln_type: vulnType, ...content })
   });
-  await checkResponse(res, 'Execute exploit');
+  await checkResponse(res, 'Create validation rule');
   return res.json();
 }
 
-export async function getMetasploitSessions() {
-  const res = await fetch(`${API_BASE}/api/metasploit/sessions`);
-  await checkResponse(res, 'Get Metasploit sessions');
-  return res.json();
-}
-
-export async function executeSessionCommand(sessionId, command) {
-  const res = await fetch(`${API_BASE}/api/metasploit/sessions/${sessionId}/execute`, {
-    method: 'POST',
+export async function updateValidationRule(vulnType, content) {
+  const res = await fetch(`${API_BASE}/triage/rules/${vulnType}`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ command })
+    body: JSON.stringify(content)
   });
-  await checkResponse(res, 'Execute session command');
+  await checkResponse(res, 'Update validation rule');
+  return res.json();
+}
+
+export async function deleteValidationRule(vulnType) {
+  const res = await fetch(`${API_BASE}/triage/rules/${vulnType}`, {
+    method: 'DELETE'
+  });
+  await checkResponse(res, 'Delete validation rule');
+  return res.json();
+}
+
+export async function reloadValidationRules() {
+  const res = await fetch(`${API_BASE}/triage/rules/reload`, {
+    method: 'POST'
+  });
+  await checkResponse(res, 'Reload validation rules');
   return res.json();
 }

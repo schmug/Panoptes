@@ -15,6 +15,165 @@ const SEVERITY_COLORS = {
   informational: '#6b7280'
 };
 
+const CONFIDENCE_COLORS = {
+  high: '#10b981',    // green: >80%
+  medium: '#f59e0b',  // yellow: 50-80%
+  low: '#ef4444'      // red: <50%
+};
+
+const getConfidenceLevel = (score) => {
+  if (score >= 0.8) return 'high';
+  if (score >= 0.5) return 'medium';
+  return 'low';
+};
+
+const getConfidenceLabel = (score) => {
+  const level = getConfidenceLevel(score);
+  return level.charAt(0).toUpperCase() + level.slice(1);
+};
+
+// CVSS metric labels for tooltip
+const CVSS_METRIC_LABELS = {
+  AV: { label: 'Attack Vector', values: { N: 'Network', A: 'Adjacent', L: 'Local', P: 'Physical' } },
+  AC: { label: 'Attack Complexity', values: { L: 'Low', H: 'High' } },
+  PR: { label: 'Privileges Required', values: { N: 'None', L: 'Low', H: 'High' } },
+  UI: { label: 'User Interaction', values: { N: 'None', R: 'Required' } },
+  S: { label: 'Scope', values: { U: 'Unchanged', C: 'Changed' } },
+  C: { label: 'Confidentiality', values: { N: 'None', L: 'Low', H: 'High' } },
+  I: { label: 'Integrity', values: { N: 'None', L: 'Low', H: 'High' } },
+  A: { label: 'Availability', values: { N: 'None', L: 'Low', H: 'High' } }
+};
+
+const parseCvssVector = (vector) => {
+  if (!vector || !vector.startsWith('CVSS:3.1/')) return null;
+
+  const metrics = {};
+  const parts = vector.split('/').slice(1); // Skip "CVSS:3.1"
+
+  parts.forEach(part => {
+    const [key, value] = part.split(':');
+    metrics[key] = value;
+  });
+
+  return metrics;
+};
+
+const CvssDisplay = ({ score, vector }) => {
+  const [showTooltip, setShowTooltip] = useState(false);
+  const metrics = parseCvssVector(vector);
+
+  if (score === undefined && !vector) return null;
+
+  return (
+    <div
+      className="cvss-display"
+      onMouseEnter={() => setShowTooltip(true)}
+      onMouseLeave={() => setShowTooltip(false)}
+    >
+      <div className="cvss-score">
+        <span className="cvss-value">{score ?? 'N/A'}</span>
+        {vector && <span className="cvss-version">v3.1</span>}
+      </div>
+
+      {showTooltip && metrics && (
+        <div className="cvss-tooltip">
+          <div className="tooltip-header">
+            <strong>CVSS v3.1 Breakdown</strong>
+            <div className="tooltip-vector">{vector}</div>
+          </div>
+          <div className="tooltip-metrics">
+            {Object.entries(CVSS_METRIC_LABELS).map(([key, { label, values }]) => {
+              const value = metrics[key];
+              if (!value) return null;
+              return (
+                <div key={key} className="metric-row">
+                  <span className="metric-label">{label}:</span>
+                  <span className="metric-value">
+                    {values[value] || value} ({value})
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        .cvss-display {
+          position: relative;
+          display: inline-block;
+        }
+        .cvss-score {
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+        .cvss-value {
+          font-weight: 700;
+          font-family: monospace;
+          font-size: 0.9rem;
+        }
+        .cvss-version {
+          font-size: 0.65rem;
+          color: var(--text-muted);
+          font-weight: 500;
+        }
+        .cvss-tooltip {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          margin-top: 0.5rem;
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-md);
+          padding: 0.75rem;
+          min-width: 300px;
+          max-width: 400px;
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+          z-index: 1000;
+          font-size: 0.85rem;
+        }
+        .tooltip-header {
+          margin-bottom: 0.75rem;
+          padding-bottom: 0.5rem;
+          border-bottom: 1px solid var(--border-color);
+        }
+        .tooltip-header strong {
+          display: block;
+          color: var(--text-primary);
+          margin-bottom: 0.25rem;
+        }
+        .tooltip-vector {
+          font-family: monospace;
+          font-size: 0.7rem;
+          color: var(--text-muted);
+          word-break: break-all;
+        }
+        .tooltip-metrics {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+        .metric-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 1rem;
+        }
+        .metric-label {
+          color: var(--text-muted);
+          font-weight: 500;
+          min-width: 140px;
+        }
+        .metric-value {
+          color: var(--text-primary);
+          font-weight: 600;
+          text-align: right;
+        }
+      `}</style>
+    </div>
+  );
+};
+
 const CtfFindingCard = ({ challengeName, submission, onCopy }) => {
   const [copied, setCopied] = useState(false);
   const submittedAt = submission.submitted_at
@@ -126,13 +285,22 @@ const VulnerabilityFindingCard = ({ entry, expanded, onToggle, onCopy }) => {
     ? new Date(entry.timestamp).toLocaleString()
     : 'Unknown';
 
+  const confidenceScore = entry.confidence_score ?? vuln.confidence_score ?? null;
+  const confidenceLevel = confidenceScore !== null ? getConfidenceLevel(confidenceScore) : null;
+  const confidenceColor = confidenceLevel ? CONFIDENCE_COLORS[confidenceLevel] : null;
+
   const handleCopy = async (e) => {
     e.stopPropagation();
+    const confidenceText = confidenceScore !== null
+      ? `Confidence: ${Math.round(confidenceScore * 100)}% (${getConfidenceLabel(confidenceScore)})`
+      : '';
+    const cvssText = vuln.cvss_score !== undefined
+      ? `CVSS Score: ${vuln.cvss_score}${vuln.cvss_vector ? `\nCVSS Vector: ${vuln.cvss_vector}` : ''}`
+      : '';
     const text = `Title: ${vuln.title || 'Untitled'}
 Severity: ${severity.toUpperCase()}
 Asset: ${vuln.asset || 'N/A'}
-Type: ${vuln.vuln_type || 'N/A'}
-CVSS Score: ${vuln.cvss_score ?? 'N/A'}
+Type: ${vuln.vuln_type || 'N/A'}${cvssText ? `\n${cvssText}` : ''}${confidenceText ? `\n${confidenceText}` : ''}
 
 Description:
 ${vuln.description || 'N/A'}
@@ -174,6 +342,17 @@ Found: ${timestamp}`;
           >
             {severity.toUpperCase()}
           </span>
+          {confidenceScore !== null && (
+            <span
+              className="confidence-badge"
+              style={{
+                background: `${confidenceColor}20`,
+                color: confidenceColor
+              }}
+            >
+              {Math.round(confidenceScore * 100)}%
+            </span>
+          )}
         </div>
         <button
           className="btn-icon copy-btn"
@@ -192,9 +371,21 @@ Found: ${timestamp}`;
           <span className="preview-item">
             <span className="label">Type:</span> {vuln.vuln_type || 'N/A'}
           </span>
-          {vuln.cvss_score !== undefined && (
+          {(vuln.cvss_score !== undefined || vuln.cvss_vector) && (
             <span className="preview-item">
-              <span className="label">CVSS:</span> {vuln.cvss_score}
+              <span className="label">CVSS:</span>
+              <CvssDisplay score={vuln.cvss_score} vector={vuln.cvss_vector} />
+            </span>
+          )}
+          {confidenceScore !== null && (
+            <span className="preview-item">
+              <span className="label">Confidence:</span>
+              <span
+                className="confidence-badge-inline"
+                style={{ color: confidenceColor }}
+              >
+                {Math.round(confidenceScore * 100)}% ({getConfidenceLabel(confidenceScore)})
+              </span>
             </span>
           )}
         </div>
@@ -211,10 +402,23 @@ Found: ${timestamp}`;
               <span className="detail-label">Type</span>
               <span className="detail-value">{vuln.vuln_type || 'N/A'}</span>
             </div>
-            {vuln.cvss_score !== undefined && (
+            {(vuln.cvss_score !== undefined || vuln.cvss_vector) && (
               <div className="detail-item">
                 <span className="detail-label">CVSS Score</span>
-                <span className="detail-value cvss">{vuln.cvss_score}</span>
+                <span className="detail-value cvss">
+                  <CvssDisplay score={vuln.cvss_score} vector={vuln.cvss_vector} />
+                </span>
+              </div>
+            )}
+            {confidenceScore !== null && (
+              <div className="detail-item">
+                <span className="detail-label">Confidence</span>
+                <span
+                  className="detail-value confidence-badge-inline"
+                  style={{ color: confidenceColor }}
+                >
+                  {Math.round(confidenceScore * 100)}% ({getConfidenceLabel(confidenceScore)})
+                </span>
               </div>
             )}
           </div>
@@ -298,6 +502,17 @@ Found: ${timestamp}`;
           border-radius: 99px;
           border: 1px solid;
           white-space: nowrap;
+        }
+        .confidence-badge {
+          font-size: 0.65rem;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 99px;
+          white-space: nowrap;
+        }
+        .confidence-badge-inline {
+          font-weight: 600;
+          font-size: 0.85rem;
         }
         .icon-success { color: var(--success); }
         .copy-btn {
