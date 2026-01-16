@@ -359,6 +359,57 @@ class TestReportGenerator:
         assert "Critical" in html
         assert "Executive Summary" in html
 
+    @pytest.mark.asyncio
+    async def test_generate_markdown(
+        self, generator: ReportGenerator, sample_data: dict
+    ) -> None:
+        """Test Markdown report generation."""
+        output_file = await generator.generate("markdown", sample_data)
+
+        assert output_file.exists()
+        assert output_file.suffix == ".md"
+
+        content = output_file.read_text()
+        assert "# ARTEMIS Session Report" in content
+        assert "SQL Injection" in content
+        assert "Critical" in content
+
+    @pytest.mark.asyncio
+    async def test_markdown_contains_vulnerabilities(
+        self, generator: ReportGenerator, sample_data: dict
+    ) -> None:
+        """Test Markdown contains vulnerability data."""
+        output_file = await generator.generate("markdown", sample_data)
+        content = output_file.read_text()
+
+        assert "## Findings" in content
+        assert "SQL Injection" in content
+        assert "Injection" in content
+        assert "web-app" in content
+
+    @pytest.mark.asyncio
+    async def test_markdown_contains_ctf_submissions(
+        self, generator: ReportGenerator, sample_data: dict
+    ) -> None:
+        """Test Markdown contains CTF submission data."""
+        output_file = await generator.generate("markdown", sample_data)
+        content = output_file.read_text()
+
+        assert "## CTF Submissions" in content
+        assert "challenge1" in content
+        assert "flag{test}" in content
+
+    @pytest.mark.asyncio
+    async def test_markdown_contains_instances(
+        self, generator: ReportGenerator, sample_data: dict
+    ) -> None:
+        """Test Markdown contains instance data."""
+        output_file = await generator.generate("markdown", sample_data)
+        content = output_file.read_text()
+
+        assert "## Instance Activity" in content
+        assert "web-1" in content
+
 
 class TestReportGeneratorPDF:
     """Tests for PDF generation (requires WeasyPrint)."""
