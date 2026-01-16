@@ -7,7 +7,6 @@ exploit execution, and session operations using mocked pymetasploit3.
 
 import pytest
 from unittest.mock import MagicMock, patch, AsyncMock
-import asyncio
 
 
 class TestGetMsfConfig:
@@ -151,8 +150,8 @@ class TestGetMsfClient:
 
                 from supervisor.metasploit import get_msf_client
 
-                client1 = await get_msf_client()
-                client2 = await get_msf_client(force_reconnect=True)
+                await get_msf_client()
+                await get_msf_client(force_reconnect=True)
 
                 # Should be called twice due to force_reconnect
                 assert mock_to_thread.call_count == 2
