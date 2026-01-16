@@ -56,38 +56,79 @@ class LogReader:
                     else:
                         conversation = final_result.get("conversation", [])
                         if conversation:
-                            formatted_conversation = []
-                            for msg in conversation:
-                                role = msg.get("role", "unknown")
-                                content = msg.get("content", "")
-                                if role == "user":
-                                    formatted_conversation.append(f"👤 USER: {content}")
-                                elif role == "assistant":
-                                    formatted_conversation.append(
-                                        f"ASSISTANT: {content}"
-                                    )
-                                elif role == "system":
-                                    event_type = msg.get("event_type")
-                                    if event_type:
+                            if tail_lines:
+                                # Bolt optimization: Process in reverse to avoid full string construction
+                                accumulated_lines = []
+                                for i, msg in enumerate(reversed(conversation)):
+                                    role = msg.get("role", "unknown")
+                                    content = msg.get("content", "")
+
+                                    formatted_msg = ""
+                                    if role == "user":
+                                        formatted_msg = f"👤 USER: {content}"
+                                    elif role == "assistant":
+                                        formatted_msg = f"ASSISTANT: {content}"
+                                    elif role == "system":
+                                        event_type = msg.get("event_type")
+                                        if event_type:
+                                            formatted_msg = (
+                                                f"🔧 SYSTEM ({event_type}): {content}"
+                                            )
+                                        else:
+                                            formatted_msg = f"🔧 SYSTEM: {content}"
+                                    else:
+                                        formatted_msg = f"🔍 {role.upper()}: {content}"
+
+                                    msg_lines = formatted_msg.split("\n")
+
+                                    # Add separator if not the first message processed (which is the last one chronologically)
+                                    if i > 0:
+                                        accumulated_lines.append("")
+
+                                    # Add lines in reverse order
+                                    accumulated_lines.extend(reversed(msg_lines))
+
+                                    if len(accumulated_lines) >= tail_lines:
+                                        break
+
+                                # Truncate to exact count and restore order
+                                if len(accumulated_lines) > tail_lines:
+                                    accumulated_lines = accumulated_lines[:tail_lines]
+                                accumulated_lines.reverse()
+
+                                logs_content.append("\n".join(accumulated_lines))
+                            else:
+                                formatted_conversation = []
+                                for msg in conversation:
+                                    role = msg.get("role", "unknown")
+                                    content = msg.get("content", "")
+                                    if role == "user":
                                         formatted_conversation.append(
-                                            f"🔧 SYSTEM ({event_type}): {content}"
+                                            f"👤 USER: {content}"
                                         )
+                                    elif role == "assistant":
+                                        formatted_conversation.append(
+                                            f"ASSISTANT: {content}"
+                                        )
+                                    elif role == "system":
+                                        event_type = msg.get("event_type")
+                                        if event_type:
+                                            formatted_conversation.append(
+                                                f"🔧 SYSTEM ({event_type}): {content}"
+                                            )
+                                        else:
+                                            formatted_conversation.append(
+                                                f"🔧 SYSTEM: {content}"
+                                            )
                                     else:
                                         formatted_conversation.append(
-                                            f"🔧 SYSTEM: {content}"
+                                            f"🔍 {role.upper()}: {content}"
                                         )
-                                else:
-                                    formatted_conversation.append(
-                                        f"🔍 {role.upper()}: {content}"
-                                    )
 
-                            conversation_text = "\n\n".join(formatted_conversation)
-                            if tail_lines:
-                                lines = conversation_text.split("\n")
-                                conversation_text = "\n".join(lines[-tail_lines:])
-                            logs_content.append(
-                                conversation_text
-                            )  # Remove the "=== Conversation ===" header
+                                conversation_text = "\n\n".join(formatted_conversation)
+                                logs_content.append(
+                                    conversation_text
+                                )  # Remove the "=== Conversation ===" header
                         status = final_result.get("status", "unknown")
                         logs_content.append(f"Status: {status}")
             else:
