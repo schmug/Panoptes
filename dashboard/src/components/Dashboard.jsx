@@ -11,7 +11,15 @@ const STATUS_OPTIONS = [
   { value: 'failed', label: 'Failed' },
 ];
 
-// Inline stop confirmation dialog for session cards
+/**
+ * Inline modal dialog for confirming session stop action
+ * @param {Object} props - Component props
+ * @param {boolean} props.isOpen - Whether the dialog is visible
+ * @param {Function} props.onClose - Callback to close the dialog
+ * @param {Function} props.onConfirm - Callback when user confirms stop
+ * @param {string} props.sessionId - ID of the session to stop
+ * @returns {JSX.Element|null} Modal overlay or null if not open
+ */
 const InlineStopDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
   if (!isOpen) return null;
 
@@ -84,6 +92,14 @@ const InlineStopDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
   );
 };
 
+/**
+ * Main dashboard view for displaying and managing supervisor sessions
+ * Provides filtering, searching, and session control capabilities
+ * @param {Object} props - Component props
+ * @param {Array} props.sessions - List of session objects to display
+ * @param {Function} props.onSelectSession - Callback when a session is selected for viewing
+ * @returns {JSX.Element} Dashboard component with session grid and controls
+ */
 const Dashboard = ({ sessions, onSelectSession }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');

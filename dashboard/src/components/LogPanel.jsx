@@ -71,6 +71,13 @@ function parseLogLine(line) {
   };
 }
 
+/**
+ * Collapsible log viewer panel with real-time updates, filtering by severity level, and search
+ * Polls logs every 5 seconds and provides auto-scroll functionality
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - ID of the session to fetch logs for
+ * @returns {JSX.Element} Log panel component with filtering and search controls
+ */
 const LogPanel = ({ sessionId }) => {
   const [logs, setLogs] = useState('');
   const [searchText, setSearchText] = useState('');
