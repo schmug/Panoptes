@@ -1,0 +1,23 @@
+vuln_type: sql_injection
+required_evidence:
+  - SQL error message or database response
+  - HTTP request showing the injection point
+  - Proof of successful query manipulation (e.g., data extraction, authentication bypass)
+  - Before/after comparison showing impact
+forbidden_patterns:
+  - WAF block message without bypass
+  - Parameterized query in use
+  - Input validation prevents injection
+  - No database interaction detected
+minimum_severity: high
+require_reproduction: true
+auto_reject_conditions:
+  - No SQL error or database response captured
+  - Only theoretical injection point without proof
+  - WAF successfully blocks all attempts
+  - Application uses prepared statements/parameterized queries
+  - No evidence of data extraction or manipulation
+custom_checks:
+  require_payload: true
+  require_database_response: true
+  check_for_blind_sqli: true

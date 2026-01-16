@@ -32,7 +32,7 @@ class PromptGenerator:
                     "PROMPT_GENERATOR_MODEL", "anthropic/claude-opus-4.1"
                 )
             else:
-                generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "gpt-5")
+                generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "o4-mini")
 
         # Adjust model name if using OpenAI directly
         if not self.use_openrouter and generator_model.startswith("openai/"):

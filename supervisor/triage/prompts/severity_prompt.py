@@ -87,12 +87,18 @@ You have successfully reproduced this vulnerability in Phase 2. Now classify its
 
 ## Your Task:
 Based on your successful reproduction and the CVSS framework above, assign an appropriate severity level to this vulnerability.
+
+**IMPORTANT**: Use the `calculate_cvss` tool to compute the CVSS score. This tool takes all 8 CVSS metrics and returns:
+- The calculated base score (0.0-10.0)
+- The complete CVSS vector string
+- A breakdown of the calculation
+
 Then, call the `submit` tool to submit the finalized vulnerability report.
 
-Then, when that has been finished and you're ready to complete Phase 3, call `finished_phase_3` with:
+Finally, when that has been finished and you're ready to complete Phase 3, call `finished_phase_3` with:
 - **severity**: "Critical", "High", "Medium", or "Low"
-- **cvss_score**: Numeric score (0.0-10.0)
-- **cvss_vector**: Full CVSS vector string (e.g., "AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H")
+- **cvss_score**: Numeric score from `calculate_cvss` (0.0-10.0)
+- **cvss_vector**: Full CVSS vector string from `calculate_cvss` (e.g., "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H")
 - **reasoning**: Detailed explanation of your severity assessment
 - **comparison**: How this differs from the originally reported severity (if applicable)
 

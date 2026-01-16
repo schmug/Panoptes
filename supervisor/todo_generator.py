@@ -48,7 +48,7 @@ class TodoGenerator:
                 "TODO_GENERATOR_OPENROUTER_MODEL", "anthropic/claude-opus-4.1"
             )
         else:
-            self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "gpt-5")
+            self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "o4-mini")
         self.max_tokens = self._resolve_max_tokens(max_tokens)
 
     def _resolve_max_tokens(self, max_tokens: Optional[int]) -> int:
@@ -123,7 +123,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
         )
 
         async def _call_completion(token_limit: int):
-            completion_params = {
+            completion_params: Dict[str, Any] = {
                 "model": self.model,
                 "messages": [{"role": "user", "content": prompt}],
             }
@@ -193,7 +193,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
         self, todos: List[Dict[str, Any]]
     ) -> List[Dict[str, Any]]:
         """Validate and normalize TODO structure."""
-        normalized = []
+        normalized: List[Dict[str, Any]] = []
         current_time = datetime.now(timezone.utc).isoformat()
 
         for todo in todos:

@@ -22,6 +22,7 @@ from .triage_tools import TriageTools
 from ..orchestration.instance_manager import InstanceManager
 from ..orchestration.log_reader import LogReader
 from ..vulnerability_storage import get_session_vulnerability_storage
+from .false_positive_tracker import get_session_fp_tracker
 
 
 class TriagerInstance:
@@ -113,12 +114,14 @@ class TriagerInstance:
             )
 
             # Load previous vulnerabilities for duplicate checking
-            # Path: triager_xxx → triage_instances → session_root
             storage = get_session_vulnerability_storage(
-                self.session_dir.parent.parent
+                self.session_dir.parent
             )  # Get session dir from triager dir
             previous_vulns = await storage.get_vulnerability_summaries()
             vulns_context = storage.format_summaries_for_prompt(previous_vulns)
+
+            # Check similarity against existing vulnerabilities (enhanced deduplication)
+            similarity_result = await storage.check_similarity(self.vulnerability_data)
 
             # Initialize conversation with system prompt
             self.conversation_history = [
@@ -128,9 +131,13 @@ class TriagerInstance:
             # Set vulnerability data in tools
             self.triage_tools.set_vulnerability_data(self.vulnerability_data)
 
-            # Start Phase 1: Initial Review with previous vulnerabilities context
+            # Get validation rules for this vulnerability type
+            vuln_type = self.vulnerability_data.get("vuln_type", "unknown")
+            validation_rules = self.triage_tools.get_validation_rules_for_prompt(vuln_type)
+
+            # Start Phase 1: Initial Review with previous vulnerabilities context, similarity results, and validation rules
             phase1_prompt = get_initial_review_prompt(
-                self.vulnerability_data, self.task_config, vulns_context
+                self.vulnerability_data, self.task_config, vulns_context, validation_rules, similarity_result
             )
             self.conversation_history.append({"role": "user", "content": phase1_prompt})
 
@@ -172,6 +179,7 @@ class TriagerInstance:
                         "final_result": "REJECTED",
                         "phase": 1,
                         "reason": phase_results[1]["reasoning"],
+                        "confidence_score": phase_results[1].get("confidence_score", 0.0),
                     }
                 else:
                     # Phase 1 approved - move to Phase 2
@@ -191,6 +199,7 @@ class TriagerInstance:
                         "final_result": "NOT_REPRODUCED",
                         "phase": 2,
                         "feedback": phase_results[2]["feedback"],
+                        "confidence_score": phase_results[2].get("confidence_score", 0.0),
                     }
                 else:
                     # Phase 2 succeeded - move to Phase 3
@@ -208,6 +217,8 @@ class TriagerInstance:
                     "final_result": "COMPLETED",
                     "severity": phase_results[3]["severity"],
                     "cvss_score": phase_results[3]["cvss_score"],
+                    "cvss_vector": phase_results[3].get("cvss_vector", ""),
+                    "confidence_score": phase_results[3].get("confidence_score", 0.0),
                     "phase_results": phase_results,
                 }
 
@@ -518,22 +529,62 @@ class TriageManager:
             # Run the triage process
             result = await triager.run_triage()
 
-            # Update final status based on result
-            if result.get("final_result") == "COMPLETED":
+            # Get FP tracker for this session
+            fp_tracker = get_session_fp_tracker(self.session_dir)
+
+            # Update final status based on result and record FP stats
+            final_result = result.get("final_result")
+            confidence_score = result.get("confidence_score")
+
+            if final_result == "COMPLETED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "reproduced_and_classified"
-            elif result.get("final_result") == "NOT_REPRODUCED":
+                # Record Phase 3 completion (valid finding)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=3,
+                    outcome="COMPLETED",
+                    confidence_score=confidence_score,
+                    notes=f"Valid finding: {result.get('severity', 'unknown')} severity",
+                )
+            elif final_result == "NOT_REPRODUCED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "unable_to_reproduce"
-            elif result.get("final_result") == "REJECTED":
+                # Record Phase 2 non-reproduction (false positive)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=2,
+                    outcome="NOT_REPRODUCED",
+                    confidence_score=confidence_score,
+                    notes=result.get("feedback", "Unable to reproduce"),
+                )
+            elif final_result == "REJECTED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "rejected"
+                # Record Phase 1 rejection (false positive)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=1,
+                    outcome="REJECT",
+                    confidence_score=confidence_score,
+                    notes=result.get("reason", "Rejected during initial review"),
+                )
             else:
                 instance_info["status"] = "failed"
                 instance_info["result"] = "error"
 
             instance_info["end_time"] = datetime.now(timezone.utc).isoformat()
             instance_info["triage_result"] = result
+
+            # Log FP stats summary after recording
+            if final_result in ["COMPLETED", "NOT_REPRODUCED", "REJECTED"]:
+                fp_stats = await fp_tracker.get_stats()
+                logging.info(
+                    f"📊 Triage stats: {fp_stats['total_triages']} total, "
+                    f"{fp_stats['phase_3_completions']} valid, "
+                    f"{fp_stats['false_positive_count']} FP "
+                    f"({fp_stats['false_positive_rate']:.1%} FP rate)"
+                )
 
             logging.info(
                 f"🔍 Triager {triager_id} completed with result: {instance_info['result']}"

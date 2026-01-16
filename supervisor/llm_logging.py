@@ -113,21 +113,21 @@ def redact_sensitive_data(data: Any, config: LLMLogConfig) -> Any:
         return data
 
     if isinstance(data, str):
-        result = data
+        str_result = data
         for pattern in API_KEY_PATTERNS:
-            result = pattern.sub(
-                lambda m: m.group(1)[:8] + "..." + "[REDACTED]", result
+            str_result = pattern.sub(
+                lambda m: m.group(1)[:8] + "..." + "[REDACTED]", str_result
             )
-        return result
+        return str_result
 
     if isinstance(data, dict):
-        result = {}
+        dict_result: Dict[str, Any] = {}
         for key, value in data.items():
             if key.lower() in SENSITIVE_FIELDS:
-                result[key] = "[REDACTED]"
+                dict_result[key] = "[REDACTED]"
             else:
-                result[key] = redact_sensitive_data(value, config)
-        return result
+                dict_result[key] = redact_sensitive_data(value, config)
+        return dict_result
 
     if isinstance(data, list):
         return [redact_sensitive_data(item, config) for item in data]

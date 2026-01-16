@@ -521,13 +521,13 @@ class SupervisorOrchestrator:
         # Different model lists based on API provider
         if self.use_openrouter:
             # Use environment variable or default OpenRouter models
-            default_models = "anthropic/claude-sonnet-4,openai/o3,anthropic/claude-opus-4,google/gemini-2.5-pro,openai/o3-pro"
+            default_models = "anthropic/claude-sonnet-4,openai/o4-mini,anthropic/claude-opus-4,google/gemini-2.5-pro"
             available_models = os.getenv(
                 "OPENROUTER_AVAILABLE_MODELS", default_models
             ).split(",")
         else:
             # Use environment variable or default OpenAI direct models
-            default_models = "o3,gpt-5"
+            default_models = "o4-mini"
             available_models = os.getenv(
                 "OPENAI_AVAILABLE_MODELS", default_models
             ).split(",")
