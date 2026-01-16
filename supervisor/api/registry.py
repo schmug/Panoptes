@@ -310,6 +310,8 @@ class SupervisorRegistry:
                             and raw_max_tokens > 0
                         ):
                             todo_max_tokens = int(raw_max_tokens)
+                if not api_key:
+                    raise ValueError("API key is required for TODO generation")
                 todo_generator = TodoGenerator(
                     api_key,
                     use_openrouter,
