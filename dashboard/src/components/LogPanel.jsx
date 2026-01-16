@@ -169,6 +169,12 @@ const LogPanel = ({ sessionId }) => {
   const selectAllLevels = () => setSelectedLevels(new Set(SEVERITY_LEVELS));
   const clearAllLevels = () => setSelectedLevels(new Set());
 
+  // Clear all accumulated logs
+  const clearLogs = () => {
+    setLogs('');
+    setOffset(0);
+  };
+
   // Count logs by level
   const levelCounts = parsedLogs.reduce((acc, log) => {
     acc[log.level] = (acc[log.level] || 0) + 1;
@@ -265,7 +271,12 @@ const LogPanel = ({ sessionId }) => {
               />
               <span>Auto-scroll</span>
             </label>
-            <span className="update-hint">Updates every 5s</span>
+            <div className="footer-actions">
+              <button className="btn-text" onClick={clearLogs}>
+                Clear Logs
+              </button>
+              <span className="update-hint">Updates every 5s</span>
+            </div>
           </div>
         </div>
       )}
@@ -507,6 +518,12 @@ const LogPanel = ({ sessionId }) => {
 
         .auto-scroll-toggle input {
           cursor: pointer;
+        }
+
+        .footer-actions {
+          display: flex;
+          align-items: center;
+          gap: 12px;
         }
 
         .update-hint {
