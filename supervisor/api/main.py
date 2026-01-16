@@ -277,30 +277,33 @@ async def get_session_logs(
 
         # Read file efficiently using aiofiles with offset
         async with aiofiles.open(log_file, "r") as f:
-            # Seek to offset position
+            # Backward compatibility: When offset is not provided (0), use tail-based logic
+            # When offset is provided (>0), ignore tail and return everything from offset
             if offset > 0:
+                # Incremental read: seek to offset and read to end (ignore tail)
                 await f.seek(min(offset, file_size))
+                content = await f.read()
+            else:
+                # Backward compatible tail-based read: get last N lines of entire file
+                content = await f.read()
 
-            # Read content from offset
-            content = await f.read()
+                # Apply tail limit efficiently without loading entire file into memory
+                if tail and content:
+                    # Bolt optimization: Use rfind to avoid splitting entire large file
+                    # When requesting 100 lines from 500k lines, this is ~5000x faster
+                    # and avoids O(N) memory allocation for the list of lines
+                    lines_found = 0
+                    pos = len(content)
 
-            # Apply tail limit efficiently without loading entire file into memory
-            if tail and content:
-                # Bolt optimization: Use rfind to avoid splitting entire large file
-                # When requesting 100 lines from 500k lines, this is ~5000x faster
-                # and avoids O(N) memory allocation for the list of lines
-                lines_found = 0
-                pos = len(content)
+                    while lines_found < tail and pos > 0:
+                        pos = content.rfind("\n", 0, pos)
+                        if pos != -1:
+                            lines_found += 1
+                        else:
+                            break
 
-                while lines_found < tail and pos > 0:
-                    pos = content.rfind("\n", 0, pos)
                     if pos != -1:
-                        lines_found += 1
-                    else:
-                        break
-
-                if pos != -1:
-                    content = content[pos + 1 :]
+                        content = content[pos + 1 :]
 
         return {
             "offset": offset,
