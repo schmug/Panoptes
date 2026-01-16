@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Terminal, Search, Filter, ChevronDown, ChevronUp, X } from 'lucide-react';
 import * as api from '../api';
+import SkeletonLoader from './SkeletonLoader';
 
 const SEVERITY_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'];
 
@@ -76,6 +77,7 @@ const LogPanel = ({ sessionId }) => {
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
 
@@ -85,10 +87,12 @@ const LogPanel = ({ sessionId }) => {
       const data = await api.getSessionLogs(sessionId, 500);
       if (isMountedRef.current) {
         setLogs(data.logs || '');
+        setIsInitialLoading(false);
       }
     } catch (err) {
       if (isMountedRef.current) {
         console.error('Failed to fetch logs', err);
+        setIsInitialLoading(false);
       }
     }
   }, [sessionId]);
@@ -227,7 +231,11 @@ const LogPanel = ({ sessionId }) => {
 
           {/* Log content */}
           <div className="log-container" ref={scrollRef}>
-            {filteredLogs.length > 0 ? (
+            {isInitialLoading ? (
+              <div className="skeleton-wrapper">
+                <SkeletonLoader variant="text" count={8} height="1.2rem" />
+              </div>
+            ) : filteredLogs.length > 0 ? (
               filteredLogs.map(log => (
                 <div
                   key={log.id}
@@ -429,6 +437,10 @@ const LogPanel = ({ sessionId }) => {
           overflow-y: auto;
           background: #000;
           font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        }
+
+        .skeleton-wrapper {
+          padding: 1rem;
         }
 
         .log-entry {
