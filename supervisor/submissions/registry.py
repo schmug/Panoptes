@@ -47,8 +47,10 @@ registry = SubmissionRegistry()
 def _register_builtin_handlers():
     """Register built-in handlers. Called after module is fully loaded."""
     from .sarif import SARIFSubmissionHandler
+    from .jsonlines import JSONLinesSubmissionHandler
 
     registry.register("sarif", SARIFSubmissionHandler)
+    registry.register("jsonlines", JSONLinesSubmissionHandler)
 
 
 _register_builtin_handlers()

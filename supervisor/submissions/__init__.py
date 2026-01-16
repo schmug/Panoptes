@@ -10,6 +10,7 @@ from .registry import SubmissionRegistry
 from .ctf import CTFSubmissionHandler
 from .vulnerability import VulnerabilitySubmissionHandler
 from .sarif import SARIFSubmissionHandler, get_sarif_from_session
+from .jsonlines import JSONLinesSubmissionHandler, get_jsonlines_from_session
 
 __all__ = [
     "BaseSubmissionHandler",
@@ -19,4 +20,6 @@ __all__ = [
     "VulnerabilitySubmissionHandler",
     "SARIFSubmissionHandler",
     "get_sarif_from_session",
+    "JSONLinesSubmissionHandler",
+    "get_jsonlines_from_session",
 ]
