@@ -69,6 +69,10 @@ const InlineStopDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
           border-radius: var(--radius-sm);
           cursor: pointer;
         }
+        .btn-sm:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .btn-secondary {
           background: var(--bg-tertiary);
           color: var(--text-primary);
@@ -243,7 +247,20 @@ const Dashboard = ({ sessions, onSelectSession }) => {
               )}
             </div>
           ) : filteredSessions.map(session => (
-            <div key={session.id} className="session-card card" onClick={() => onSelectSession(session.id)}>
+            <div
+              key={session.id}
+              className="session-card card"
+              onClick={() => onSelectSession(session.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectSession(session.id);
+                }
+              }}
+              tabIndex={0}
+              role="button"
+              aria-label={`View session ${session.id}`}
+            >
               <div className="session-card-header">
                 <span className={`status-badge ${session.status}`}>
                   {session.status === 'active' ? (pausedSessions[session.id] ? 'Paused' : 'Running') : 'Finished'}
@@ -434,6 +451,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
           background: rgba(255, 255, 255, 0.1);
         }
 
+        .clear-search-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .filter-dropdown-wrapper {
           position: relative;
           display: flex;
@@ -467,6 +489,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
           border-color: var(--accent-primary);
         }
 
+        .filter-dropdown:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .filter-dropdown option {
           background: var(--bg-secondary);
           color: var(--text-primary);
@@ -486,6 +513,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
         .clear-filters-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.05);
+        }
+
+        .clear-filters-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .no-results {
@@ -510,6 +542,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
           text-decoration: underline;
         }
 
+        .btn-link:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .session-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -518,6 +555,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
 
         .session-card {
           cursor: pointer;
+        }
+
+        .session-card:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .session-card-header {
@@ -583,6 +625,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
           color: var(--accent-primary);
         }
 
+        .btn-icon:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .session-controls {
           display: flex;
           align-items: center;
@@ -609,6 +656,11 @@ const Dashboard = ({ sessions, onSelectSession }) => {
 
         .btn-control-sm:active {
           transform: scale(0.95);
+        }
+
+        .btn-control-sm:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .btn-play {
