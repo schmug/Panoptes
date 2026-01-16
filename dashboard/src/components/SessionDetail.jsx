@@ -131,7 +131,7 @@ const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
                   <span>Instance Logs</span>
                   <button className="btn-text" onClick={() => setShowLogs(false)}>Close</button>
               </div>
-              <pre>{loadingLogs ? 'Loading...' : (logs || 'No logs found')}</pre>
+              <pre>{loadingLogs ? <SkeletonLoader variant="text" count={5} height="0.8rem" /> : (logs || 'No logs found')}</pre>
           </div>
       )}
 
