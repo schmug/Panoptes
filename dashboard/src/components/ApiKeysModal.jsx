@@ -384,11 +384,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         .header-title { display: flex; align-items: center; gap: 12px; }
         .header-title h2 { font-size: 1.25rem; margin: 0; }
         .close-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; }
+        .close-btn:hover { color: var(--text-primary); }
+        .close-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
 
         .info-box { display: flex; gap: 12px; padding: 12px; background: rgba(59, 130, 246, 0.1); border-radius: 8px; margin-bottom: 1.5rem; color: var(--accent-primary); font-size: 0.85rem; line-height: 1.4; }
         .warning-box { display: flex; align-items: center; gap: 8px; padding: 10px; background: rgba(239, 68, 68, 0.1); border-radius: 6px; color: var(--error); font-size: 0.8rem; margin-top: 1rem; }
         .error-box { display: flex; align-items: center; gap: 8px; padding: 10px; background: rgba(239, 68, 68, 0.1); border-radius: 6px; color: var(--error); font-size: 0.8rem; margin-bottom: 1rem; }
         .error-box button { background: none; border: none; color: inherit; cursor: pointer; margin-left: auto; }
+        .error-box button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
 
         .loading-state { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 3rem; color: var(--text-muted); }
 
@@ -396,15 +399,18 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
         .input-with-button { display: flex; gap: 8px; }
         .input-with-button input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; color: var(--text-primary); font-size: 0.95rem; }
+        .input-with-button input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .hint { font-size: 0.75rem; color: var(--text-muted); }
 
         .key-status { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-radius: 4px; }
         .key-status.configured { background: rgba(34, 197, 94, 0.1); color: var(--success); }
         .delete-key-btn { background: none; border: none; color: inherit; cursor: pointer; margin-left: auto; opacity: 0.6; }
         .delete-key-btn:hover { opacity: 1; }
+        .delete-key-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
 
         .test-btn { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-secondary); cursor: pointer; font-size: 0.85rem; min-width: 60px; display: flex; align-items: center; justify-content: center; }
         .test-btn:hover:not(:disabled) { background: var(--bg-secondary); }
+        .test-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .test-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .test-btn.valid { background: rgba(34, 197, 94, 0.1); color: var(--success); border-color: var(--success); }
         .test-btn.invalid { background: rgba(239, 68, 68, 0.1); color: var(--error); border-color: var(--error); }
@@ -414,6 +420,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 1rem; }
+        .modal-footer .btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
       `}</style>
     </div>
   );
