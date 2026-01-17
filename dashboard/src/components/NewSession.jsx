@@ -2,6 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader, Loader2 } from 'lucide-react';
 import * as api from '../api';
 
+/**
+ * New session creation form with configuration selection, model options, and session parameters.
+ * Loads available configs, models, and API key status from backend.
+ * @param {Object} props - Component props
+ * @param {Function} props.onStart - Callback invoked with session_id when session is successfully started
+ * @returns {JSX.Element} Rendered new session form with config selector and options
+ */
 const NewSession = ({ onStart }) => {
   const [configs, setConfigs] = useState([]);
   const [selectedConfigPath, setSelectedConfigPath] = useState('');
@@ -120,6 +127,10 @@ const NewSession = ({ onStart }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showModelDropdown]);
 
+  /**
+   * Initiates a new supervisor session with the selected configuration and options.
+   * Sends session parameters to the API and invokes onStart callback on success.
+   */
   const handleStart = async () => {
     if (!configContent && !resumeId) return;
     setStarting(true);
@@ -146,6 +157,11 @@ const NewSession = ({ onStart }) => {
     }
   };
 
+  /**
+   * Renders the API key configuration status indicator.
+   * Shows loading, success, or warning state based on keysConfigured state.
+   * @returns {JSX.Element} Status indicator with icon and message
+   */
   const renderKeyStatus = () => {
     if (keysConfigured === null) {
       return (
