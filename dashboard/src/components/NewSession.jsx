@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader, Loader2 } from 'lucide-react';
+import { Play, Settings, FileText, ChevronRight, AlertCircle, ShieldCheck, Server, ChevronDown, Loader2 } from 'lucide-react';
 import * as api from '../api';
 
 const NewSession = ({ onStart }) => {
@@ -150,7 +150,7 @@ const NewSession = ({ onStart }) => {
     if (keysConfigured === null) {
       return (
         <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Loader size={14} className="spin" />
+          <Loader2 size={14} className="spin" />
           <span>Checking API keys...</span>
         </div>
       );
@@ -183,8 +183,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-id">Resume Session ID (Optional)</label>
             <input
+              id="resume-id"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -322,8 +323,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Supervisor Provider (Optional)</label>
+                <label htmlFor="supervisor-provider">Supervisor Provider (Optional)</label>
                 <select
+                  id="supervisor-provider"
                   value={providerOverrides.supervisor_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
                 >
@@ -337,8 +339,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Provider (Optional)</label>
+                <label htmlFor="subagent-provider">Subagent Provider (Optional)</label>
                 <select
+                  id="subagent-provider"
                   value={providerOverrides.subagent_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
                 >
@@ -352,8 +355,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Model (Optional)</label>
+                <label htmlFor="subagent-model">Subagent Model (Optional)</label>
                 <input
+                  id="subagent-model"
                   type="text"
                   placeholder="Default (Settings)"
                   value={providerOverrides.subagent_model}

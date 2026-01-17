@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw } from 'lucide-react';
+import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader2, RefreshCw } from 'lucide-react';
 import * as api from '../api';
 
 const ApiKeysModal = ({ isOpen, onClose }) => {
@@ -180,7 +180,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
           disabled
           aria-label="Testing key..."
         >
-          <Loader size={14} className="spin" />
+          <Loader2 size={14} className="spin" />
         </button>
       );
     }
@@ -237,11 +237,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content card glass">
+      <div className="modal-content card glass" role="dialog" aria-modal="true" aria-labelledby="api-config-title">
         <div className="modal-header">
           <div className="header-title">
             <Key size={20} className="accent" />
-            <h2>API Configuration</h2>
+            <h2 id="api-config-title">API Configuration</h2>
           </div>
           <button
             className="close-btn"
@@ -255,7 +255,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         <div className="modal-body">
           {loading ? (
             <div className="loading-state">
-              <Loader size={24} className="spin" />
+              <Loader2 size={24} className="spin" />
               <span>Loading settings...</span>
             </div>
           ) : (
@@ -279,10 +279,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               )}
 
               <div className="form-group">
-                <label>OpenRouter API Key (Recommended)</label>
+                <label htmlFor="key-openrouter">OpenRouter API Key (Recommended)</label>
                 {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="key-openrouter"
                     type="password"
                     placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
                     value={keys.openrouter_key}
@@ -294,10 +295,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>OpenAI API Key</label>
+                <label htmlFor="key-openai">OpenAI API Key</label>
                 {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="key-openai"
                     type="password"
                     placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
                     value={keys.openai_key}
@@ -308,10 +310,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>LiteLLM API Key</label>
+                <label htmlFor="key-litellm">LiteLLM API Key</label>
                 {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="key-litellm"
                     type="password"
                     placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
                     value={keys.litellm_key}
@@ -323,10 +326,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>Anthropic API Key</label>
+                <label htmlFor="key-anthropic">Anthropic API Key</label>
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="key-anthropic"
                     type="password"
                     placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
                     value={keys.anthropic_key}
@@ -337,10 +341,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>Sec-Gemini API Key</label>
+                <label htmlFor="key-sec-gemini">Sec-Gemini API Key</label>
                 {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="key-sec-gemini"
                     type="password"
                     placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
                     value={keys.sec_gemini_key}
