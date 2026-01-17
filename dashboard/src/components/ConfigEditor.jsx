@@ -231,14 +231,30 @@ const ConfigEditor = () => {
         .config-item span { overflow: hidden; text-overflow: ellipsis; }
         .config-item:hover { background: rgba(255,255,255,0.05); }
         .config-item.selected { background: rgba(59, 130, 246, 0.1); color: var(--accent-primary); }
+        .config-item:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
 
         .editor-main { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
         .editor-toolbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); gap: 1rem; flex-wrap: wrap; }
         .path-display { font-family: monospace; font-size: 0.9rem; color: var(--text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 1; }
         .path-input { background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 4px 8px; color: var(--text-primary); border-radius: 4px; width: 100%; min-width: 0; max-width: 300px; }
+        .path-input:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
         .status-msg { font-size: 0.8rem; color: var(--text-muted); }
         .danger { color: var(--error); }
+        .btn-icon:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+        .btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
 
         .visual-config { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
         .visual-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 0.75rem; }
@@ -248,11 +264,23 @@ const ConfigEditor = () => {
         .form-group { display: flex; flex-direction: column; gap: 6px; }
         .form-group label { font-size: 0.8rem; color: var(--text-secondary); }
         .form-group input[type="number"] { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; padding: 8px 10px; }
+        .form-group input[type="number"]:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .form-group.checkbox { align-items: flex-start; }
         .form-group.checkbox input { margin-top: 4px; }
+        .form-group.checkbox input:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .hint { font-size: 0.75rem; color: var(--text-muted); }
 
-        .code-editor { flex: 1; background: #0d0d10; border: 1px solid var(--border-color); border-radius: 6px; color: #d1d1d1; padding: 1rem; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 14px; line-height: 1.5; resize: none; outline: none; min-height: 200px; }
+        .code-editor { flex: 1; background: #0d0d10; border: 1px solid var(--border-color); border-radius: 6px; color: #d1d1d1; padding: 1rem; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 14px; line-height: 1.5; resize: none; min-height: 200px; }
+        .code-editor:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
 
         @media (max-width: 768px) {
