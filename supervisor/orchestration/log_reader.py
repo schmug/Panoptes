@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import aiofiles
+from ..utils import read_file_tail
 
 if TYPE_CHECKING:
     from .instance_manager import InstanceManager
@@ -94,29 +95,18 @@ class LogReader:
                 # Fallback to realtime context if final result doesn't exist
                 context_file = instance_log_dir / "realtime_context.txt"
                 if context_file.exists():
-                    async with aiofiles.open(context_file, "r") as f:
-                        content = await f.read()
-                        if tail_lines:
-                            # Bolt optimization: Use rfind to avoid splitting entire large file
-                            # When requesting 100 lines from 500k lines, this is ~5000x faster
-                            # and avoids O(N) memory allocation for the list of lines
-                            pos = len(content)
-                            found = 0
-                            while found < tail_lines and pos > 0:
-                                pos = content.rfind("\n", 0, pos)
-                                if pos != -1:
-                                    found += 1
-                                else:
-                                    break
+                    if tail_lines:
+                         # Bolt optimization: Use efficient async backward reading
+                         content = await read_file_tail(context_file, tail_lines=tail_lines)
+                    else:
+                        async with aiofiles.open(context_file, "r") as f:
+                            content = await f.read()
 
-                            if pos != -1:
-                                content = content[pos + 1 :]
-
-                        # Only append if content is not empty
-                        if content:
-                            logs_content.append(
-                                content
-                            )  # Remove the "=== Realtime Context ===" header
+                    # Only append if content is not empty
+                    if content:
+                        logs_content.append(
+                            content
+                        )  # Remove the "=== Realtime Context ===" header
 
             if not logs_content:
                 return f"📝 No readable logs found for instance {instance_id}"

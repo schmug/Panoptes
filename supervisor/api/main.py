@@ -40,6 +40,7 @@ from ..submissions.sarif import get_sarif_from_session
 from ..report import ReportGenerator, ReportDataAggregator
 from ..tracing import init_tracing, shutdown_tracing, is_tracing_initialized
 from ..cost_tracking import load_session_costs, format_cost, format_tokens
+from ..utils import read_file_tail
 
 logger = logging.getLogger(__name__)
 
@@ -262,9 +263,9 @@ async def get_session_logs(
     if not log_file.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
-    with open(log_file, "r") as f:
-        lines = f.readlines()
-        return {"logs": "".join(lines[-tail:])}
+    # Bolt optimization: Use efficient async backward reading
+    logs = await read_file_tail(log_file, tail_lines=tail)
+    return {"logs": logs}
 
 
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
@@ -406,9 +407,10 @@ async def get_instance_logs(
         )
         if not instance_log.exists():
             raise HTTPException(status_code=404, detail="Instance log not found")
-        with open(instance_log, "r") as f:
-            lines = f.readlines()
-            return {"logs": "".join(lines[-tail:])}
+
+        # Bolt optimization: Use efficient async backward reading
+        logs = await read_file_tail(instance_log, tail_lines=tail)
+        return {"logs": logs}
 
     logs = await orchestrator.log_reader.read_instance_logs(
         instance_id, tail_lines=tail
