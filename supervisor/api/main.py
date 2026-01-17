@@ -306,7 +306,7 @@ async def get_session_logs(
                         content = content[pos + 1 :]
 
         return {
-            "offset": offset,
+            "offset": file_size,
             "size": file_size,
             "logs": content,
         }
