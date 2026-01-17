@@ -161,6 +161,10 @@ const VulnerabilityCard = ({ entry }) => {
           color: var(--text-muted);
           padding: 0;
         }
+        .expand-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .vuln-title {
           flex: 1;
           font-weight: 500;
@@ -394,6 +398,10 @@ const FindingsPanel = ({ sessionId }) => {
         .tab:hover {
           background: rgba(255, 255, 255, 0.05);
           color: var(--text-secondary);
+        }
+        .tab:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .tab.active {
           background: var(--bg-tertiary);

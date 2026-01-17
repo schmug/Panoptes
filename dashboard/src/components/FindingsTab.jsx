@@ -89,6 +89,10 @@ const CtfFindingCard = ({ challengeName, submission, onCopy }) => {
           opacity: 0.5;
           transition: opacity 0.2s;
         }
+        .copy-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .finding-card:hover .copy-btn {
           opacity: 1;
         }
@@ -285,6 +289,10 @@ Found: ${timestamp}`;
         .expand-btn {
           color: var(--text-muted);
           padding: 0;
+        }
+        .expand-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .card-title {
           font-weight: 600;
@@ -557,11 +565,12 @@ const FilterBar = ({
           border-radius: var(--radius-sm);
           color: var(--text-primary);
           font-size: 0.9rem;
-          transition: border-color 0.2s;
+          transition: border-color 0.2s, box-shadow 0.2s;
         }
         .search-box input:focus {
           outline: none;
           border-color: var(--accent-primary);
+          box-shadow: 0 0 0 3px var(--accent-glow);
         }
         .search-box input::placeholder {
           color: var(--text-muted);
@@ -576,6 +585,10 @@ const FilterBar = ({
         .clear-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.1);
+        }
+        .clear-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .filter-toggle {
           display: flex;
@@ -593,6 +606,10 @@ const FilterBar = ({
         .filter-toggle:hover, .filter-toggle.active {
           border-color: var(--accent-primary);
           color: var(--text-primary);
+        }
+        .filter-toggle:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .filter-count {
           background: var(--accent-primary);
@@ -623,6 +640,10 @@ const FilterBar = ({
         .sort-select select:focus {
           outline: none;
         }
+        .sort-select select:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .clear-all-btn {
           display: flex;
           align-items: center;
@@ -638,6 +659,10 @@ const FilterBar = ({
         }
         .clear-all-btn:hover {
           background: rgba(239, 68, 68, 0.2);
+        }
+        .clear-all-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .filter-panel {
           margin-top: 1rem;
@@ -680,6 +705,10 @@ const FilterBar = ({
         .chip:hover {
           border-color: var(--chip-color, var(--accent-primary));
           color: var(--chip-color, var(--accent-primary));
+        }
+        .chip:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .chip.active {
           background: var(--chip-color, var(--accent-primary));
@@ -1181,6 +1210,10 @@ const FindingsTab = ({ sessionId }) => {
           cursor: pointer;
           transition: all 0.2s;
         }
+        .btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .btn-primary {
           background: var(--accent-primary);
           color: white;
@@ -1221,6 +1254,10 @@ const FindingsTab = ({ sessionId }) => {
         .tab-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.05);
+        }
+        .tab-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .tab-btn.active {
           color: var(--text-primary);
@@ -1268,6 +1305,10 @@ const FindingsTab = ({ sessionId }) => {
         }
         .btn-text:hover:not(:disabled) {
           background: rgba(59, 130, 246, 0.1);
+        }
+        .btn-text:focus-visible:not(:disabled) {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .btn-text:disabled {
           color: var(--text-muted);
