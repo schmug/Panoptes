@@ -54,8 +54,16 @@ const TodoItem = ({ item, sessionId, onUpdate }) => {
         }
         .todo-row:hover { background: rgba(255,255,255,0.03); }
         .expand-btn { color: var(--text-muted); padding: 2px; }
+        .expand-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .spacer { width: 18px; }
         .status-icon.completed { color: var(--success); }
+        .status-icon:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .status-icon.pending .circle { width: 14px; height: 14px; border: 2px solid var(--text-muted); border-radius: 50%; margin: 1px; }
         .todo-text { flex: 1; display: flex; align-items: center; gap: 8px; }
         .description { font-size: 0.9rem; }
@@ -172,13 +180,30 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
         .instance-time { font-size: 0.75rem; color: var(--text-muted); }
         .followup-input { display: flex; gap: 4px; }
         .followup-input input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 6px; font-size: 0.8rem; color: var(--text-primary); }
-        .followup-input button { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-primary); color: white; }
+        .followup-input input:focus {
+          outline: none;
+          border-color: var(--accent-primary);
+          box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .followup-input button { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-primary); color: white; cursor: pointer; }
+        .followup-input button:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .instance-logs { margin-top: 8px; background: #000; border: 1px solid #222; padding: 8px; border-radius: 4px; }
         .logs-header { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; }
         .instance-logs pre { font-size: 0.7rem; color: #aaa; overflow-x: auto; max-height: 150px; margin: 0; }
         .danger { color: var(--error); }
         .btn-icon.active { color: var(--accent-primary); }
+        .btn-icon:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.7rem; cursor: pointer; }
+        .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
       `}</style>
     </div>
   );
@@ -253,8 +278,21 @@ const NotesPanel = ({ sessionId }) => {
         .note-item { padding: 8px; background: rgba(255,255,255,0.03); border-radius: 4px; font-size: 0.85rem; }
         .note-input { display: flex; flex-direction: column; gap: 8px; }
         .note-input textarea { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; padding: 8px; font-size: 0.85rem; color: var(--text-primary); resize: vertical; min-height: 60px; }
+        .note-input textarea:focus {
+          outline: none;
+          border-color: var(--accent-primary);
+          box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .note-input .btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .error-message { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; margin-bottom: 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; color: var(--error); font-size: 0.85rem; }
         .error-message .btn-text { background: none; border: none; color: var(--error); font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+        .error-message .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
       `}</style>
     </div>
   );
@@ -299,6 +337,10 @@ const HistoryPanel = ({ sessionId }) => {
         .history-content { padding: 12px; max-height: ${expanded ? '800px' : '200px'}; overflow-y: auto; background: #080808; border: 1px solid #1a1a1a; }
         .history-content pre { font-family: monospace; font-size: 0.8rem; color: #aaa; white-space: pre-wrap; margin: 0; }
         .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.75rem; cursor: pointer; margin-left: auto; }
+        .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
       `}</style>
     </div>
   );
@@ -431,7 +473,15 @@ const CostPanel = ({ sessionId }) => {
         .breakdown-label { color: var(--text-secondary); }
         .breakdown-value { color: var(--text-primary); font-family: monospace; }
         .btn-text { background: none; border: none; color: var(--accent-primary); font-size: 0.75rem; cursor: pointer; margin-left: auto; }
+        .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .error-message { padding: 1rem; color: var(--error); display: flex; align-items: center; justify-content: space-between; }
+        .error-message .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
       `}</style>
     </div>
   );
@@ -564,6 +614,10 @@ const SessionDetail = ({ sessionId }) => {
           .main-tab:hover {
             color: var(--text-primary);
             background: rgba(255, 255, 255, 0.05);
+          }
+          .main-tab:focus-visible {
+            outline: var(--focus-ring-width) solid var(--focus-ring-color);
+            outline-offset: var(--focus-ring-offset);
           }
           .main-tab.active {
             color: var(--text-primary);
@@ -755,6 +809,10 @@ const SessionDetail = ({ sessionId }) => {
         .export-actions .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 0.75rem 1rem; }
         .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease; }
         .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent-primary); }
+        .btn-secondary:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .btn-block { display: block; width: 100%; }
         .export-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center; }
         .findings-section .section-header { flex-wrap: wrap; }
@@ -775,6 +833,10 @@ const SessionDetail = ({ sessionId }) => {
         .findings-view-toggle .toggle-btn:hover {
           color: var(--text-secondary);
           background: rgba(255, 255, 255, 0.05);
+        }
+        .findings-view-toggle .toggle-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .findings-view-toggle .toggle-btn.active {
           color: var(--accent-primary);
