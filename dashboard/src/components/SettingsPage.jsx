@@ -114,6 +114,7 @@ const ModelsTab = () => {
         .empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 2rem; color: var(--text-muted); text-align: center; }
         .loading-state, .error-state { display: flex; align-items: center; gap: 12px; padding: 2rem; justify-content: center; }
         .error-state { flex-direction: column; color: var(--error); }
+        .error-state .btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
       `}</style>
     </div>
   );
@@ -466,11 +467,15 @@ const SessionDefaultsTab = () => {
         .form-group { display: flex; flex-direction: column; gap: 6px; }
         .form-group label { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
         .form-group input { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; }
+        .form-group input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .form-group select { background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem; }
+        .form-group select:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .checkbox-grid { display: flex; flex-wrap: wrap; gap: 1rem; }
         .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; color: var(--text-secondary); }
         .checkbox-item input { width: 16px; height: 16px; accent-color: var(--accent-primary); }
+        .checkbox-item input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .form-actions { display: flex; justify-content: flex-end; padding-top: 1rem; }
+        .form-actions .btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .loading-state { display: flex; align-items: center; gap: 12px; padding: 2rem; justify-content: center; }
       `}</style>
     </div>
@@ -698,6 +703,7 @@ const PromptsTab = () => {
         .category-label { font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; display: block; margin-bottom: 6px; padding-left: 8px; }
         .prompt-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border-radius: 6px; font-size: 0.85rem; color: var(--text-secondary); background: none; border: none; cursor: pointer; text-align: left; transition: all 0.15s ease; }
         .prompt-item:hover { background: rgba(255, 255, 255, 0.05); }
+        .prompt-item:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .prompt-item.selected { background: rgba(59, 130, 246, 0.1); color: var(--accent-primary); }
         .prompt-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .custom-badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; background: rgba(59, 130, 246, 0.15); color: var(--accent-primary); font-weight: 500; }
@@ -710,11 +716,12 @@ const PromptsTab = () => {
         .variables-label { font-size: 0.75rem; color: var(--text-muted); }
         .variable-tag { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--bg-tertiary); color: var(--accent-primary); }
         .editor-actions { display: flex; gap: 8px; flex-shrink: 0; }
+        .editor-actions .btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
         .error-banner { display: flex; align-items: center; gap: 8px; padding: 12px; background: rgba(239, 68, 68, 0.1); border-radius: 8px; color: var(--error); font-size: 0.85rem; }
 
         .prompt-textarea { flex: 1; min-height: 300px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; color: var(--text-primary); font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.85rem; line-height: 1.6; resize: vertical; }
-        .prompt-textarea:focus { outline: none; border-color: var(--accent-primary); }
+        .prompt-textarea:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
         .default-content { margin-top: 1rem; }
         .default-content summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); padding: 8px 0; }
@@ -777,6 +784,7 @@ const SettingsPage = () => {
         .tabs-nav { display: flex; border-bottom: 1px solid var(--border-color); background: var(--bg-tertiary); }
         .tab-btn { display: flex; align-items: center; gap: 8px; padding: 1rem 1.5rem; font-size: 0.9rem; font-weight: 500; color: var(--text-secondary); background: none; border: none; cursor: pointer; transition: all 0.15s ease; border-bottom: 2px solid transparent; margin-bottom: -1px; }
         .tab-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.03); }
+        .tab-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
         .tab-btn.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); background: var(--bg-secondary); }
 
         .tab-content { padding: 1.5rem; }
