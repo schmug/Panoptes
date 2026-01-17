@@ -312,6 +312,11 @@ const LogPanel = ({ sessionId }) => {
           cursor: pointer;
         }
 
+        .expand-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .panel-content {
           display: flex;
           flex-direction: column;
@@ -344,6 +349,11 @@ const LogPanel = ({ sessionId }) => {
           outline: none;
         }
 
+        .search-box:focus-within {
+          border-color: var(--accent-primary);
+          box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
         .search-box input::placeholder {
           color: var(--text-muted);
         }
@@ -358,6 +368,11 @@ const LogPanel = ({ sessionId }) => {
 
         .clear-btn:hover {
           color: var(--text-primary);
+        }
+
+        .clear-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .filter-group {
@@ -392,6 +407,11 @@ const LogPanel = ({ sessionId }) => {
           background: rgba(255, 255, 255, 0.1);
         }
 
+        .level-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
         .level-btn.active {
           background: color-mix(in srgb, var(--level-color) 20%, transparent);
           border-color: var(--level-color);
@@ -422,6 +442,11 @@ const LogPanel = ({ sessionId }) => {
 
         .btn-text:hover {
           text-decoration: underline;
+        }
+
+        .btn-text:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .log-container {
@@ -499,6 +524,11 @@ const LogPanel = ({ sessionId }) => {
 
         .auto-scroll-toggle input {
           cursor: pointer;
+        }
+
+        .auto-scroll-toggle input:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
 
         .update-hint {
