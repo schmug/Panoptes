@@ -178,6 +178,10 @@ const UnifiedFindingCard = ({ finding }) => {
           color: var(--text-muted);
           padding: 0;
         }
+        .expand-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .finding-title {
           flex: 1;
           font-weight: 500;
@@ -469,6 +473,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           .retry-btn:hover {
             opacity: 0.9;
           }
+          .retry-btn:focus-visible {
+            outline: var(--focus-ring-width) solid var(--focus-ring-color);
+            outline-offset: var(--focus-ring-offset);
+          }
         `}</style>
       </div>
     );
@@ -698,7 +706,7 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .search-input:focus {
           outline: none;
           border-color: var(--accent-primary);
-          box-shadow: 0 0 0 2px var(--accent-glow);
+          box-shadow: 0 0 0 3px var(--accent-glow);
         }
         .search-input::placeholder {
           color: var(--text-muted);
@@ -716,6 +724,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .clear-search-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.1);
+        }
+        .clear-search-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .filter-dropdown-wrapper {
           position: relative;
@@ -749,6 +761,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           outline: none;
           border-color: var(--accent-primary);
         }
+        .filter-dropdown:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .filter-dropdown option {
           background: var(--bg-secondary);
           color: var(--text-primary);
@@ -766,6 +782,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .clear-filters-btn:hover {
           color: var(--text-primary);
           background: rgba(255, 255, 255, 0.05);
+        }
+        .clear-filters-btn:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .sort-bar {
           display: flex;
@@ -797,6 +817,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
           background: rgba(255, 255, 255, 0.05);
           border-color: var(--border-color);
         }
+        .sort-header:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
         .sort-header.active {
           color: var(--accent-primary);
           background: rgba(59, 130, 246, 0.1);
@@ -822,6 +846,10 @@ const AggregatedFindingsPanel = ({ sessionId }) => {
         .btn-link:hover {
           color: var(--accent-secondary);
           text-decoration: underline;
+        }
+        .btn-link:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
         }
         .summary-item {
           display: flex;
