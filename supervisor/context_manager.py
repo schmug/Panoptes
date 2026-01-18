@@ -306,7 +306,7 @@ class ContextManager:
 
             return response.choices[0].message.content or "Summary generation failed"
 
-        except Exception as e:
+        except (OSError, ValueError, KeyError, AttributeError) as e:
             logging.error(
                 f"❌ ContextManager: Summarization failed: {type(e).__name__}: {e}"
             )
