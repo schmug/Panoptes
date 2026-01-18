@@ -17,7 +17,7 @@ def settings_store_fixture(tmp_path, monkeypatch):
     store = SettingsStore(settings_dir=tmp_path / "settings")
 
     # Patch the global settings_store used by the API
-    monkeypatch.setattr("supervisor.api.main.settings_store", store)
+    monkeypatch.setattr("supervisor.api.routers.settings.settings_store", store)
     monkeypatch.setattr("supervisor.api.settings.settings_store", store)
 
     return store

@@ -26,8 +26,8 @@ class TestGetReportEndpoint:
         response = client.get("/sessions/test/report?format=txt")
         assert response.status_code == 422  # Validation error
 
-    @patch("supervisor.api.main._get_session_dir")
-    @patch("supervisor.api.main.ReportGenerator")
+    @patch("supervisor.api.routers.reports._get_session_dir")
+    @patch("supervisor.api.routers.reports.ReportGenerator")
     def test_get_report_csv(
         self,
         mock_generator_class: AsyncMock,
@@ -49,8 +49,8 @@ class TestGetReportEndpoint:
         assert response.status_code == 200
         assert response.headers["content-type"] == "text/csv; charset=utf-8"
 
-    @patch("supervisor.api.main._get_session_dir")
-    @patch("supervisor.api.main.ReportGenerator")
+    @patch("supervisor.api.routers.reports._get_session_dir")
+    @patch("supervisor.api.routers.reports.ReportGenerator")
     def test_get_report_generates_if_not_exists(
         self,
         mock_generator_class: AsyncMock,
@@ -85,9 +85,9 @@ class TestGenerateReportEndpoint:
         response = client.post("/sessions/nonexistent/report/generate")
         assert response.status_code == 404
 
-    @patch("supervisor.api.main._get_session_dir")
-    @patch("supervisor.api.main.ReportGenerator")
-    @patch("supervisor.api.main.ReportDataAggregator")
+    @patch("supervisor.api.routers.reports._get_session_dir")
+    @patch("supervisor.api.routers.reports.ReportGenerator")
+    @patch("supervisor.api.routers.reports.ReportDataAggregator")
     def test_generate_report_success(
         self,
         mock_aggregator_class: AsyncMock,
@@ -131,8 +131,8 @@ class TestGetReportDataEndpoint:
         response = client.get("/sessions/nonexistent/report/data")
         assert response.status_code == 404
 
-    @patch("supervisor.api.main._get_session_dir")
-    @patch("supervisor.api.main.ReportDataAggregator")
+    @patch("supervisor.api.routers.reports._get_session_dir")
+    @patch("supervisor.api.routers.reports.ReportDataAggregator")
     def test_get_report_data_success(
         self,
         mock_aggregator_class: AsyncMock,

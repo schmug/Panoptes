@@ -1,0 +1,25 @@
+vuln_type: xss
+required_evidence:
+  - JavaScript execution proof (alert, console output, or DOM manipulation)
+  - HTTP request showing the XSS payload
+  - Screenshot or HTML source showing injected script
+  - Context of injection (reflected, stored, DOM-based)
+forbidden_patterns:
+  - CSP blocks execution
+  - HTTPOnly cookie prevents theft
+  - Input sanitization removes script tags
+  - Output encoding prevents execution
+minimum_severity: medium
+require_reproduction: true
+auto_reject_conditions:
+  - No JavaScript execution demonstrated
+  - CSP successfully blocks payload
+  - XSS auditor/filter blocks the attack
+  - Only HTML injection without script execution
+  - Self-XSS with no practical attack vector
+  - Requires social engineering beyond normal phishing
+custom_checks:
+  require_js_execution: true
+  check_cookie_access: true
+  verify_context: true
+  require_impact_demonstration: true

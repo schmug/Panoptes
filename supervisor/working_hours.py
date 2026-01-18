@@ -5,7 +5,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Tuple, Optional
-import pytz
+import pytz  # type: ignore[import-untyped]
 
 
 class WorkingHoursManager:

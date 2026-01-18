@@ -7,7 +7,7 @@ import json
 import logging
 import asyncio
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 import aiofiles
 from ..vulnerability_storage import get_session_vulnerability_storage
@@ -32,8 +32,8 @@ class TriageTools:
 
         # Current triage state
         self.current_phase = 1
-        self.phase_results = {}
-        self.vulnerability_data = None
+        self.phase_results: Dict[int, Dict[str, Any]] = {}
+        self.vulnerability_data: Optional[Dict[str, Any]] = None
 
         logging.info(f"🔧 Initialized TriageTools in {session_dir}")
 
@@ -769,6 +769,8 @@ class TriageTools:
     async def _send_directly_to_slack(self, payload: Dict[str, Any]) -> None:
         """Send vulnerability report directly to Slack (benchmark mode)."""
         webhook_url = self.task_config.get("slack_webhook_url")
+        if not webhook_url or not isinstance(webhook_url, str):
+            raise ValueError("slack_webhook_url not configured or invalid")
         try:
             # Use curl to post to webhook
             process = await asyncio.create_subprocess_exec(

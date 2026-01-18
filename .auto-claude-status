@@ -1,0 +1,25 @@
+{
+  "active": true,
+  "spec": "010-technical-debt-cleanup",
+  "state": "building",
+  "subtasks": {
+    "completed": 7,
+    "total": 9,
+    "in_progress": 1,
+    "failed": 0
+  },
+  "phase": {
+    "current": "Verify Test Files Organization",
+    "id": null,
+    "total": 1
+  },
+  "workers": {
+    "active": 0,
+    "max": 1
+  },
+  "session": {
+    "number": 9,
+    "started_at": "2026-01-14T21:44:52.116688"
+  },
+  "last_update": "2026-01-14T22:16:06.205945"
+}

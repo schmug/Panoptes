@@ -13,7 +13,7 @@ class TestListSessions:
 
     def test_list_sessions_returns_list(self, api_client):
         """Test that listing sessions returns a list."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.list_sessions.return_value = []
 
             response = api_client.get("/sessions")
@@ -23,7 +23,7 @@ class TestListSessions:
 
     def test_list_sessions_with_active_sessions(self, api_client):
         """Test listing sessions when there are active sessions."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.list_sessions.return_value = [
                 {"session_id": "test-123", "status": "running"},
                 {"session_id": "test-456", "status": "completed"},
@@ -41,7 +41,7 @@ class TestCreateSession:
 
     def test_create_session_success(self, api_client):
         """Test creating a new session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.start_session = AsyncMock(return_value="session-abc123")
 
             response = api_client.post(
@@ -57,7 +57,7 @@ class TestCreateSession:
 
     def test_create_session_with_all_options(self, api_client):
         """Test creating session with all options."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.start_session = AsyncMock(return_value="session-full")
 
             response = api_client.post(
@@ -77,7 +77,7 @@ class TestCreateSession:
 
     def test_create_session_error(self, api_client):
         """Test session creation error handling."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.start_session = AsyncMock(
                 side_effect=Exception("Failed to start")
             )
@@ -96,7 +96,7 @@ class TestGetSession:
 
     def test_get_active_session(self, api_client):
         """Test getting an active session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.running = True
             mock_orchestrator.duration_minutes = 60
@@ -116,7 +116,7 @@ class TestGetSession:
 
     def test_get_nonexistent_session(self, api_client, tmp_path, monkeypatch):
         """Test getting a nonexistent session returns 404."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.get_session.return_value = None
 
             # Patch the logs directory to use tmp_path (which won't have the session)
@@ -132,7 +132,7 @@ class TestStopSession:
 
     def test_stop_session(self, api_client):
         """Test stopping a running session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.stop_session = AsyncMock()
 
             response = api_client.post("/sessions/test-session/stop")
@@ -147,7 +147,7 @@ class TestGetSessionLogs:
 
     def test_get_logs_active_session(self, api_client, tmp_path):
         """Test getting logs from active session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.session_dir = tmp_path
 
@@ -164,7 +164,7 @@ class TestGetSessionLogs:
 
     def test_get_logs_validates_tail_parameter(self, api_client):
         """Test that tail parameter is validated."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.get_session.return_value = None
 
             # Test exceeding max
@@ -177,7 +177,7 @@ class TestGetSessionLogs:
 
     def test_get_logs_missing_file(self, api_client, tmp_path):
         """Test getting logs when file doesn't exist."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.session_dir = tmp_path
             mock_registry.get_session.return_value = mock_orchestrator
@@ -192,7 +192,7 @@ class TestGetSessionTodos:
 
     def test_get_todos_active_session(self, api_client, tmp_path):
         """Test getting todos from active session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.session_dir = tmp_path
 
@@ -210,7 +210,7 @@ class TestGetSessionTodos:
 
     def test_get_todos_empty(self, api_client, tmp_path):
         """Test getting todos when none exist."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.session_dir = tmp_path
             mock_registry.get_session.return_value = mock_orchestrator
@@ -226,7 +226,7 @@ class TestGetSessionInstances:
 
     def test_get_instances_active_session(self, api_client):
         """Test getting instances from active session."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_orchestrator = MagicMock()
             mock_orchestrator.instance_manager.get_active_instances = AsyncMock(
                 return_value={
@@ -241,7 +241,7 @@ class TestGetSessionInstances:
 
     def test_get_instances_no_session(self, api_client):
         """Test getting instances when session doesn't exist."""
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.get_session.return_value = None
 
             response = api_client.get("/sessions/nonexistent/instances")

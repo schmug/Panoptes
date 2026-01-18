@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Backend settings storage for API keys ([#142](https://github.com/schmug/Panoptes/pull/142))
 - Visual config editor controls for TODO generation token limits and web search toggles. ([#175](https://github.com/schmug/Panoptes/pull/175))
 
+### Changed
+- Refactor API endpoints from monolithic main.py into 13 domain-specific routers (sessions, instances, configs, todos, notes, findings, costs, reports, settings, prompts, ollama, litellm, health) for improved maintainability and reduced file size by 94%
+
 ### Fixed
 - SARIF export now includes session vulnerability storage and triage instance logs ([#171](https://github.com/schmug/Panoptes/pull/171))
 - Security issues identified in code review ([#149](https://github.com/schmug/Panoptes/pull/149))

@@ -170,6 +170,98 @@ python -m supervisor.supervisor [OPTIONS]
 **Benchmark Mode**: Uses modular submission system for specialized testing (e.g., CTF challenges, direct submissions)
 **Finish-on-Submit Mode**: Session ends early when a vulnerability is submitted (use with `--finish-on-submit`)
 
+## Triage Validation System
+
+Panoptes includes an enhanced 3-phase triage validation system to reduce false positives and provide structured vulnerability assessment.
+
+### Overview
+
+All vulnerability findings in **Normal Mode** go through three phases:
+1. **Phase 1: Initial Review** - Validate against rules and check for duplicates
+2. **Phase 2: Reproduction Attempt** - Verify exploitability with evidence
+3. **Phase 3: Severity Assessment** - Calculate CVSS score and confidence level
+
+### Key Features
+
+- **Configurable Validation Rules** - Per-vulnerability-type YAML rules (`configs/triage_rules/`)
+- **CVSS v3.1 Auto-Calculation** - Automatic base score calculation with full vector strings
+- **AI Confidence Scoring** - 0.0-1.0 confidence scores for each finding
+- **Enhanced Auto-Deduplication** - Similarity scoring against historical findings (80% threshold)
+- **False Positive Rate Tracking** - Per-session FP monitoring (Phase 1 rejections + Phase 2 non-reproductions)
+- **Triage Feedback Loop** - User feedback improves future accuracy
+
+### Validation Rules
+
+Rules are stored in `configs/triage_rules/` and can be customized per vulnerability type:
+
+```yaml
+# Example: configs/triage_rules/sql_injection.yaml
+vuln_type: sql_injection
+required_evidence:
+  - HTTP request with injection payload
+  - Database error or query result
+  - Proof of data exfiltration
+forbidden_patterns:
+  - Generic SQL error without injection proof
+  - WAF detection without bypass
+minimum_severity: medium
+require_reproduction: true
+auto_reject_conditions:
+  - No SQL query injection demonstrated
+  - Cannot retrieve data from database
+custom_checks:
+  verify_data_exfiltration: true
+```
+
+**Managing rules:**
+- Create/edit YAML files in `configs/triage_rules/`
+- Use the dashboard Triage → Validation Rules editor
+- Use the REST API (see [docs/triage-validation.md](triage-validation.md#api-reference))
+
+### Triage Dashboard
+
+Access via session → **Triage** tab:
+- View FP rate statistics (total triages, valid findings, FP rate %)
+- Filter findings by severity, confidence level, and status
+- Search across all finding fields
+- View CVSS scores with metric breakdown tooltips
+- Edit validation rules with visual editor
+- Submit feedback on findings (valid/false positive)
+
+### API Endpoints
+
+**Get triage statistics:**
+```bash
+curl http://localhost:8000/sessions/{session_id}/triage/stats
+```
+
+**Submit feedback on finding:**
+```bash
+curl -X POST http://localhost:8000/sessions/{session_id}/findings/{finding_id}/feedback \
+  -H "Content-Type: application/json" \
+  -d '{"is_valid": false, "comment": "Not exploitable"}'
+```
+
+**List validation rules:**
+```bash
+curl http://localhost:8000/triage/rules
+```
+
+### Configuration
+
+No CLI flags or environment variables required - triage validation is enabled by default in Normal Mode.
+
+To disable triage (for CTF/benchmark mode):
+```bash
+python -m supervisor.supervisor --config-file config.yaml --benchmark-mode
+```
+
+### Detailed Documentation
+
+For comprehensive documentation including CVSS calculation, confidence scoring, deduplication algorithms, and best practices, see:
+
+**[docs/triage-validation.md](triage-validation.md)**
+
 ## Nuclei Integration
 
 Panoptes can run ProjectDiscovery Nuclei as a prescan and as an on-demand supervisor tool.

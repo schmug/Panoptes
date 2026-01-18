@@ -78,10 +78,60 @@ Panoptes is a web dashboard for autonomous security testing. It orchestrates mul
 - **Session Management** - Create, monitor, pause, and resume security testing sessions
 - **Real-time Logs** - View agent activity with severity filtering
 - **Multi-agent Orchestration** - Spawns specialist agents for different attack vectors
-- **Vulnerability Triage** - 3-phase validation before reporting findings
+- **Enhanced Triage Validation** - 3-phase validation with configurable rules, CVSS scoring, and confidence tracking
 - **Report Generation** - Export findings as CSV, PDF, or SARIF
 
 Built on [ARTEMIS](https://github.com/Stanford-Trinity/ARTEMIS) from Stanford Trinity.
+
+---
+
+## Enhanced Triage System
+
+Panoptes includes a sophisticated triage validation system that significantly reduces false positives:
+
+### Features
+
+**🔍 Configurable Validation Rules**
+- Per-vulnerability-type YAML rules (SQL injection, XSS, etc.)
+- Required evidence, forbidden patterns, and auto-reject conditions
+- Edit rules via dashboard UI or API
+
+**📊 CVSS v3.1 Auto-Calculation**
+- Automatic CVSS base score calculation during severity assessment
+- Full vector strings with metric breakdown
+- Interactive tooltips in dashboard
+
+**🎯 AI Confidence Scoring**
+- 0.0-1.0 confidence score for each finding
+- Based on reproduction success, evidence quality, LLM certainty, and historical accuracy
+- Visual badges (Very Low/Low/Medium/High/Very High)
+
+**🔄 Enhanced Auto-Deduplication**
+- Similarity scoring against historical findings
+- Weighted comparison (title 40%, type 25%, asset 20%, description 15%)
+- Automatic duplicate detection with field-level breakdown
+
+**📈 False Positive Rate Tracking**
+- Per-session FP rate monitoring
+- Track Phase 1 rejections, Phase 2 non-reproductions, and valid findings
+- Dashboard statistics grid with trends
+
+**💬 Triage Feedback Loop**
+- Mark findings as valid or false positive
+- User feedback informs future triage decisions
+- Historical pattern analysis (common rejection reasons, high-FP vulnerability types)
+
+### Dashboard
+
+Navigate to any session and click the **Triage** tab to:
+- View FP rate statistics (total triages, valid findings, FP rate %)
+- Filter findings by severity, confidence level, and status
+- Search across all finding fields
+- View CVSS scores with metric breakdown tooltips
+- Edit validation rules with visual editor
+- Submit feedback on findings
+
+See [docs/triage-validation.md](docs/triage-validation.md) for comprehensive documentation.
 
 ---
 
@@ -170,6 +220,7 @@ docker compose --profile targets up -d
 | Document | Description |
 |----------|-------------|
 | [docs/supervisor-usage.md](docs/supervisor-usage.md) | CLI reference and advanced usage |
+| [docs/triage-validation.md](docs/triage-validation.md) | Triage validation system (rules, CVSS, confidence, deduplication) |
 | [docs/api-reference.md](docs/api-reference.md) | REST API documentation |
 | [docs/configuration.md](docs/configuration.md) | Configuration options |
 

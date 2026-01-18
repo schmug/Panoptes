@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 from .nuclei import (
     DEFAULT_MAX_FINDINGS,

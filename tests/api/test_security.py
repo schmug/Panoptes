@@ -11,7 +11,7 @@ class TestSessionSecurity:
     def test_codex_binary_ignored_in_create_session(self, api_client):
         """Test that passing codex_binary in the request is ignored or rejected."""
 
-        with patch("supervisor.api.main.registry") as mock_registry:
+        with patch("supervisor.api.routers.sessions.registry") as mock_registry:
             mock_registry.start_session = AsyncMock(return_value="session-secure")
 
             # Try to inject a malicious binary path

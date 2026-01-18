@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Terminal, List, Activity, MessageSquare, Play, StopCircle, RefreshCw, ChevronRight, ChevronDown, CheckCircle2, FileText, History, Clock, ShieldAlert, Download, DollarSign, Shield, LayoutDashboard, Layers } from 'lucide-react';
 import * as api from '../api';
 import FindingsPanel from './FindingsPanel';
-import FindingsTab from './FindingsTab';
+import FindingsTab from './findings';
 import LogPanel from './LogPanel';
 import AggregatedFindingsPanel from './AggregatedFindingsPanel';
 

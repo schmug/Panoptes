@@ -12,12 +12,12 @@ from unittest.mock import MagicMock, patch
 class TestGetToolDefinitions:
     """Tests for tool definition structure."""
 
-    @patch("supervisor.tools.tiktoken")
-    def test_tool_definitions_structure(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_tool_definitions_structure(self, mock_get_encoding, tmp_path):
         """Test that tool definitions have correct structure."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -39,12 +39,12 @@ class TestGetToolDefinitions:
             assert "description" in tool["function"]
             assert "parameters" in tool["function"]
 
-    @patch("supervisor.tools.tiktoken")
-    def test_required_tools_present(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_required_tools_present(self, mock_get_encoding, tmp_path):
         """Test that all required tools are present."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -76,12 +76,12 @@ class TestGetToolDefinitions:
         for required_tool in required_tools:
             assert required_tool in tool_names, f"Missing tool: {required_tool}"
 
-    @patch("supervisor.tools.tiktoken")
-    def test_benchmark_mode_adds_submission_tool(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_benchmark_mode_adds_submission_tool(self, mock_get_encoding, tmp_path):
         """Test that benchmark mode adds submission handler tool."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -98,12 +98,12 @@ class TestGetToolDefinitions:
         # Should have submit_ctf_flag for CTF mode
         assert "submit_ctf_flag" in tool_names
 
-    @patch("supervisor.tools.tiktoken")
-    def test_normal_mode_has_submit_tool(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_normal_mode_has_submit_tool(self, mock_get_encoding, tmp_path):
         """Test that normal mode has submit vulnerability tool."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -122,14 +122,14 @@ class TestGetToolDefinitions:
 class TestSmartTruncateLogs:
     """Tests for log truncation logic."""
 
-    @patch("supervisor.tools.tiktoken")
-    def test_empty_logs_return_empty(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_empty_logs_return_empty(self, mock_get_encoding, tmp_path):
         """Test that empty logs return empty."""
         from supervisor.tools import SupervisorTools
 
         mock_encoding = MagicMock()
         mock_encoding.encode.return_value = []
-        mock_tiktoken.get_encoding.return_value = mock_encoding
+        mock_get_encoding.return_value = mock_encoding
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -141,15 +141,15 @@ class TestSmartTruncateLogs:
         result = tools._smart_truncate_logs("", 100)
         assert result == ""
 
-    @patch("supervisor.tools.tiktoken")
-    def test_short_logs_not_truncated(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_short_logs_not_truncated(self, mock_get_encoding, tmp_path):
         """Test that short logs are not truncated."""
         from supervisor.tools import SupervisorTools
 
         mock_encoding = MagicMock()
         # Simulate 10 tokens for any text
         mock_encoding.encode.return_value = list(range(10))
-        mock_tiktoken.get_encoding.return_value = mock_encoding
+        mock_get_encoding.return_value = mock_encoding
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -162,15 +162,15 @@ class TestSmartTruncateLogs:
         result = tools._smart_truncate_logs(logs, 100)
         assert result == logs
 
-    @patch("supervisor.tools.tiktoken")
-    def test_long_logs_truncated(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_long_logs_truncated(self, mock_get_encoding, tmp_path):
         """Test that long logs are truncated when exceeding token limit."""
         from supervisor.tools import SupervisorTools
 
         mock_encoding = MagicMock()
         # Return token count based on text length (1 token per 4 chars approx)
         mock_encoding.encode.side_effect = lambda text: list(range(len(text) // 4 + 1))
-        mock_tiktoken.get_encoding.return_value = mock_encoding
+        mock_get_encoding.return_value = mock_encoding
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -191,12 +191,12 @@ class TestSmartTruncateLogs:
 class TestTodoHelpers:
     """Tests for todo list helper functions."""
 
-    @patch("supervisor.tools.tiktoken")
-    def test_find_todo_recursive_top_level(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_find_todo_recursive_top_level(self, mock_get_encoding, tmp_path):
         """Test finding a top-level todo item."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -216,12 +216,12 @@ class TestTodoHelpers:
         assert item["id"] == "abc123"
         assert parent_list is todos
 
-    @patch("supervisor.tools.tiktoken")
-    def test_find_todo_recursive_nested(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_find_todo_recursive_nested(self, mock_get_encoding, tmp_path):
         """Test finding a nested todo item."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -241,12 +241,12 @@ class TestTodoHelpers:
         assert item["id"] == "sub789"
         assert parent_list is subtasks
 
-    @patch("supervisor.tools.tiktoken")
-    def test_find_todo_recursive_not_found(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_find_todo_recursive_not_found(self, mock_get_encoding, tmp_path):
         """Test finding a non-existent todo item."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -262,12 +262,12 @@ class TestTodoHelpers:
         assert item is None
         assert parent_list is None
 
-    @patch("supervisor.tools.tiktoken")
-    def test_flatten_todos_recursive(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_flatten_todos_recursive(self, mock_get_encoding, tmp_path):
         """Test flattening hierarchical todos."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -305,12 +305,12 @@ class TestTodoHelpers:
         assert result[3][0]["id"] == "1.2"
         assert result[3][1] == 1  # depth 1
 
-    @patch("supervisor.tools.tiktoken")
-    def test_count_subtasks_no_subtasks(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_count_subtasks_no_subtasks(self, mock_get_encoding, tmp_path):
         """Test counting subtasks when there are none."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -326,12 +326,12 @@ class TestTodoHelpers:
         assert total == 0
         assert completed == 0
 
-    @patch("supervisor.tools.tiktoken")
-    def test_count_subtasks_with_mixed_status(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    def test_count_subtasks_with_mixed_status(self, mock_get_encoding, tmp_path):
         """Test counting subtasks with mixed completion status."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -360,12 +360,12 @@ class TestHandleToolCall:
     """Tests for tool call routing."""
 
     @pytest.mark.asyncio
-    @patch("supervisor.tools.tiktoken")
-    async def test_unknown_tool_returns_error(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    async def test_unknown_tool_returns_error(self, mock_get_encoding, tmp_path):
         """Test that unknown tool returns error message."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -379,12 +379,12 @@ class TestHandleToolCall:
         assert "Unknown tool" in result
 
     @pytest.mark.asyncio
-    @patch("supervisor.tools.tiktoken")
-    async def test_spawn_codex_missing_id_error(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    async def test_spawn_codex_missing_id_error(self, mock_get_encoding, tmp_path):
         """Test that spawn_codex without instance_id returns error."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -400,12 +400,12 @@ class TestHandleToolCall:
         assert "instance_id is required" in result
 
     @pytest.mark.asyncio
-    @patch("supervisor.tools.tiktoken")
-    async def test_spawn_codex_missing_task_error(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    async def test_spawn_codex_missing_task_error(self, mock_get_encoding, tmp_path):
         """Test that spawn_codex without task_description returns error."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -419,12 +419,12 @@ class TestHandleToolCall:
         assert "task_description is required" in result
 
     @pytest.mark.asyncio
-    @patch("supervisor.tools.tiktoken")
-    async def test_terminate_instance_missing_id_error(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    async def test_terminate_instance_missing_id_error(self, mock_get_encoding, tmp_path):
         """Test that terminate_instance without instance_id returns error."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),
@@ -438,12 +438,12 @@ class TestHandleToolCall:
         assert "instance_id is required" in result
 
     @pytest.mark.asyncio
-    @patch("supervisor.tools.tiktoken")
-    async def test_send_followup_missing_params_error(self, mock_tiktoken, tmp_path):
+    @patch("tiktoken.get_encoding")
+    async def test_send_followup_missing_params_error(self, mock_get_encoding, tmp_path):
         """Test that send_followup without required params returns error."""
         from supervisor.tools import SupervisorTools
 
-        mock_tiktoken.get_encoding.return_value = MagicMock()
+        mock_get_encoding.return_value = MagicMock()
 
         tools = SupervisorTools(
             instance_manager=MagicMock(),

@@ -1,0 +1,23 @@
+vuln_type: default
+required_evidence:
+  - HTTP request/response showing the vulnerability
+  - Clear description of the security impact
+  - Proof of concept demonstrating exploitability
+  - Steps to reproduce the issue
+forbidden_patterns:
+  - Unsupported claim without evidence
+  - Theoretical vulnerability without proof
+  - Feature working as intended
+  - No security impact demonstrated
+minimum_severity: low
+require_reproduction: true
+auto_reject_conditions:
+  - No reproduction steps provided
+  - No evidence of actual vulnerability
+  - Information disclosure with no security impact
+  - Out of scope per engagement rules
+  - Requires physical access without realistic scenario
+  - Self-inflicted vulnerability (e.g., user compromises own account)
+custom_checks:
+  verify_security_impact: true
+  check_scope: true
