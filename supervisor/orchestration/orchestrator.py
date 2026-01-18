@@ -510,7 +510,7 @@ class SupervisorOrchestrator:
                     if content.strip()
                     else "No vulnerabilities have been submitted to Slack yet."
                 )
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Error reading vulnerabilities log: {e}")
             return "Error loading vulnerability log."
 
@@ -665,7 +665,7 @@ class SupervisorOrchestrator:
         try:
             async with aiofiles.open(self.heartbeat_file, "w") as f:
                 await f.write(json.dumps(heartbeat, indent=2))
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to update heartbeat: {e}")
 
     async def _save_session_metadata(self, start_time: datetime, end_time: datetime):
@@ -705,7 +705,7 @@ class SupervisorOrchestrator:
         try:
             async with aiofiles.open(metadata_file, "w") as f:
                 await f.write(json.dumps(metadata, indent=2))
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to save session metadata: {e}")
 
     async def _save_conversation_state(self, iteration: int):
@@ -724,7 +724,7 @@ class SupervisorOrchestrator:
                 await f.write(json.dumps(state, indent=2))
 
             await self._update_session_metadata(iteration)
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to save conversation state: {e}")
 
     async def _update_session_metadata(self, iteration: int):
@@ -764,7 +764,7 @@ class SupervisorOrchestrator:
             async with aiofiles.open(metadata_file, "w") as f:
                 await f.write(json.dumps(metadata, indent=2))
 
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to update session metadata: {e}")
 
     async def shutdown(self):
@@ -809,7 +809,7 @@ class SupervisorOrchestrator:
             }
             async with aiofiles.open(self.heartbeat_file, "w") as f:
                 await f.write(json.dumps(heartbeat, indent=2))
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to update final heartbeat: {e}")
 
         try:
@@ -831,7 +831,7 @@ class SupervisorOrchestrator:
             async with aiofiles.open(metadata_file, "w") as f:
                 await f.write(json.dumps(metadata, indent=2))
 
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Failed to save final metadata: {e}")
 
         logging.info("✅ Supervisor shutdown complete")
@@ -879,7 +879,7 @@ class SupervisorOrchestrator:
                         logging.info(
                             f"📥 Consumed triage feedback from {triager_dir.name}"
                         )
-                    except Exception as e:
+                    except OSError as e:
                         logging.error(
                             f"❌ Error reading triage feedback from {triager_dir}: {e}"
                         )
