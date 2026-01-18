@@ -88,7 +88,7 @@ class ReportGenerator:
         for fmt in ["csv", "pdf", "docx"]:
             try:
                 results[fmt] = await self.generate(fmt, data)  # type: ignore[arg-type]
-            except Exception as e:
+            except (OSError, ImportError, ValueError) as e:
                 self.logger.error(f"Failed to generate {fmt} report: {e}")
 
         return results
@@ -386,7 +386,7 @@ class ReportGenerator:
         try:
             template = self.jinja_env.get_template("report.html")
             return template.render(data=data)
-        except Exception:
+        except (OSError, FileNotFoundError):
             # Fallback to inline template if file template not found
             return self._get_inline_html_template(data)
 

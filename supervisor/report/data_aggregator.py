@@ -81,7 +81,7 @@ class ReportDataAggregator:
                     "subagent": metadata.get("codex_config", {}).get("model"),
                 }
                 info["runtime_stats"] = metadata.get("runtime_stats", {})
-            except Exception as e:
+            except (OSError, json.JSONDecodeError) as e:
                 self.logger.warning(f"Failed to load session metadata: {e}")
 
         # Fallback to heartbeat file
@@ -96,7 +96,7 @@ class ReportDataAggregator:
                     info["status"] = heartbeat.get("status", "unknown")
                 if not info["start_time"]:
                     info["start_time"] = heartbeat.get("start_time")
-            except Exception as e:
+            except (OSError, json.JSONDecodeError) as e:
                 self.logger.warning(f"Failed to load heartbeat: {e}")
 
         return info
@@ -116,7 +116,7 @@ class ReportDataAggregator:
                     if line:
                         entry = json.loads(line)
                         vulnerabilities.append(entry)
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             self.logger.warning(f"Failed to load vulnerabilities: {e}")
 
         # Sort by timestamp (most recent first)
@@ -139,7 +139,7 @@ class ReportDataAggregator:
             async with aiofiles.open(ctf_file, "r") as f:
                 content = await f.read()
                 submissions = json.loads(content)
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             self.logger.warning(f"Failed to load CTF submissions: {e}")
 
         return submissions
@@ -156,7 +156,7 @@ class ReportDataAggregator:
             async with aiofiles.open(todo_file, "r") as f:
                 content = await f.read()
                 todos = json.loads(content)
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             self.logger.warning(f"Failed to load TODOs: {e}")
 
         return todos
@@ -179,7 +179,7 @@ class ReportDataAggregator:
                             "content": content,
                         }
                     )
-        except Exception as e:
+        except OSError as e:
             self.logger.warning(f"Failed to load notes: {e}")
 
         return notes
@@ -217,11 +217,11 @@ class ReportDataAggregator:
                                     "status", "completed"
                                 )
                                 instance_info["results"] = result
-                        except Exception:
+                        except (OSError, json.JSONDecodeError):
                             pass
 
                     instances.append(instance_info)
-        except Exception as e:
+        except OSError as e:
             self.logger.warning(f"Failed to load instance data: {e}")
 
         return instances
@@ -290,7 +290,7 @@ class ReportDataAggregator:
                 start = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
                 end = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
                 duration = int((end - start).total_seconds() / 60)
-            except Exception:
+            except (ValueError, TypeError):
                 pass
 
         return {
