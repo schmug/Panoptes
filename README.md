@@ -223,6 +223,7 @@ docker compose --profile targets up -d
 | [docs/triage-validation.md](docs/triage-validation.md) | Triage validation system (rules, CVSS, confidence, deduplication) |
 | [docs/api-reference.md](docs/api-reference.md) | REST API documentation |
 | [docs/configuration.md](docs/configuration.md) | Configuration options |
+| [docs/specialists.md](docs/specialists.md) | Specialist agent prompts and selection |
 
 ---
 
