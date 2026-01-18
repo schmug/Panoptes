@@ -10,7 +10,7 @@ import asyncio
 import json
 import shutil
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -162,8 +162,13 @@ async def delete_session(session_id: str):
 async def get_session_logs(
     session_id: str,
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
+    offset: Optional[int] = Query(default=None, ge=0),
 ):
-    """Get supervisor logs for a session."""
+    """Get supervisor logs for a session.
+
+    If offset is provided, returns logs from that byte position onwards.
+    Otherwise, returns the last `tail` lines.
+    """
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -175,9 +180,21 @@ async def get_session_logs(
     if not log_file.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
+    # Offset-based reading for incremental updates
+    if offset is not None:
+        file_size = log_file.stat().st_size
+        if offset >= file_size:
+            return {"logs": "", "offset": file_size}
+        with open(log_file, "r") as f:
+            f.seek(offset)
+            content = f.read()
+            return {"logs": content, "offset": file_size}
+
+    # Tail-based reading (default)
     with open(log_file, "r") as f:
         lines = f.readlines()
-        return {"logs": "".join(lines[-tail:])}
+        content = "".join(lines[-tail:])
+        return {"logs": content, "offset": log_file.stat().st_size}
 
 
 @router.post("/{session_id}/stop", tags=["Sessions"])
