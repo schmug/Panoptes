@@ -84,22 +84,45 @@ const LogPanel = ({ sessionId }) => {
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [offset, setOffset] = useState(null);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
 
-  // Fetch logs from API
+  // Reset logs when session changes
+  useEffect(() => {
+    setLogs('');
+    setOffset(null);
+  }, [sessionId]);
+
+  // Fetch logs from API with offset-based streaming
   const fetchLogs = useCallback(async () => {
     try {
-      const data = await api.getSessionLogs(sessionId, 500);
+      const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
-        setLogs(data.logs || '');
+        if (offset === null) {
+          // Initial fetch - replace logs
+          setLogs(data.logs || '');
+        } else if (data.logs) {
+          // Incremental fetch - append new logs
+          setLogs(prev => prev + data.logs);
+        }
+        // Update offset for next fetch
+        if (data.offset !== undefined) {
+          setOffset(data.offset);
+        }
       }
     } catch (err) {
       if (isMountedRef.current) {
         console.error('Failed to fetch logs', err);
       }
     }
-  }, [sessionId]);
+  }, [sessionId, offset]);
+
+  // Clear accumulated logs
+  const clearLogs = useCallback(() => {
+    setLogs('');
+    setOffset(null);
+  }, []);
 
   // Set up polling
   useEffect(() => {
@@ -292,6 +315,9 @@ const LogPanel = ({ sessionId }) => {
               />
               <span>Auto-scroll</span>
             </label>
+            <button className="btn-text" onClick={clearLogs}>
+              Clear Logs
+            </button>
             <span className="update-hint">Updates every 5s</span>
           </div>
         </div>

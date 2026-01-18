@@ -34,8 +34,14 @@ export async function getSessionStatus(id) {
   return res.json();
 }
 
-export async function getSessionLogs(id, tail = 100) {
-  const res = await fetch(`${API_BASE}/sessions/${id}/logs?tail=${tail}`);
+export async function getSessionLogs(id, tail = 100, offset = null) {
+  const params = new URLSearchParams();
+  if (offset !== null) {
+    params.set('offset', offset);
+  } else {
+    params.set('tail', tail);
+  }
+  const res = await fetch(`${API_BASE}/sessions/${id}/logs?${params}`);
   await checkResponse(res, 'Get session logs');
   return res.json();
 }
