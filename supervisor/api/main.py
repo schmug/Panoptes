@@ -169,7 +169,8 @@ async def start_session(data: SessionCreate):
             litellm_key=data.litellm_key,
         )
         return {"session_id": session_id}
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError) as e:
+        logger.error(f"Failed to start session: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -834,7 +835,8 @@ async def get_report(
                 status_code=500,
                 detail=f"Missing dependency for {format} generation: {e}",
             )
-        except Exception as e:
+        except (OSError, ValueError, RuntimeError) as e:
+            logger.error(f"Failed to generate {format} report for session {session_id}: {e}")
             raise HTTPException(
                 status_code=500,
                 detail=f"Failed to generate report: {e}",
@@ -884,7 +886,8 @@ async def generate_report(
             try:
                 report_path = await generator.generate(fmt, data)
                 results[fmt] = str(report_path)
-            except Exception as e:
+            except (ImportError, OSError, ValueError, RuntimeError) as e:
+                logger.error(f"Failed to generate {fmt} report for session {session_id}: {e}")
                 errors[fmt] = str(e)
 
         return {
@@ -892,7 +895,8 @@ async def generate_report(
             "generated": results,
             "errors": errors if errors else None,
         }
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
+        logger.error(f"Failed to generate reports for session {session_id}: {e}")
         raise HTTPException(
             status_code=500,
             detail=f"Failed to generate reports: {e}",
@@ -913,7 +917,8 @@ async def get_report_data(session_id: str):
         aggregator = ReportDataAggregator(session_dir)
         data = await aggregator.aggregate()
         return data
-    except Exception as e:
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        logger.error(f"Failed to aggregate session data for session {session_id}: {e}")
         raise HTTPException(
             status_code=500,
             detail=f"Failed to aggregate session data: {e}",
@@ -998,7 +1003,8 @@ async def create_config(config: ConfigFile):
         with open(target_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
         return {"status": "created", "path": str(target_path)}
-    except Exception as e:
+    except (OSError, yaml.YAMLError) as e:
+        logger.error(f"Failed to create config at {target_path}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -1014,7 +1020,8 @@ async def update_config(path: str, config: ConfigFile):
         with open(target_path, "w") as f:
             yaml.dump(config.content, f, default_flow_style=False)
         return {"status": "updated", "path": str(target_path)}
-    except Exception as e:
+    except (OSError, yaml.YAMLError) as e:
+        logger.error(f"Failed to update config at {target_path}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -1029,7 +1036,8 @@ async def delete_config(path: str):
     try:
         os.remove(target_path)
         return {"status": "deleted"}
-    except Exception as e:
+    except OSError as e:
+        logger.error(f"Failed to delete config at {target_path}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -1111,7 +1119,8 @@ async def get_ollama_status():
             base_url=base_url,
             error="Timeout connecting to Ollama service.",
         )
-    except Exception as e:
+    except httpx.HTTPError as e:
+        logger.error(f"HTTP error checking Ollama status: {e}")
         return OllamaStatus(
             available=False, base_url=base_url, error=f"Error checking Ollama: {str(e)}"
         )
@@ -1347,9 +1356,9 @@ async def test_api_key(data: TestKeyRequest):
         return {"valid": False, "error": "Connection timeout"}
     except httpx.ConnectError:
         return {"valid": False, "error": "Failed to connect to API"}
-    except Exception as e:
+    except httpx.HTTPError as e:
         # Log only exception type, not the full error which may contain sensitive data
-        logger.error(f"Error testing API key for {provider}: {type(e).__name__}")
+        logger.error(f"HTTP error testing API key for {provider}: {type(e).__name__}")
         return {"valid": False, "error": "An error occurred while testing the API key"}
 
 
@@ -1411,7 +1420,7 @@ async def update_prompt(prompt_id: str, data: PromptUpdate):
         return prompt_store.update_prompt(prompt_id, data.content)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
+    except (OSError, RuntimeError) as e:
         logger.error(f"Failed to update prompt {prompt_id}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -1491,7 +1500,7 @@ async def get_litellm_models():
                                 }
                             )
                         return {"models": models, "source": "litellm"}
-        except Exception as e:
+        except (httpx.HTTPError, json.JSONDecodeError, KeyError) as e:
             logger.warning(f"Failed to fetch LiteLLM models: {e}")
 
     # Fall back to provider-specific models
@@ -1619,7 +1628,8 @@ async def test_litellm_model(
                         "model": model_id,
                         "error": f"HTTP {response.status_code}",
                     }
-        except Exception as e:
+        except httpx.HTTPError as e:
+            logger.error(f"HTTP error testing LiteLLM model {model_id}: {e}")
             return {"valid": False, "model": model_id, "error": str(e)}
 
     # Without LiteLLM, we can't easily test models
