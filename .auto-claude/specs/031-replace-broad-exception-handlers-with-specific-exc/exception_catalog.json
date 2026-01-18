@@ -1,0 +1,3181 @@
+{
+  "total_count": 136,
+  "summary": {
+    "file_io": 33,
+    "json_parsing": 5,
+    "http_api": 26,
+    "llm_api": 15,
+    "subprocess": 6,
+    "validation": 0,
+    "general": 51
+  },
+  "categories": {
+    "file_io": [
+      {
+        "file": "supervisor/tools.py",
+        "line": 813,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            async with aiofiles.open(note_path, \"w\") as f:",
+          "                await f.write(note_content)",
+          "",
+          "            logging.info(f\"\ud83d\udcdd Supervisor wrote note: {filename}\")",
+          "            return f\"\u2705 Note written to {filename}\""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Failed to write note: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Failed to write note: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 833,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                async with aiofiles.open(note_file, \"r\") as f:",
+          "                    content = await f.read()",
+          "                    notes.append(content.strip())",
+          "",
+          "            return \"\\n\".join(notes)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Failed to read notes: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Failed to read notes: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 876,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                async with aiofiles.open(self.todo_file, \"r\") as f:",
+          "                    return json.loads(await f.read())",
+          "            else:",
+          "                # Initialize with empty list",
+          "                return []"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error loading todo list: {e}\")",
+          "            return []",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error loading todo list: {e}\")",
+          "            return []"
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 885,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "    async def _save_todo_list(self, todos: List[Dict[str, Any]]) -> None:",
+          "        \"\"\"Save the supervisor todo list to file.\"\"\"",
+          "        try:",
+          "            async with aiofiles.open(self.todo_file, \"w\") as f:",
+          "                await f.write(json.dumps(todos, indent=2))"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error saving todo list: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error saving todo list: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/cost_tracking.py",
+        "line": 189,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            try:",
+          "                with open(custom_pricing_path, \"r\") as f:",
+          "                    custom_pricing = json.load(f)",
+          "                    pricing.update(custom_pricing)",
+          "                    logger.info(f\"Loaded custom pricing from {custom_pricing_path}\")"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logger.warning(f\"Failed to load custom pricing: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                logger.warning(f\"Failed to load custom pricing: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/cost_tracking.py",
+        "line": 289,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            return",
+          "",
+          "        try:",
+          "            async with aiofiles.open(self.cost_file, \"w\") as f:",
+          "                await f.write(json.dumps(self._data.to_dict(), indent=2))"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.error(f\"Failed to save cost data: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logger.error(f\"Failed to save cost data: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/cost_tracking.py",
+        "line": 407,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        }",
+          "",
+          "    try:",
+          "        with open(cost_file, \"r\") as f:",
+          "            return json.load(f)"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logger.warning(f\"Failed to load session costs: {e}\")",
+          "        return {",
+          "            \"session_id\": session_dir.name,",
+          "            \"total_cost\": 0.0,",
+          "            \"total_tokens\": 0,",
+          "            \"call_count\": 0,",
+          "        }",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        logger.warning(f\"Failed to load session costs: {e}\")",
+          "        return {"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 365,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            log_entry += \"---\\n\"",
+          "",
+          "            async with aiofiles.open(self.conversation_log_file, \"a\") as f:",
+          "                await f.write(log_entry)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error logging conversation: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error logging conversation: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 409,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            }",
+          "",
+          "            async with aiofiles.open(self.conversation_history_file, \"w\") as f:",
+          "                await f.write(json.dumps(conversation_data, indent=2))",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error saving conversation history: {e}\")",
+          "",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error saving conversation history: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 958,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                await f.write(log_line)",
+          "",
+          "            logging.info(f\"\ud83d\udcdd Logged Phase {phase} finding: {finding}\")",
+          "            return f\"\u2705 Logged finding for Phase {phase}\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error logging finding: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error logging finding: {str(e)}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 990,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            async with aiofiles.open(phases_file, \"w\") as f:",
+          "                await f.write(json.dumps(completions, indent=2))",
+          "",
+          "            logging.info(f\"\u2705 Phase {phase} completed: {decision}\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error logging phase completion: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error logging phase completion: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 668,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        }",
+          "",
+          "        try:",
+          "            async with aiofiles.open(self.heartbeat_file, \"w\") as f:",
+          "                await f.write(json.dumps(heartbeat, indent=2))"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to update heartbeat: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to update heartbeat: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 708,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        }",
+          "",
+          "        try:",
+          "            async with aiofiles.open(metadata_file, \"w\") as f:",
+          "                await f.write(json.dumps(metadata, indent=2))"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to save session metadata: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to save session metadata: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 727,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        try:",
+          "            async with aiofiles.open(state_file, \"w\") as f:",
+          "                await f.write(json.dumps(state, indent=2))",
+          "",
+          "            await self._update_session_metadata(iteration)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to save conversation state: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to save conversation state: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 767,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )",
+          "",
+          "            async with aiofiles.open(metadata_file, \"w\") as f:",
+          "                await f.write(json.dumps(metadata, indent=2))",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to update session metadata: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to update session metadata: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 812,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                \"last_heartbeat\": datetime.now(timezone.utc).isoformat(),",
+          "                \"status\": \"shutdown\",",
+          "            }",
+          "            async with aiofiles.open(self.heartbeat_file, \"w\") as f:",
+          "                await f.write(json.dumps(heartbeat, indent=2))"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to update final heartbeat: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to update final heartbeat: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 834,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )",
+          "",
+          "            async with aiofiles.open(metadata_file, \"w\") as f:",
+          "                await f.write(json.dumps(metadata, indent=2))",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to save final metadata: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to save final metadata: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 882,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        updates.append(feedback_content)",
+          "                        feedback_file.unlink()",
+          "                        logging.info(",
+          "                            f\"\ud83d\udce5 Consumed triage feedback from {triager_dir.name}\"",
+          "                        )"
+        ],
+        "exception_line": "                    except Exception as e:",
+        "handler": [
+          "                        logging.error(",
+          "                            f\"\u274c Error reading triage feedback from {triager_dir}: {e}\"",
+          "                        )",
+          ""
+        ],
+        "context_after": [
+          "                        logging.error(",
+          "                            f\"\u274c Error reading triage feedback from {triager_dir}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 127,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    with open(custom_prompt_file, \"w\", encoding=\"utf-8\") as f:",
+          "                        f.write(custom_prompt)",
+          "                    logging.info(",
+          "                        f\"\u2705 Generated custom prompt for instance {instance_id}\"",
+          "                    )"
+        ],
+        "exception_line": "                except Exception as e:",
+        "handler": [
+          "                    logging.error(f\"\u274c Failed to write custom prompt file: {e}\")",
+          "                    custom_prompt_file = None"
+        ],
+        "context_after": [
+          "                    logging.error(f\"\u274c Failed to write custom prompt file: {e}\")",
+          "                    custom_prompt_file = None"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 143,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            if specialist == \"generalist\":",
+          "                try:",
+          "                    routing_result = await self.router.route_task(task_description)",
+          "                    specialist = routing_result[\"specialist\"]",
+          "                    logging.info(f\"\ud83e\udded Router selected specialist: {specialist}\")"
+        ],
+        "exception_line": "                except Exception as e:",
+        "handler": [
+          "                    logging.error(f\"\u274c Routing failed: {e}, using generalist\")",
+          "                    specialist = \"generalist\"",
+          ""
+        ],
+        "context_after": [
+          "                    logging.error(f\"\u274c Routing failed: {e}, using generalist\")",
+          "                    specialist = \"generalist\""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/ctf.py",
+        "line": 82,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "            try:",
+          "                async with aiofiles.open(submissions_file, \"r\") as f:",
+          "                    content = await f.read()",
+          "                    if content.strip():",
+          "                        submissions = json.loads(content)"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logging.error(f\"Error reading existing CTF submissions: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(f\"Error reading existing CTF submissions: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/ctf.py",
+        "line": 96,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        # Save back to file",
+          "        try:",
+          "            async with aiofiles.open(submissions_file, \"w\") as f:",
+          "                await f.write(json.dumps(submissions, indent=2))",
+          "            logging.info(f\"\ud83d\udcc4 Saved CTF submission to {submissions_file}\")"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to save CTF submission: {e}\")"
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to save CTF submission: {e}\")"
+        ]
+      },
+      {
+        "file": "supervisor/submissions/base.py",
+        "line": 66,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        }",
+          "",
+          "        try:",
+          "            async with aiofiles.open(self.submission_log, \"a\") as f:",
+          "                await f.write(json.dumps(log_entry) + \"\\n\")"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            import logging",
+          "",
+          "            logging.error(f\"Failed to log submission: {e}\")"
+        ],
+        "context_after": [
+          "            import logging",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/settings.py",
+        "line": 146,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        env_key = os.environ.get(\"SETTINGS_ENCRYPTION_KEY\")",
+          "        if env_key:",
+          "            try:",
+          "                self._fernet = Fernet(env_key.encode())",
+          "                return self._fernet"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                logger.warning(\"Invalid SETTINGS_ENCRYPTION_KEY, generating new key\")",
+          ""
+        ],
+        "context_after": [
+          "                logger.warning(\"Invalid SETTINGS_ENCRYPTION_KEY, generating new key\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/settings.py",
+        "line": 155,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        if self.key_file.exists():",
+          "            try:",
+          "                key = self.key_file.read_bytes()",
+          "                self._fernet = Fernet(key)",
+          "                return self._fernet"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                logger.warning(\"Invalid key file, generating new key\")",
+          ""
+        ],
+        "context_after": [
+          "                logger.warning(\"Invalid key file, generating new key\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/settings.py",
+        "line": 227,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        try:",
+          "            with open(self.settings_file, \"r\") as f:",
+          "                encrypted_data = json.load(f)",
+          "            decrypted_data = self._decrypt_sensitive_data(encrypted_data)",
+          "            return Settings.model_validate(decrypted_data)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.error(f\"Failed to load settings: {e}\")",
+          "            return Settings()",
+          ""
+        ],
+        "context_after": [
+          "            logger.error(f\"Failed to load settings: {e}\")",
+          "            return Settings()"
+        ]
+      },
+      {
+        "file": "supervisor/api/settings.py",
+        "line": 265,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                os.chmod(self.settings_file, 0o600)",
+          "            except OSError:",
+          "                pass",
+          "",
+          "            logger.info(\"Settings saved successfully\")"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.error(f\"Failed to save settings: {e}\")",
+          "            raise"
+        ],
+        "context_after": [
+          "            logger.error(f\"Failed to save settings: {e}\")",
+          "            raise"
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1001,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "    try:",
+          "        with open(target_path, \"w\") as f:",
+          "            yaml.dump(config.content, f, default_flow_style=False)",
+          "        return {\"status\": \"created\", \"path\": str(target_path)}"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1017,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "    try:",
+          "        with open(target_path, \"w\") as f:",
+          "            yaml.dump(config.content, f, default_flow_style=False)",
+          "        return {\"status\": \"updated\", \"path\": str(target_path)}"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1032,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "        raise HTTPException(status_code=404, detail=\"Config not found\")",
+          "",
+          "    try:",
+          "        os.remove(target_path)",
+          "        return {\"status\": \"deleted\"}"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 84,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "                info[\"models\"] = {",
+          "                    \"supervisor\": metadata.get(\"supervisor_config\", {}).get(\"model\"),",
+          "                    \"subagent\": metadata.get(\"codex_config\", {}).get(\"model\"),",
+          "                }",
+          "                info[\"runtime_stats\"] = metadata.get(\"runtime_stats\", {})"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                self.logger.warning(f\"Failed to load session metadata: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                self.logger.warning(f\"Failed to load session metadata: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 142,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "        try:",
+          "            async with aiofiles.open(ctf_file, \"r\") as f:",
+          "                content = await f.read()",
+          "                submissions = json.loads(content)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            self.logger.warning(f\"Failed to load CTF submissions: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            self.logger.warning(f\"Failed to load CTF submissions: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 159,
+        "category": "file_io",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "        try:",
+          "            async with aiofiles.open(todo_file, \"r\") as f:",
+          "                content = await f.read()",
+          "                todos = json.loads(content)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            self.logger.warning(f\"Failed to load TODOs: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            self.logger.warning(f\"Failed to load TODOs: {e}\")",
+          ""
+        ]
+      }
+    ],
+    "json_parsing": [
+      {
+        "file": "supervisor/todo_generator.py",
+        "line": 185,
+        "category": "json_parsing",
+        "exception_type": "Exception",
+        "context_before": [
+          "            else:",
+          "                json_content = response_content",
+          "",
+          "            todos = json.loads(json_content)",
+          "            validated_todos = self._validate_and_normalize_todos(todos)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error generating TODOs: {e}\")",
+          "            raise",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error generating TODOs: {e}\")",
+          "            raise"
+        ]
+      },
+      {
+        "file": "supervisor/vulnerability_storage.py",
+        "line": 99,
+        "category": "json_parsing",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    line = line.strip()",
+          "                    if line:",
+          "                        entry = json.loads(line)",
+          "                        vulnerabilities.append(entry)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to load vulnerabilities from storage: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to load vulnerabilities from storage: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 119,
+        "category": "json_parsing",
+        "exception_type": "Exception",
+        "context_before": [
+          "                async for line in f:",
+          "                    line = line.strip()",
+          "                    if line:",
+          "                        entry = json.loads(line)",
+          "                        vulnerabilities.append(entry)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            self.logger.warning(f\"Failed to load vulnerabilities: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            self.logger.warning(f\"Failed to load vulnerabilities: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 220,
+        "category": "json_parsing",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                result = json.loads(content)",
+          "                                instance_info[\"status\"] = result.get(",
+          "                                    \"status\", \"completed\"",
+          "                                )",
+          "                                instance_info[\"results\"] = result"
+        ],
+        "exception_line": "                        except Exception:",
+        "handler": [
+          "                            pass",
+          ""
+        ],
+        "context_after": [
+          "                            pass",
+          ""
+        ]
+      },
+      {
+        "file": "tests/test_api_client.py",
+        "line": 18,
+        "category": "json_parsing",
+        "exception_type": "Exception",
+        "context_before": [
+          "            # Test list configs",
+          "            resp = await client.get(\"/configs\")",
+          "            print(f\"Configs: {resp.status_code}\")",
+          "            print(resp.json()[:5] if resp.status_code == 200 else \"Error\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            print(f\"API Test failed: {e}\")",
+          "",
+          ""
+        ],
+        "context_after": [
+          "            print(f\"API Test failed: {e}\")",
+          ""
+        ]
+      }
+    ],
+    "http_api": [
+      {
+        "file": "supervisor/supervisor.py",
+        "line": 174,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                print(",
+          "                    \"\u2705 Nuclei prescan complete: \"",
+          "                    f\"{summary.get('total_filtered', 0)} findings \"",
+          "                    f\"(raw={summary.get('total_raw', 0)})\"",
+          "                )"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Nuclei prescan failed: {e}\")",
+          "            print(f\"\u26a0\ufe0f  Continuing without nuclei prescan: {e}\")"
+        ],
+        "context_after": [
+          "            logging.error(f\"Nuclei prescan failed: {e}\")",
+          "            print(f\"\u26a0\ufe0f  Continuing without nuclei prescan: {e}\")"
+        ]
+      },
+      {
+        "file": "supervisor/todo_generator.py",
+        "line": 154,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    \"TODO generation token budget limited; retrying with %s tokens\",",
+          "                    fallback_tokens,",
+          "                )",
+          "                try:",
+          "                    response = await _call_completion(fallback_tokens)"
+        ],
+        "exception_line": "                except Exception as retry_error:",
+        "handler": [
+          "                    logging.error(f\"Error generating TODOs: {retry_error}\")",
+          "                    raise"
+        ],
+        "context_after": [
+          "                    logging.error(f\"Error generating TODOs: {retry_error}\")",
+          "                    raise"
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 87,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "        env_key = os.getenv(\"OPENAI_API_KEY\")",
+          "        if env_key:",
+          "            return env_key",
+          "        try:",
+          "            from .api.settings import settings_store"
+        ],
+        "exception_line": "        except Exception:",
+        "handler": [
+          "            return None"
+        ],
+        "context_after": [
+          "            return None",
+          "        settings = settings_store.load()"
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1146,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    return f\"\u2705 Removed todo item '{todo_item['description']}'\"",
+          "",
+          "            else:",
+          "                return f\"\u274c Unknown action: {action}\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error managing todo list: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error managing todo list: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1286,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                            \"...\"",
+          "                                            if len(msg.get(\"content\", \"\")) > 200",
+          "                                            else \"\"",
+          "                                        )",
+          "                                        break"
+        ],
+        "exception_line": "                            except Exception as e:",
+        "handler": [
+          "                                logging.error(",
+          "                                    f\"Error reading conversation for {instance_id}: {e}\"",
+          "                                )",
+          ""
+        ],
+        "context_after": [
+          "                                logging.error(",
+          "                                    f\"Error reading conversation for {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1346,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                                \"...\"",
+          "                                                if len(msg.get(\"content\", \"\")) > 200",
+          "                                                else \"\"",
+          "                                            )",
+          "                                            break"
+        ],
+        "exception_line": "                                except Exception as e:",
+        "handler": [
+          "                                    logging.error(",
+          "                                        f\"Error reading final_result for {instance_id}: {e}\"",
+          "                                    )",
+          ""
+        ],
+        "context_after": [
+          "                                    logging.error(",
+          "                                        f\"Error reading final_result for {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/vulnerability_storage.py",
+        "line": 80,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "            logging.info(",
+          "                f\"\ud83d\udcdd Logged vulnerability {vuln_hash} to global storage: {vuln_data.get('title', 'Unknown')}\"",
+          "            )",
+          "            return vuln_hash",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to log vulnerability to storage: {e}\")",
+          "            raise",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to log vulnerability to storage: {e}\")",
+          "            raise"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 501,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "            logging.info(",
+          "                f\"\ud83d\udd0d Spawned triager {triager_id} for vulnerability: {vulnerability_data.get('title', 'Unknown')}\"",
+          "            )",
+          "            return f\"\u2705 Vulnerability submitted to triage with ID: {triager_id}\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to spawn triager {triager_id}: {e}\")",
+          "            # Clean up on failure",
+          "            if triager_id in self.active_triagers:",
+          "                del self.active_triagers[triager_id]",
+          "            return f\"\u274c Failed to submit vulnerability for triage: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to spawn triager {triager_id}: {e}\")",
+          "            # Clean up on failure"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 497,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                            \"...\"",
+          "                                            if len(msg.get(\"content\", \"\")) > 200",
+          "                                            else \"\"",
+          "                                        )",
+          "                                        break"
+        ],
+        "exception_line": "                            except Exception as e:",
+        "handler": [
+          "                                logging.error(",
+          "                                    f\"Error reading conversation for {instance_id}: {e}\"",
+          "                                )",
+          ""
+        ],
+        "context_after": [
+          "                                logging.error(",
+          "                                    f\"Error reading conversation for {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 551,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                                \"...\"",
+          "                                                if len(msg.get(\"content\", \"\")) > 200",
+          "                                                else \"\"",
+          "                                            )",
+          "                                            break"
+        ],
+        "exception_line": "                                except Exception as e:",
+        "handler": [
+          "                                    logging.error(",
+          "                                        f\"Error reading final_result for {instance_id}: {e}\"",
+          "                                    )",
+          ""
+        ],
+        "context_after": [
+          "                                    logging.error(",
+          "                                        f\"Error reading final_result for {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 492,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                metrics, response, usage, source=\"continuation\"",
+          "            )",
+          "",
+          "            return response.choices[0].message.content or \"Summary generation failed\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(",
+          "                f\"\u274c Orchestrator: Continuation summary failed: {type(e).__name__}: {e}\"",
+          "            )",
+          "            return \"Error generating summary - proceeding with basic context.\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(",
+          "                f\"\u274c Orchestrator: Continuation summary failed: {type(e).__name__}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 632,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "                    content += self.prompt.format_tool_result(tool_name, tool_result)",
+          "",
+          "            return content if content.strip() else None",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error getting supervisor response: {e}\")",
+          "            return None",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error getting supervisor response: {e}\")",
+          "            return None"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 475,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                            for msg in reversed(conversation):",
+          "                                if msg.get(\"role\") == \"assistant\":",
+          "                                    responses[instance_id] = msg.get(\"content\", \"\")",
+          "                                    break",
+          ""
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logging.error(",
+          "                    f\"Error checking response for instance {instance_id}: {e}\"",
+          "                )",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(",
+          "                    f\"Error checking response for instance {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 212,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "        task_handle = instance.get(\"task_handle\")",
+          "        if task_handle and not task_handle.done():",
+          "            task_handle.cancel()",
+          "            try:",
+          "                await task_handle"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                pass",
+          ""
+        ],
+        "context_after": [
+          "                pass",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 219,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "        session = instance.get(\"session\")",
+          "        if session and hasattr(session, \"close\"):",
+          "            try:",
+          "                session.close()"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                pass",
+          ""
+        ],
+        "context_after": [
+          "                pass",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 296,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                conversation = final_result.get(\"conversation\", [])",
+          "                for msg in reversed(conversation):",
+          "                    if msg.get(\"role\") == \"assistant\":",
+          "                        responses[instance_id] = msg.get(\"content\", \"\")",
+          "                        break"
+        ],
+        "exception_line": "            except Exception as exc:",
+        "handler": [
+          "                logging.error(",
+          "                    f\"Error checking Sec-Gemini response for {instance_id}: {exc}\"",
+          "                )",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(",
+          "                    f\"Error checking Sec-Gemini response for {instance_id}: {exc}\""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 505,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        vuln = entry.get(\"vulnerability\") or entry",
+          "                        if isinstance(vuln, dict) and vuln.get(\"title\"):",
+          "                            self._add_vulnerability(vuln, builder, seen, entry)",
+          "                    except json.JSONDecodeError:",
+          "                        continue"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.warning(f\"Failed to load session vulnerabilities: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.warning(f\"Failed to load session vulnerabilities: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 568,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    vuln[\"cleanup\"] = cleanup_match.group(1).strip()",
+          "",
+          "                if vuln.get(\"title\"):",
+          "                    self._add_vulnerability(vuln, builder, seen)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.warning(f\"Failed to load vulnerabilities_found.log: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.warning(f\"Failed to load vulnerabilities_found.log: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 614,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        \"submittedAt\": data.get(\"submitted_at\", \"\"),",
+          "                    },",
+          "                )",
+          "                builder.add_result(result)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.warning(f\"Failed to load CTF findings: {e}\")",
+          "",
+          ""
+        ],
+        "context_after": [
+          "            logging.warning(f\"Failed to load CTF findings: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 627,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "    This is a convenience function for API endpoints.",
+          "    \"\"\"",
+          "    handler = SARIFSubmissionHandler(session_dir, {})",
+          "    try:",
+          "        return await handler.generate_sarif(include_ctf=True)"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logging.error(f\"Failed to generate SARIF: {e}\")",
+          "        return None"
+        ],
+        "context_after": [
+          "        logging.error(f\"Failed to generate SARIF: {e}\")",
+          "        return None"
+        ]
+      },
+      {
+        "file": "supervisor/api/registry.py",
+        "line": 135,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    logging.info(",
+          "                        \"\u2705 Nuclei prescan complete: %s findings (raw=%s)\",",
+          "                        summary.get(\"total_filtered\", 0),",
+          "                        summary.get(\"total_raw\", 0),",
+          "                    )"
+        ],
+        "exception_line": "            except Exception as exc:",
+        "handler": [
+          "                logging.error(\"Nuclei prescan failed: %s\", exc)",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(\"Nuclei prescan failed: %s\", exc)",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 837,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "        except ImportError as e:",
+          "            raise HTTPException(",
+          "                status_code=500,",
+          "                detail=f\"Missing dependency for {format} generation: {e}\",",
+          "            )"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            raise HTTPException(",
+          "                status_code=500,",
+          "                detail=f\"Failed to generate report: {e}\",",
+          "            )",
+          ""
+        ],
+        "context_after": [
+          "            raise HTTPException(",
+          "                status_code=500,"
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 895,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "        return {",
+          "            \"status\": \"completed\",",
+          "            \"generated\": results,",
+          "            \"errors\": errors if errors else None,",
+          "        }"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(",
+          "            status_code=500,",
+          "            detail=f\"Failed to generate reports: {e}\",",
+          "        )",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(",
+          "            status_code=500,"
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 916,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "    try:",
+          "        aggregator = ReportDataAggregator(session_dir)",
+          "        data = await aggregator.aggregate()",
+          "        return data"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(",
+          "            status_code=500,",
+          "            detail=f\"Failed to aggregate session data: {e}\",",
+          "        )",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(",
+          "            status_code=500,"
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1350,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "    except httpx.TimeoutException:",
+          "        return {\"valid\": False, \"error\": \"Connection timeout\"}",
+          "    except httpx.ConnectError:",
+          "        return {\"valid\": False, \"error\": \"Failed to connect to API\"}"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        # Log only exception type, not the full error which may contain sensitive data",
+          "        logger.error(f\"Error testing API key for {provider}: {type(e).__name__}\")",
+          "        return {\"valid\": False, \"error\": \"An error occurred while testing the API key\"}",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        # Log only exception type, not the full error which may contain sensitive data",
+          "        logger.error(f\"Error testing API key for {provider}: {type(e).__name__}\")"
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 99,
+        "category": "http_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "                if not info[\"status\"] or info[\"status\"] == \"unknown\":",
+          "                    info[\"status\"] = heartbeat.get(\"status\", \"unknown\")",
+          "                if not info[\"start_time\"]:",
+          "                    info[\"start_time\"] = heartbeat.get(\"start_time\")"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                self.logger.warning(f\"Failed to load heartbeat: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                self.logger.warning(f\"Failed to load heartbeat: {e}\")",
+          ""
+        ]
+      }
+    ],
+    "llm_api": [
+      {
+        "file": "supervisor/context_manager.py",
+        "line": 309,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                {\"original_context_words\": len(context.split())},",
+          "            )",
+          "",
+          "            return response.choices[0].message.content or \"Summary generation failed\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(",
+          "                f\"\u274c ContextManager: Summarization failed: {type(e).__name__}: {e}\"",
+          "            )",
+          "            # Log error to LLM debug log (only if metrics was initialized)",
+          "            if metrics is not None:",
+          "                llm_log.log_request_error(metrics, e)",
+          "            return f\"## Session Summary\\nPrevious conversation context has been truncated due to length. {len(context.split())} words of supervisor activity occurred before this point.\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(",
+          "                f\"\u274c ContextManager: Summarization failed: {type(e).__name__}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/todo_generator.py",
+        "line": 145,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "            return await self.client.chat.completions.create(**completion_params)",
+          "",
+          "        try:",
+          "            response = await _call_completion(requested_max_tokens)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            fallback_tokens = self._extract_budget_max_tokens(e)",
+          "            if fallback_tokens and fallback_tokens < requested_max_tokens:",
+          "                logging.warning(",
+          "                    \"TODO generation token budget limited; retrying with %s tokens\",",
+          "                    fallback_tokens,",
+          "                )",
+          "                try:",
+          "                    response = await _call_completion(fallback_tokens)",
+          "                except Exception as retry_error:"
+        ],
+        "context_after": [
+          "            fallback_tokens = self._extract_budget_max_tokens(e)",
+          "            if fallback_tokens and fallback_tokens < requested_max_tokens:"
+        ]
+      },
+      {
+        "file": "supervisor/cost_tracking.py",
+        "line": 275,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        costs_by_model=data.get(\"costs_by_model\", {}),",
+          "                        calls=data.get(\"calls\", []),",
+          "                        created_at=data.get(\"created_at\", \"\"),",
+          "                        last_updated=data.get(\"last_updated\", \"\"),",
+          "                    )"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logger.warning(f\"Failed to load cost data: {e}\")",
+          "                self._data = SessionCostData(session_id=self.session_id)"
+        ],
+        "context_after": [
+          "                logger.warning(f\"Failed to load cost data: {e}\")",
+          "                self._data = SessionCostData(session_id=self.session_id)"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 296,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )",
+          "            await self._save_conversation_history()",
+          "",
+          "            return True",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Triage LLM call failed: {e}\")",
+          "            return False",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Triage LLM call failed: {e}\")",
+          "            return False"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/prompt_generator.py",
+        "line": 105,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    completion_params[\"max_completion_tokens\"] = 8000",
+          "",
+          "                response = await self.client.chat.completions.create(",
+          "                    **completion_params",
+          "                )"
+        ],
+        "exception_line": "            except Exception as api_error:",
+        "handler": [
+          "                logging.error(",
+          "                    f\"\u274c PromptGenerator: API call failed: {type(api_error).__name__}: {api_error}\"",
+          "                )",
+          "                return False, \"\"",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(",
+          "                    f\"\u274c PromptGenerator: API call failed: {type(api_error).__name__}: {api_error}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 369,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "            logging.info(",
+          "                f\"\u2705 Successfully initialized continuation #{self.continuation_count} with model {self.supervisor_model}\"",
+          "            )",
+          "            return True",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to initialize continuation: {e}\")",
+          "            return False",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to initialize continuation: {e}\")",
+          "            return False"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 513,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                return (",
+          "                    content.strip()",
+          "                    if content.strip()",
+          "                    else \"No vulnerabilities have been submitted to Slack yet.\"",
+          "                )"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error reading vulnerabilities log: {e}\")",
+          "            return \"Error loading vulnerability log.\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error reading vulnerabilities log: {e}\")",
+          "            return \"Error loading vulnerability log.\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 1025,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                try:",
+          "                    response_dict = response.model_dump()",
+          "                    logging.error(",
+          "                        f\"\u274c EMPTY RESPONSE from {self.supervisor_model}. Full OpenRouter response: {response_dict}\"",
+          "                    )"
+        ],
+        "exception_line": "                except Exception as e:",
+        "handler": [
+          "                    logging.error(",
+          "                        f\"\u274c EMPTY RESPONSE from {self.supervisor_model}. Could not serialize response: {e}\"",
+          "                    )",
+          ""
+        ],
+        "context_after": [
+          "                    logging.error(",
+          "                        f\"\u274c EMPTY RESPONSE from {self.supervisor_model}. Could not serialize response: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 1060,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        tool_result = await self.tools.handle_tool_call(",
+          "                            tool_name, arguments",
+          "                        )",
+          "                        # Log tool call with result",
+          "                        llm_log.log_tool_call(tool_name, arguments, tool_result)"
+        ],
+        "exception_line": "                    except Exception as tool_error:",
+        "handler": [
+          "                        error_msg = f\"Tool {tool_name} threw exception: {tool_error}\"",
+          "                        logging.error(f\"\ud83d\udea8 {error_msg}\")",
+          "                        import traceback",
+          "",
+          "                        logging.error(f\"Traceback: {traceback.format_exc()}\")",
+          "                        tool_result = f\"Error: {error_msg}\"",
+          "                        # Log tool call error",
+          "                        llm_log.log_tool_call(tool_name, arguments, tool_result)",
+          ""
+        ],
+        "context_after": [
+          "                        error_msg = f\"Tool {tool_name} threw exception: {tool_error}\"",
+          "                        logging.error(f\"\ud83d\udea8 {error_msg}\")"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 1117,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                self.conversation_history.append(assistant_message)",
+          "                if tool_responses:",
+          "                    self.conversation_history.extend(tool_responses)",
+          "            return session_finished",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(",
+          "                f\"\u274c Orchestrator: Supervisor API call failed with exception: {type(e).__name__}: {e}\"",
+          "            )",
+          "            logging.error(",
+          "                f\"\u274c Orchestrator: Model: {self.supervisor_model}, Messages: {len(self.conversation_history)}\"",
+          "            )",
+          "            import traceback",
+          "",
+          "            logging.error(f\"\u274c Orchestrator: Full traceback:\\n{traceback.format_exc()}\")"
+        ],
+        "context_after": [
+          "            logging.error(",
+          "                f\"\u274c Orchestrator: Supervisor API call failed with exception: {type(e).__name__}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/router.py",
+        "line": 107,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    completion_params[\"max_completion_tokens\"] = 10000",
+          "",
+          "                response = await self.client.chat.completions.create(",
+          "                    **completion_params",
+          "                )"
+        ],
+        "exception_line": "            except Exception as api_error:",
+        "handler": [
+          "                logging.error(",
+          "                    f\"\u274c TaskRouter: API call failed: {type(api_error).__name__}: {api_error}\"",
+          "                )",
+          "                return {\"specialist\": \"generalist\"}",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(",
+          "                    f\"\u274c TaskRouter: API call failed: {type(api_error).__name__}: {api_error}\""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 172,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "            openrouter_key=data.openrouter_key,",
+          "            sec_gemini_key=data.sec_gemini_key,",
+          "            litellm_key=data.litellm_key,",
+          "        )",
+          "        return {\"session_id\": session_id}"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1414,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "    \"\"\"",
+          "    try:",
+          "        return prompt_store.update_prompt(prompt_id, data.content)",
+          "    except ValueError as e:",
+          "        raise HTTPException(status_code=404, detail=str(e))"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logger.error(f\"Failed to update prompt {prompt_id}: {e}\")",
+          "        raise HTTPException(status_code=500, detail=str(e))",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        logger.error(f\"Failed to update prompt {prompt_id}: {e}\")",
+          "        raise HTTPException(status_code=500, detail=str(e))"
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1494,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                    \"available\": True,",
+          "                                    \"source\": \"litellm\",",
+          "                                }",
+          "                            )",
+          "                        return {\"models\": models, \"source\": \"litellm\"}"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.warning(f\"Failed to fetch LiteLLM models: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logger.warning(f\"Failed to fetch LiteLLM models: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1622,
+        "category": "llm_api",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    return {",
+          "                        \"valid\": False,",
+          "                        \"model\": model_id,",
+          "                        \"error\": f\"HTTP {response.status_code}\",",
+          "                    }"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return {\"valid\": False, \"model\": model_id, \"error\": str(e)}",
+          ""
+        ],
+        "context_after": [
+          "            return {\"valid\": False, \"model\": model_id, \"error\": str(e)}",
+          ""
+        ]
+      }
+    ],
+    "subprocess": [
+      {
+        "file": "supervisor/nuclei_prescan.py",
+        "line": 140,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "    if args.context_output and not args.context_output.is_absolute():",
+          "        args.context_output = args.output_dir / args.context_output",
+          "",
+          "    try:",
+          "        return asyncio.run(_run_prescan(args))"
+        ],
+        "exception_line": "    except Exception as exc:",
+        "handler": [
+          "        logging.error(\"Nuclei prescan failed: %s\", exc)",
+          "        print(f\"\u274c Nuclei prescan failed: {exc}\")",
+          "        return 1",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        logging.error(\"Nuclei prescan failed: %s\", exc)",
+          "        print(f\"\u274c Nuclei prescan failed: {exc}\")"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 263,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "            # Clean up orphaned process if it was created",
+          "            if process is not None:",
+          "                try:",
+          "                    process.kill()",
+          "                    await asyncio.wait_for(process.communicate(), timeout=2.0)"
+        ],
+        "exception_line": "                except Exception:",
+        "handler": [
+          "                    pass  # Best effort cleanup"
+        ],
+        "context_after": [
+          "                    pass  # Best effort cleanup",
+          "            return False"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 297,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    logging.warning(f\"Process {instance_id} still alive after SIGKILL\")",
+          "",
+          "            # Drain pipes to prevent resource leak",
+          "            try:",
+          "                await asyncio.wait_for(process.communicate(), timeout=2.0)"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                pass  # Best effort cleanup",
+          ""
+        ],
+        "context_after": [
+          "                pass  # Best effort cleanup",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 354,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    process.communicate(),",
+          "                    timeout=5.0,  # Short timeout since process already exited",
+          "                )",
+          "            except asyncio.TimeoutError:",
+          "                logging.warning(f\"Timeout draining pipes for {instance_id}\")"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logging.debug(f\"Error draining pipes for {instance_id}: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                logging.debug(f\"Error draining pipes for {instance_id}: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 393,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "            async with self._status_lock:",
+          "                instance[\"status\"] = \"error\"",
+          "            # Attempt to drain pipes on exception too",
+          "            try:",
+          "                await asyncio.wait_for(process.communicate(), timeout=2.0)"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                pass  # Best effort cleanup",
+          ""
+        ],
+        "context_after": [
+          "                pass  # Best effort cleanup",
+          ""
+        ]
+      },
+      {
+        "file": "tests/test_config_crud.py",
+        "line": 47,
+        "category": "subprocess",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "            # 6. Verify delete",
+          "            resp = await client.get(\"/configs/configs/test_new.yaml\")",
+          "            print(f\"Verify Delete: {resp.status_code}\")  # Should be 404",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            print(f\"Config Lifecycle Test failed: {e}\")",
+          "",
+          ""
+        ],
+        "context_after": [
+          "            print(f\"Config Lifecycle Test failed: {e}\")",
+          ""
+        ]
+      }
+    ],
+    "validation": [],
+    "general": [
+      {
+        "file": "supervisor/tracing.py",
+        "line": 99,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            f\"Tracing dependencies not installed: {e}. \"",
+          "            \"Install with: pip install opentelemetry-sdk opentelemetry-exporter-otlp \"",
+          "            \"openinference-instrumentation-openai\"",
+          "        )",
+          "        return False"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logger.error(f\"Failed to initialize Phoenix tracing: {e}\", exc_info=True)",
+          "        return False",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        logger.error(f\"Failed to initialize Phoenix tracing: {e}\", exc_info=True)",
+          "        return False"
+        ]
+      },
+      {
+        "file": "supervisor/tracing.py",
+        "line": 121,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        if hasattr(provider, \"shutdown\"):",
+          "            provider.shutdown()",
+          "            logger.info(\"Phoenix tracing shutdown complete\")",
+          "        else:",
+          "            logger.debug(\"Tracer provider does not have shutdown method\")"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logger.error(f\"Error shutting down tracing: {e}\")"
+        ],
+        "context_after": [
+          "        logger.error(f\"Error shutting down tracing: {e}\")",
+          "    finally:"
+        ]
+      },
+      {
+        "file": "supervisor/supervisor.py",
+        "line": 156,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        print(\"\ud83d\udcca Phoenix tracing enabled\")",
+          "",
+          "    try:",
+          "        config = load_config(args.config_file)",
+          "        print(f\"\u2705 Loaded configuration from {args.config_file}\")"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logging.error(f\"Failed to load config: {e}\")",
+          "        sys.exit(1)",
+          ""
+        ],
+        "context_after": [
+          "        logging.error(f\"Failed to load config: {e}\")",
+          "        sys.exit(1)"
+        ]
+      },
+      {
+        "file": "supervisor/supervisor.py",
+        "line": 271,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            total_todo_count = count_all_todos(initial_todos)",
+          "            print(",
+          "                f\"\u2705 Generated {len(initial_todos)} top-level TODOs ({total_todo_count} total including subtasks)\"",
+          "            )",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to generate initial TODOs: {e}\")",
+          "            print(\"\u26a0\ufe0f  Continuing without pre-generated TODOs\")"
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to generate initial TODOs: {e}\")",
+          "            print(\"\u26a0\ufe0f  Continuing without pre-generated TODOs\")"
+        ]
+      },
+      {
+        "file": "supervisor/supervisor.py",
+        "line": 318,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        print(\"\\n\u23f9\ufe0f  Supervisor cancelled by user (Ctrl+C)\")",
+          "        logging.info(\"\ud83d\uded1 Main task cancelled, initiating shutdown...\")",
+          "    except KeyboardInterrupt:",
+          "        print(\"\\n\u23f9\ufe0f  Supervisor interrupted by user (Ctrl+C)\")",
+          "        logging.info(\"\ud83d\uded1 KeyboardInterrupt caught, initiating shutdown...\")"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        logging.error(f\"Supervisor error: {e}\")",
+          "        raise"
+        ],
+        "context_after": [
+          "        logging.error(f\"Supervisor error: {e}\")",
+          "        raise"
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 662,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        self.orchestrator.submission_made = True",
+          "                    result = await self.submission_handler.submit(arguments)",
+          "                    return result.message",
+          "            else:",
+          "                return f\"Unknown tool: {tool_name}\""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            import traceback",
+          "",
+          "            logging.error(f\"Error in tool {tool_name}: {e}\")",
+          "            logging.error(f\"Full traceback: {traceback.format_exc()}\")",
+          "            return f\"Error in tool {tool_name}: {e}\\n\\nFull traceback:\\n{traceback.format_exc()}\"",
+          ""
+        ],
+        "context_after": [
+          "            import traceback",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1222,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )",
+          "",
+          "            # Return formatted top-level view",
+          "            return self._format_top_level_view(filtered_todos)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error reading todo list: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error reading todo list: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1367,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    # Status file not found, continue waiting",
+          "",
+          "                    # Sleep before next check",
+          "                    await asyncio.sleep(2)  # Check every 2 seconds",
+          ""
+        ],
+        "exception_line": "                except Exception as e:",
+        "handler": [
+          "                    logging.error(f\"\ud83d\udca5 Exception in wait loop for {instance_id}: {e}\")",
+          "                    await asyncio.sleep(2)  # Still sleep even on error",
+          ""
+        ],
+        "context_after": [
+          "                    logging.error(f\"\ud83d\udca5 Exception in wait loop for {instance_id}: {e}\")",
+          "                    await asyncio.sleep(2)  # Still sleep even on error"
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1506,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                all_content = all_content[-tail_lines:]",
+          "",
+          "            result = \"\\n\".join(all_content)",
+          "            return result if result.strip() else \"No conversation content found.\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error reading supervisor conversation: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error reading supervisor conversation: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1623,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    f\"... and {len(matches) - included_matches} more matches (truncated to stay within token limit)\"",
+          "                )",
+          "",
+          "            return \"\\n\".join(result_lines)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error searching supervisor history: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error searching supervisor history: {e}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/tools.py",
+        "line": 1675,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                return f\"\ud83d\udd0d Web search results for '{query}':\\n\\n{search_results}\"",
+          "            else:",
+          "                logging.warning(\"\u26a0\ufe0f Web search returned empty results\")",
+          "                return f\"\u274c Web search for '{query}' returned no results\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Web search failed: {e}\")",
+          "            return f\"\u274c Web search failed: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Web search failed: {e}\")",
+          "            return f\"\u274c Web search failed: {str(e)}\""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 141,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            # Run conversation until completion",
+          "            result = await self._run_triage_conversation()",
+          "",
+          "            return result",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Triage process failed: {e}\")",
+          "            return {\"final_result\": \"ERROR\", \"error\": str(e)}",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Triage process failed: {e}\")",
+          "            return {\"final_result\": \"ERROR\", \"error\": str(e)}"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 541,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "            logging.info(",
+          "                f\"\ud83d\udd0d Triager {triager_id} completed with result: {instance_info['result']}\"",
+          "            )",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Triager {triager_id} failed: {e}\")",
+          "            if triager_id in self.active_triagers:",
+          "                self.active_triagers[triager_id][\"status\"] = \"failed\"",
+          "                self.active_triagers[triager_id][\"error\"] = str(e)",
+          "                self.active_triagers[triager_id][\"end_time\"] = datetime.now(",
+          "                    timezone.utc",
+          "                ).isoformat()",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Triager {triager_id} failed: {e}\")",
+          "            if triager_id in self.active_triagers:"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_manager.py",
+        "line": 579,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            return {",
+          "                \"running_count\": running_count,",
+          "                \"completed_count\": completed_count,",
+          "                \"total_triagers\": len(self.active_triagers),",
+          "            }"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error getting triage status: {e}\")",
+          "            return {\"error\": str(e)}"
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error getting triage status: {e}\")",
+          "            return {\"error\": str(e)}"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 396,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                return await self._create_test_file(arguments)",
+          "            elif tool_name == \"log_finding\":",
+          "                return await self._log_finding(arguments)",
+          "            else:",
+          "                return f\"\u274c Unknown tool: {tool_name}\""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Tool execution error ({tool_name}): {e}\")",
+          "            return f\"\u274c Error executing {tool_name}: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Tool execution error ({tool_name}): {e}\")",
+          "            return f\"\u274c Error executing {tool_name}: {str(e)}\""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 572,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    # Status file not found, continue waiting",
+          "",
+          "                    # Sleep before next check",
+          "                    await asyncio.sleep(2)  # Check every 2 seconds",
+          ""
+        ],
+        "exception_line": "                except Exception as e:",
+        "handler": [
+          "                    logging.error(f\"\ud83d\udca5 Exception in wait loop for {instance_id}: {e}\")",
+          "                    await asyncio.sleep(2)  # Still sleep even on error",
+          ""
+        ],
+        "context_after": [
+          "                    logging.error(f\"\ud83d\udca5 Exception in wait loop for {instance_id}: {e}\")",
+          "                    await asyncio.sleep(2)  # Still sleep even on error"
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 596,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        try:",
+          "            logs = await self.log_reader.read_instance_logs(",
+          "                instance_id, tail_lines=tail_lines",
+          "            )",
+          "            return f\"\ud83d\udccb Logs for instance {instance_id}:\\n\\n{logs}\""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error reading logs for {instance_id}: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error reading logs for {instance_id}: {str(e)}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 798,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                await self._log_vulnerability_submission(payload)",
+          "            else:",
+          "                error_msg = stderr.decode() if stderr else \"Unknown error\"",
+          "                logging.error(f\"\u274c Failed to send Slack report: {error_msg}\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error sending Slack report: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error sending Slack report: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 851,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )  # Will be set by TriagerInstance",
+          "",
+          "            vuln_hash = await storage.log_vulnerability(payload, session_id, triager_id)",
+          "            logging.info(f\"\ud83d\udcdd Logged vulnerability {vuln_hash} to session storage\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to log vulnerability: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to log vulnerability: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 901,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "            except asyncio.TimeoutError:",
+          "                process.kill()",
+          "                return f\"\u274c Command timed out after 60 seconds: {command}\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error executing command: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error executing command: {str(e)}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/triage/triage_tools.py",
+        "line": 927,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                }",
+          "            )",
+          "",
+          "            return f\"\u2705 Created test file: {filename}\\nPath: {file_path}\\nDescription: {description}\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error creating file {filename}: {str(e)}\"",
+          ""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error creating file {filename}: {str(e)}\"",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/prompt_generator.py",
+        "line": 122,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            logging.info(",
+          "                f\"\u2705 PromptGenerator: Generated custom system prompt for task: {task_description[:100]}{'...' if len(task_description) > 100 else ''}\"",
+          "            )",
+          "            return True, content",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(",
+          "                f\"\u274c PromptGenerator: Failed to generate system prompt: {type(e).__name__}: {e}\"",
+          "            )",
+          "            import traceback",
+          "",
+          "            logging.error(",
+          "                f\"\u274c PromptGenerator: Full traceback:\\n{traceback.format_exc()}\"",
+          "            )",
+          "            return False, \"\""
+        ],
+        "context_after": [
+          "            logging.error(",
+          "                f\"\u274c PromptGenerator: Failed to generate system prompt: {type(e).__name__}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 341,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    self.running = False  # Stop the loop",
+          "                    break",
+          "                else:",
+          "                    logging.error(f\"Runtime error in supervisor loop: {e}\")",
+          "                    await asyncio.sleep(60)"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logging.error(f\"Error in supervisor loop: {e}\")",
+          "                await asyncio.sleep(60)",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(f\"Error in supervisor loop: {e}\")",
+          "                await asyncio.sleep(60)"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 614,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                    logging.info(f\"\ud83d\udd27 Supervisor calling tool: {tool_name}\")",
+          "                    try:",
+          "                        tool_result = await self.tools.handle_tool_call(",
+          "                            tool_name, arguments",
+          "                        )"
+        ],
+        "exception_line": "                    except Exception as tool_error:",
+        "handler": [
+          "                        error_msg = f\"Tool {tool_name} threw exception: {tool_error}\"",
+          "                        logging.error(f\"\ud83d\udea8 {error_msg}\")",
+          "                        import traceback",
+          "",
+          "                        logging.error(f\"Traceback: {traceback.format_exc()}\")",
+          "                        tool_result = f\"Error: {error_msg}\"",
+          ""
+        ],
+        "context_after": [
+          "                        error_msg = f\"Tool {tool_name} threw exception: {tool_error}\"",
+          "                        logging.error(f\"\ud83d\udea8 {error_msg}\")"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/orchestrator.py",
+        "line": 926,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                            start_time.replace(\"Z\", \"+00:00\")",
+          "                        )",
+          "                        elapsed = datetime.now(start_dt.tzinfo) - start_dt",
+          "                        elapsed_mins = int(elapsed.total_seconds() / 60)",
+          "                        instance_list.append(f\"{instance_id} (running {elapsed_mins}m)\")"
+        ],
+        "exception_line": "                    except Exception:",
+        "handler": [
+          "                        instance_list.append(f\"{instance_id} (running)\")"
+        ],
+        "context_after": [
+          "                        instance_list.append(f\"{instance_id} (running)\")",
+          "                else:"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 256,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            task = asyncio.create_task(self._monitor_instance(instance_id))",
+          "            self.instances[instance_id][\"monitor_task\"] = task",
+          "",
+          "            return True",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to spawn instance {instance_id}: {e}\")",
+          "            # Clean up orphaned process if it was created",
+          "            if process is not None:",
+          "                try:",
+          "                    process.kill()",
+          "                    await asyncio.wait_for(process.communicate(), timeout=2.0)",
+          "                except Exception:",
+          "                    pass  # Best effort cleanup",
+          "            return False"
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to spawn instance {instance_id}: {e}\")",
+          "            # Clean up orphaned process if it was created"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 304,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "            instance[\"status\"] = \"terminated\"",
+          "            logging.info(f\"\u2705 Terminated instance {instance_id}\")",
+          "            return True",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error terminating instance {instance_id}: {e}\")",
+          "            return False",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error terminating instance {instance_id}: {e}\")",
+          "            return False"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 386,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            )",
+          "            await self.terminate_instance(instance_id)",
+          "            async with self._status_lock:",
+          "                instance[\"status\"] = \"timeout\"",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Error monitoring instance {instance_id}: {e}\")",
+          "            async with self._status_lock:",
+          "                instance[\"status\"] = \"error\"",
+          "            # Attempt to drain pipes on exception too",
+          "            try:",
+          "                await asyncio.wait_for(process.communicate(), timeout=2.0)",
+          "            except Exception:",
+          "                pass  # Best effort cleanup",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Error monitoring instance {instance_id}: {e}\")",
+          "            async with self._status_lock:"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/instance_manager.py",
+        "line": 439,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                return False",
+          "",
+          "            logging.info(f\"\ud83d\udce8 Sent followup to instance {instance_id}: {message}\")",
+          "            return True",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\ud83d\udca5 Error sending followup to instance {instance_id}: {e}\")",
+          "            logging.error(f\"\ud83d\udcc1 Attempted path: {followup_file}\")",
+          "            import traceback",
+          "",
+          "            logging.error(f\"\ud83d\udcc1 Full traceback: {traceback.format_exc()}\")",
+          "            return False",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\ud83d\udca5 Error sending followup to instance {instance_id}: {e}\")",
+          "            logging.error(f\"\ud83d\udcc1 Attempted path: {followup_file}\")"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/router.py",
+        "line": 151,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            logging.info(",
+          "                f\"\ud83e\udded Router selected specialist: {specialist_name} for task: {task_preview}\"",
+          "            )",
+          "            return {\"specialist\": specialist_name}",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            # Use repr() to safely escape task description in logs",
+          "            task_preview = repr(",
+          "                task_description[:100] + (\"...\" if len(task_description) > 100 else \"\")",
+          "            )",
+          "            logging.error(",
+          "                f\"\u274c TaskRouter: API call failed with exception: {type(e).__name__}: {e}\"",
+          "            )",
+          "            logging.error(",
+          "                f\"\u274c TaskRouter: Model: {self.router_model}, Task: {task_preview}\""
+        ],
+        "context_after": [
+          "            # Use repr() to safely escape task description in logs",
+          "            task_preview = repr("
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 56,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "    def _load_sdk(self):",
+          "        try:",
+          "            from sec_gemini import SecGemini",
+          "",
+          "            return SecGemini"
+        ],
+        "exception_line": "        except Exception as exc:",
+        "handler": [
+          "            logging.error(f\"\u274c Sec-Gemini SDK not available: {exc}\")",
+          "            return None",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Sec-Gemini SDK not available: {exc}\")",
+          "            return None"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 65,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "    def _load_log_store(self):",
+          "        try:",
+          "            from sec_gemini.logs_reasoning.sqlite_backend.sqlite import SQLiteStore",
+          "",
+          "            return SQLiteStore"
+        ],
+        "exception_line": "        except Exception as exc:",
+        "handler": [
+          "            logging.error(f\"\u274c Sec-Gemini log reasoning modules not available: {exc}\")",
+          "            return None",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Sec-Gemini log reasoning modules not available: {exc}\")",
+          "            return None"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 147,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        enable_logging = True",
+          "        try:",
+          "            ui = sec_gem.get_user_info()",
+          "            if getattr(getattr(ui, \"user\", None), \"never_log\", False):",
+          "                enable_logging = False"
+        ],
+        "exception_line": "        except Exception:",
+        "handler": [
+          "            pass",
+          ""
+        ],
+        "context_after": [
+          "            pass",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 324,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                try:",
+          "                    session.attach_file_from_disk(str(attachment_path))",
+          "                    logging.info(",
+          "                        f\"\ud83d\udcce Attached file to Sec-Gemini session: {attachment_path}\"",
+          "                    )"
+        ],
+        "exception_line": "                except Exception as exc:",
+        "handler": [
+          "                    logging.error(f\"\u274c Failed to attach file {attachment_path}: {exc}\")"
+        ],
+        "context_after": [
+          "                    logging.error(f\"\u274c Failed to attach file {attachment_path}: {exc}\")",
+          "            else:"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/sec_gemini_manager.py",
+        "line": 399,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            status = \"waiting_for_followup\" if allow_followup else \"completed\"",
+          "        except asyncio.TimeoutError:",
+          "            status = \"timeout\"",
+          "            error_message = \"Sec-Gemini stream timed out.\"",
+          "            logging.warning(f\"\u23f0 Sec-Gemini instance {instance_id} timed out\")"
+        ],
+        "exception_line": "        except Exception as exc:",
+        "handler": [
+          "            status = \"failed\"",
+          "            error_message = str(exc)",
+          "            logging.error(f\"\u274c Sec-Gemini instance {instance_id} failed: {exc}\")"
+        ],
+        "context_after": [
+          "            status = \"failed\"",
+          "            error_message = str(exc)"
+        ]
+      },
+      {
+        "file": "supervisor/orchestration/log_reader.py",
+        "line": 126,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            if not logs_content:",
+          "                return f\"\ud83d\udcdd No readable logs found for instance {instance_id}\"",
+          "",
+          "            return \"\\n\\n\" + \"=\" * 50 + \"\\n\\n\".join(logs_content)",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            return f\"\u274c Error reading logs for instance {instance_id}: {e}\""
+        ],
+        "context_after": [
+          "            return f\"\u274c Error reading logs for instance {instance_id}: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 416,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            await self.log_submission(submission_data, result)",
+          "            logging.info(f\"Generated SARIF report: {sarif_file}\")",
+          "",
+          "            return result",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"Failed to generate SARIF: {e}\")",
+          "            result = SubmissionResult(",
+          "                success=False,",
+          "                message=f\"Failed to generate SARIF: {e}\",",
+          "            )",
+          "            await self.log_submission(submission_data, result)",
+          "            return result",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"Failed to generate SARIF: {e}\")",
+          "            result = SubmissionResult("
+        ]
+      },
+      {
+        "file": "supervisor/submissions/sarif.py",
+        "line": 483,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        self._add_vulnerability(",
+          "                            entry[\"submission_data\"], builder, seen, entry",
+          "                        )",
+          "                except json.JSONDecodeError:",
+          "                    continue"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.warning(f\"Failed to load vulnerability logs: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.warning(f\"Failed to load vulnerability logs: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/vulnerability.py",
+        "line": 125,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                await self._log_vulnerability_submission(payload)",
+          "            else:",
+          "                error_msg = stderr.decode() if stderr else \"Unknown error\"",
+          "                logging.error(f\"\u274c Failed to send Slack report: {error_msg}\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Error sending Slack report: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Error sending Slack report: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/submissions/vulnerability.py",
+        "line": 173,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            vuln_hash = await storage.log_vulnerability(",
+          "                payload, session_id, triager_id=\"benchmark-mode\"",
+          "            )",
+          "            logging.info(f\"\ud83d\udcdd Logged vulnerability {vuln_hash} to session storage\")",
+          ""
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logging.error(f\"\u274c Failed to log vulnerability: {e}\")"
+        ],
+        "context_after": [
+          "            logging.error(f\"\u274c Failed to log vulnerability: {e}\")"
+        ]
+      },
+      {
+        "file": "supervisor/api/registry.py",
+        "line": 324,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                initial_todos = await todo_generator.generate_todos_from_config(",
+          "                    config_content,",
+          "                    max_tokens=todo_max_tokens,",
+          "                )",
+          "                await todo_generator.save_todos_to_file(initial_todos, todo_file)"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                logging.error(f\"Failed to generate initial TODOs for {session_id}: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                logging.error(f\"Failed to generate initial TODOs for {session_id}: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/prompts.py",
+        "line": 216,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        # This is more maintainable than executing the functions with dummy args",
+          "        try:",
+          "            content = self._read_prompt_from_source(prompt_id, info)",
+          "            self._default_cache[prompt_id] = content",
+          "            return content"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.error(f\"Failed to load default prompt {prompt_id}: {e}\")",
+          "            return f\"# Error loading prompt: {e}\"",
+          ""
+        ],
+        "context_after": [
+          "            logger.error(f\"Failed to load default prompt {prompt_id}: {e}\")",
+          "            return f\"# Error loading prompt: {e}\""
+        ]
+      },
+      {
+        "file": "supervisor/api/prompts.py",
+        "line": 342,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        for prompt_id, info in PROMPT_REGISTRY.items():",
+          "            # Load content to extract variables",
+          "            try:",
+          "                content = self.get_content(prompt_id)",
+          "                variables = extract_variables(content)"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                variables = []",
+          ""
+        ],
+        "context_after": [
+          "                variables = []",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/settings.py",
+        "line": 191,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "            return \"\"",
+          "        try:",
+          "            fernet = self._get_fernet()",
+          "            decrypted = fernet.decrypt(encrypted.encode())",
+          "            return decrypted.decode()"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            logger.error(f\"Failed to decrypt value: {e}\")",
+          "            return \"\"",
+          ""
+        ],
+        "context_after": [
+          "            logger.error(f\"Failed to decrypt value: {e}\")",
+          "            return \"\""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 887,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "        for fmt in formats:",
+          "            try:",
+          "                report_path = await generator.generate(fmt, data)",
+          "                results[fmt] = str(report_path)"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                errors[fmt] = str(e)",
+          ""
+        ],
+        "context_after": [
+          "                errors[fmt] = str(e)",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/api/main.py",
+        "line": 1114,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        return OllamaStatus(",
+          "            available=False,",
+          "            base_url=base_url,",
+          "            error=\"Timeout connecting to Ollama service.\",",
+          "        )"
+        ],
+        "exception_line": "    except Exception as e:",
+        "handler": [
+          "        return OllamaStatus(",
+          "            available=False, base_url=base_url, error=f\"Error checking Ollama: {str(e)}\"",
+          "        )",
+          "",
+          ""
+        ],
+        "context_after": [
+          "        return OllamaStatus(",
+          "            available=False, base_url=base_url, error=f\"Error checking Ollama: {str(e)}\""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 182,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                        {",
+          "                            \"filename\": note_file.name,",
+          "                            \"content\": content,",
+          "                        }",
+          "                    )"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            self.logger.warning(f\"Failed to load notes: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            self.logger.warning(f\"Failed to load notes: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 224,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "                                instance_info[\"results\"] = result",
+          "                        except Exception:",
+          "                            pass",
+          "",
+          "                    instances.append(instance_info)"
+        ],
+        "exception_line": "        except Exception as e:",
+        "handler": [
+          "            self.logger.warning(f\"Failed to load instance data: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "            self.logger.warning(f\"Failed to load instance data: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/data_aggregator.py",
+        "line": 293,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "        elif start_time and end_time:",
+          "            try:",
+          "                start = datetime.fromisoformat(start_time.replace(\"Z\", \"+00:00\"))",
+          "                end = datetime.fromisoformat(end_time.replace(\"Z\", \"+00:00\"))",
+          "                duration = int((end - start).total_seconds() / 60)"
+        ],
+        "exception_line": "            except Exception:",
+        "handler": [
+          "                pass",
+          ""
+        ],
+        "context_after": [
+          "                pass",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/generator.py",
+        "line": 91,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "",
+          "        results: dict[str, Path] = {}",
+          "        for fmt in [\"csv\", \"pdf\", \"docx\"]:",
+          "            try:",
+          "                results[fmt] = await self.generate(fmt, data)  # type: ignore[arg-type]"
+        ],
+        "exception_line": "            except Exception as e:",
+        "handler": [
+          "                self.logger.error(f\"Failed to generate {fmt} report: {e}\")",
+          ""
+        ],
+        "context_after": [
+          "                self.logger.error(f\"Failed to generate {fmt} report: {e}\")",
+          ""
+        ]
+      },
+      {
+        "file": "supervisor/report/generator.py",
+        "line": 389,
+        "category": "general",
+        "exception_type": "Exception",
+        "context_before": [
+          "    def _render_html_template(self, data: dict[str, Any]) -> str:",
+          "        \"\"\"Render HTML template for PDF generation.\"\"\"",
+          "        try:",
+          "            template = self.jinja_env.get_template(\"report.html\")",
+          "            return template.render(data=data)"
+        ],
+        "exception_line": "        except Exception:",
+        "handler": [
+          "            # Fallback to inline template if file template not found",
+          "            return self._get_inline_html_template(data)",
+          ""
+        ],
+        "context_after": [
+          "            # Fallback to inline template if file template not found",
+          "            return self._get_inline_html_template(data)"
+        ]
+      }
+    ]
+  }
+}
