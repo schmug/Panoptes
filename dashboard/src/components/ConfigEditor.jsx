@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Save, Trash2, Plus } from 'lucide-react';
 import * as api from '../api';
 
+/**
+ * Configuration editor component for managing YAML config files.
+ * Provides a sidebar file browser, JSON editor with visual controls for common settings.
+ * @returns {JSX.Element} Configuration editor interface
+ */
 const ConfigEditor = () => {
   const [configs, setConfigs] = useState([]);
   const [selectedPath, setSelectedPath] = useState(null);
@@ -10,6 +15,9 @@ const ConfigEditor = () => {
   const [newPath, setNewPath] = useState('');
   const [status, setStatus] = useState('');
 
+  /**
+   * Fetches the list of available configurations from the API.
+   */
   const refreshConfigs = () => {
     api.listConfigs().then(setConfigs).catch(console.error);
   };
@@ -50,6 +58,10 @@ const ConfigEditor = () => {
     }
   }, [content]);
 
+  /**
+   * Updates the parsed config by applying an updater function and syncing to content.
+   * @param {Function} updater - Function that receives and mutates a draft config object
+   */
   const updateParsedConfig = (updater) => {
     if (!parsedConfig || typeof parsedConfig !== 'object' || Array.isArray(parsedConfig)) {
       setStatus('Visual controls require a JSON object configuration.');
@@ -68,6 +80,10 @@ const ConfigEditor = () => {
         ? webSearchSetting.enabled ?? true
         : true);
 
+  /**
+   * Handles changes to the TODO generation max tokens setting.
+   * @param {string} value - The new max tokens value from the input field
+   */
   const handleTodoMaxTokensChange = (value) => {
     updateParsedConfig((draft) => {
       const parsedValue = value === '' ? null : Number(value);
@@ -85,6 +101,10 @@ const ConfigEditor = () => {
     });
   };
 
+  /**
+   * Handles toggling the web search tool setting.
+   * @param {boolean} checked - Whether web search should be enabled
+   */
   const handleWebSearchToggle = (checked) => {
     updateParsedConfig((draft) => {
       if (!draft.tools || typeof draft.tools !== 'object') {
@@ -94,6 +114,10 @@ const ConfigEditor = () => {
     });
   };
 
+  /**
+   * Saves the current configuration to the server.
+   * Creates a new config if isNew is true, otherwise updates existing config.
+   */
   const handleSave = async () => {
     try {
         const parsedContext = JSON.parse(content);
@@ -113,6 +137,9 @@ const ConfigEditor = () => {
     }
   };
 
+  /**
+   * Deletes the currently selected configuration after user confirmation.
+   */
   const handleDelete = async () => {
     if (!confirm('Are you sure you want to delete this config?')) return;
     try {

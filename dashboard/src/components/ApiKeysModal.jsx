@@ -2,6 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw } from 'lucide-react';
 import * as api from '../api';
 
+/**
+ * Modal component for managing API keys configuration.
+ * Allows users to add, test, and delete API keys for various providers.
+ * @param {Object} props - Component props
+ * @param {boolean} props.isOpen - Whether the modal is currently open
+ * @param {Function} props.onClose - Callback to close the modal
+ * @returns {JSX.Element|null} The modal component or null if not open
+ */
 const ApiKeysModal = ({ isOpen, onClose }) => {
   const [keys, setKeys] = useState({
     openai_key: '',
@@ -29,7 +37,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Load settings from backend when modal opens
+  /**
+   * Loads API key settings from the backend.
+   * Fetches current key status and masked key values when modal opens.
+   * @returns {Promise<void>}
+   */
   const loadSettings = useCallback(async () => {
     if (!isOpen) return;
 
@@ -79,6 +91,13 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose]);
 
+  /**
+   * Tests an API key with the specified provider.
+   * Validates the key by making a test API call.
+   * @param {string} provider - The provider name (e.g., 'openai', 'openrouter')
+   * @param {string} key - The API key to test
+   * @returns {Promise<void>}
+   */
   const handleTestKey = async (provider, key) => {
     if (!key || !key.trim()) return;
 
@@ -98,6 +117,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     }
   };
 
+  /**
+   * Saves API keys to the backend.
+   * Only sends non-empty keys for update.
+   * @returns {Promise<void>}
+   */
   const handleSave = async () => {
     setSaving(true);
     setError(null);
@@ -139,6 +163,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     }
   };
 
+  /**
+   * Deletes an API key for the specified provider.
+   * Refreshes settings after successful deletion.
+   * @param {string} provider - The provider name to delete the key for
+   * @returns {Promise<void>}
+   */
   const handleDeleteKey = async (provider) => {
     try {
       await api.deleteApiKey(provider);
@@ -149,6 +179,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     }
   };
 
+  /**
+   * Renders the status indicator for a configured API key.
+   * Shows masked key value and delete button.
+   * @param {string} provider - The provider name
+   * @param {boolean} hasKey - Whether a key is configured for this provider
+   * @param {string} maskedKey - The masked key value to display
+   * @returns {JSX.Element|null} Status display element or null if no key configured
+   */
   const renderKeyStatus = (provider, hasKey, maskedKey) => {
     if (!hasKey) return null;
 
@@ -168,6 +206,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     );
   };
 
+  /**
+   * Renders a test button for an API key.
+   * Shows different states: test, testing, valid, or invalid.
+   * @param {string} provider - The provider name
+   * @param {string} key - The API key value
+   * @param {boolean} [supportsTest=true] - Whether this provider supports key testing
+   * @returns {JSX.Element|null} Test button element or null if testing not supported
+   */
   const renderTestButton = (provider, key, supportsTest = true) => {
     if (!supportsTest) return null;
     const result = testResults[provider];

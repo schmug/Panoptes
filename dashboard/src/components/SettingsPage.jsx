@@ -9,13 +9,21 @@ const TABS = [
   { id: 'prompts', label: 'Prompts', icon: FileText },
 ];
 
-// Models Tab Component
+/**
+ * Tab component for displaying available AI models.
+ * Shows models grouped by provider with availability status.
+ * @returns {JSX.Element} The models tab content
+ */
 const ModelsTab = () => {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [source, setSource] = useState(null);
 
+  /**
+   * Loads available models from LiteLLM or configured providers.
+   * @returns {Promise<void>}
+   */
   const loadModels = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -119,7 +127,11 @@ const ModelsTab = () => {
   );
 };
 
-// Session Defaults Tab Component
+/**
+ * Tab component for configuring default session settings.
+ * Allows configuration of models, providers, and session parameters.
+ * @returns {JSX.Element} The session defaults tab content
+ */
 const SessionDefaultsTab = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -148,6 +160,10 @@ const SessionDefaultsTab = () => {
     sec_gemini_enabled: null
   });
 
+  /**
+   * Loads session default settings from the backend.
+   * @returns {Promise<void>}
+   */
   const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
@@ -185,6 +201,10 @@ const SessionDefaultsTab = () => {
     loadSettings();
   }, [loadSettings]);
 
+  /**
+   * Saves session default settings to the backend.
+   * @returns {Promise<void>}
+   */
   const handleSave = async () => {
     setSaving(true);
     setSaved(false);
@@ -477,7 +497,11 @@ const SessionDefaultsTab = () => {
   );
 };
 
-// Prompts Tab Component
+/**
+ * Tab component for viewing and editing system prompts.
+ * Allows customization of prompts with variable interpolation.
+ * @returns {JSX.Element} The prompts tab content
+ */
 const PromptsTab = () => {
   const [prompts, setPrompts] = useState([]);
   const [selectedPrompt, setSelectedPrompt] = useState(null);
@@ -489,6 +513,10 @@ const PromptsTab = () => {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
 
+  /**
+   * Loads the list of available prompts.
+   * @returns {Promise<void>}
+   */
   const loadPrompts = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -506,6 +534,11 @@ const PromptsTab = () => {
     }
   }, [selectedPrompt]);
 
+  /**
+   * Loads the content of a specific prompt.
+   * @param {string} promptId - The ID of the prompt to load
+   * @returns {Promise<void>}
+   */
   const loadPromptContent = useCallback(async (promptId) => {
     setLoadingPrompt(true);
     setError(null);
@@ -530,6 +563,10 @@ const PromptsTab = () => {
     }
   }, [selectedPrompt, loadPromptContent]);
 
+  /**
+   * Saves the edited prompt content to the backend.
+   * @returns {Promise<void>}
+   */
   const handleSave = async () => {
     if (!selectedPrompt) return;
     setSaving(true);
@@ -549,6 +586,11 @@ const PromptsTab = () => {
     }
   };
 
+  /**
+   * Resets the selected prompt to its default content.
+   * Prompts user for confirmation before resetting.
+   * @returns {Promise<void>}
+   */
   const handleReset = async () => {
     if (!selectedPrompt) return;
     if (!confirm('Reset this prompt to its default content? Your custom changes will be lost.')) return;
@@ -732,7 +774,11 @@ const PromptsTab = () => {
   );
 };
 
-// Main Settings Page Component
+/**
+ * Main settings page component.
+ * Provides tabbed interface for models, session defaults, and prompts configuration.
+ * @returns {JSX.Element} The settings page component
+ */
 const SettingsPage = () => {
   const [activeTab, setActiveTab] = useState('models');
 

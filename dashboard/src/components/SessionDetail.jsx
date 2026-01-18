@@ -6,9 +6,23 @@ import FindingsTab from './findings';
 import LogPanel from './LogPanel';
 import AggregatedFindingsPanel from './AggregatedFindingsPanel';
 
+/**
+ * Displays a single TODO item with expandable subtasks and status toggling.
+ * @param {Object} props - Component props
+ * @param {Object} props.item - Todo item data with id, description, status, subtasks, depth, and priority
+ * @param {string} props.sessionId - Session identifier
+ * @param {Function} props.onUpdate - Callback to refresh parent data after status changes
+ * @param {boolean} props.expanded - Whether subtasks are expanded
+ * @param {Function} props.onToggleExpand - Callback to toggle expand state
+ * @returns {JSX.Element} Rendered todo item with optional nested subtasks
+ */
 const TodoItem = ({ item, sessionId, onUpdate, expanded, onToggleExpand }) => {
   const hasSubtasks = item.subtasks && item.subtasks.length > 0;
 
+  /**
+   * Toggles todo item status between completed and pending.
+   * @returns {Promise<void>}
+   */
   const toggleStatus = async () => {
     const newStatus = item.status === 'completed' ? 'pending' : 'complete';
     try {
@@ -59,6 +73,14 @@ const TodoItem = ({ item, sessionId, onUpdate, expanded, onToggleExpand }) => {
   );
 };
 
+/**
+ * Card component displaying a Codex instance with logs, followup controls, and termination.
+ * @param {Object} props - Component props
+ * @param {Object} props.instance - Instance data with instance_id, status, task_description, and duration_minutes
+ * @param {string} props.sessionId - Session identifier
+ * @param {Function} props.onUpdate - Callback to refresh parent data after instance operations
+ * @returns {JSX.Element} Rendered instance card with interactive controls
+ */
 const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   const [followup, setFollowup] = useState('');
   const [showFollowup, setShowFollowup] = useState(false);
@@ -66,6 +88,10 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   const [logs, setLogs] = useState('');
   const [loadingLogs, setLoadingLogs] = useState(false);
 
+  /**
+   * Fetches and updates instance logs from the API.
+   * @returns {Promise<void>}
+   */
   const fetchLogs = useCallback(async () => {
     setLoadingLogs(true);
     try {
@@ -84,6 +110,10 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
     }
   }, [showLogs, fetchLogs]);
 
+  /**
+   * Sends a followup message to the instance and refreshes parent data.
+   * @returns {Promise<void>}
+   */
   const handleFollowup = async () => {
     if (!followup.trim()) return;
     try {
@@ -96,6 +126,10 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
     }
   };
 
+  /**
+   * Terminates the instance after user confirmation.
+   * @returns {Promise<void>}
+   */
   const handleTerminate = async () => {
     if (!confirm(`Terminate instance ${instance.instance_id}?`)) return;
     try {
@@ -178,11 +212,21 @@ const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   );
 };
 
+/**
+ * Panel for viewing and creating supervisor notes for a session.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session identifier
+ * @returns {JSX.Element} Rendered notes panel with note list and input form
+ */
 const NotesPanel = ({ sessionId }) => {
   const [notes, setNotes] = useState([]);
   const [newNote, setNewNote] = useState('');
   const [error, setError] = useState(null);
 
+  /**
+   * Fetches and updates notes from the API.
+   * @returns {Promise<void>}
+   */
   const fetchNotes = useCallback(async () => {
     try {
       setError(null);
@@ -201,6 +245,10 @@ const NotesPanel = ({ sessionId }) => {
     return () => clearTimeout(timer);
   }, [fetchNotes]);
 
+  /**
+   * Creates a new note and refreshes the notes list.
+   * @returns {Promise<void>}
+   */
   const handleAddNote = async () => {
     if (!newNote.trim()) return;
     try {
@@ -254,6 +302,12 @@ const NotesPanel = ({ sessionId }) => {
   );
 };
 
+/**
+ * Panel displaying the internal conversation history with expandable view.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session identifier
+ * @returns {JSX.Element} Rendered history panel with auto-refreshing content
+ */
 const HistoryPanel = ({ sessionId }) => {
   const [history, setHistory] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -298,11 +352,21 @@ const HistoryPanel = ({ sessionId }) => {
   );
 };
 
+/**
+ * Panel showing session cost breakdown by source and model with auto-refresh.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session identifier
+ * @returns {JSX.Element} Rendered cost panel with total costs and optional detailed breakdown
+ */
 const CostPanel = ({ sessionId }) => {
   const [costs, setCosts] = useState(null);
   const [error, setError] = useState(null);
   const [expanded, setExpanded] = useState(false);
 
+  /**
+   * Fetches and updates session costs from the API.
+   * @returns {Promise<void>}
+   */
   const fetchCosts = useCallback(async () => {
     try {
       setError(null);
@@ -431,6 +495,14 @@ const CostPanel = ({ sessionId }) => {
   );
 };
 
+/**
+ * Main session detail view with tabs for overview and findings.
+ * Displays logs, instances, todos, notes, costs, triage status, and findings.
+ * Auto-refreshes data every 5 seconds.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session identifier to display details for
+ * @returns {JSX.Element} Rendered session detail page with tabbed navigation
+ */
 const SessionDetail = ({ sessionId }) => {
   const [activeView, setActiveView] = useState('overview');
   const [instances, setInstances] = useState([]);
@@ -442,6 +514,10 @@ const SessionDetail = ({ sessionId }) => {
   const [expandedTodos, setExpandedTodos] = useState({});
   const isMountedRef = useRef(true);
 
+  /**
+   * Fetches all session data including instances, todos, status, triage, and findings.
+   * @returns {Promise<void>}
+   */
   const fetchData = useCallback(async () => {
     try {
       const [inst, todo, stat, tri, ctfData, vulnData] = await Promise.all([

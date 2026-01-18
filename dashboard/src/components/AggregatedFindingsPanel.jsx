@@ -50,6 +50,12 @@ const SORT_OPTIONS = [
   { value: 'target', label: 'Target' },
 ];
 
+/**
+ * Card component for displaying a unified finding (CTF or vulnerability).
+ * @param {Object} props - Component props
+ * @param {Object} props.finding - Finding data including type, severity, source, and details
+ * @returns {JSX.Element} The rendered unified finding card
+ */
 const UnifiedFindingCard = ({ finding }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -251,6 +257,13 @@ const UnifiedFindingCard = ({ finding }) => {
   );
 };
 
+/**
+ * Panel component for displaying aggregated findings from all sources.
+ * Includes filtering, sorting, and search functionality across CTF and vulnerability findings.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session ID to fetch aggregated findings for
+ * @returns {JSX.Element} The rendered aggregated findings panel
+ */
 const AggregatedFindingsPanel = ({ sessionId }) => {
   const [findings, setFindings] = useState([]);
   const [counts, setCounts] = useState({ total: 0, ctf: 0, vulnerabilities: 0, bySeverity: {} });

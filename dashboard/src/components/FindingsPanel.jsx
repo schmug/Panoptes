@@ -3,6 +3,15 @@ import { Flag, Shield, AlertTriangle, ChevronDown, ChevronRight, Clock } from 'l
 import * as api from '../api';
 import SkeletonLoader from './SkeletonLoader';
 
+/**
+ * Displays a single CTF flag submission with challenge name, flag, and timestamp.
+ * @param {Object} props - Component props
+ * @param {string} props.challengeName - Name of the CTF challenge
+ * @param {Object} props.submission - Submission data
+ * @param {string} props.submission.flag - The submitted flag value
+ * @param {string} [props.submission.submitted_at] - Timestamp of submission
+ * @returns {JSX.Element} CTF submission card
+ */
 const CtfSubmission = ({ challengeName, submission }) => {
   const submittedAt = submission.submitted_at
     ? new Date(submission.submitted_at).toLocaleString()
@@ -59,6 +68,23 @@ const CtfSubmission = ({ challengeName, submission }) => {
   );
 };
 
+/**
+ * Displays a vulnerability with expandable details including severity, description, and impact.
+ * @param {Object} props - Component props
+ * @param {Object} props.entry - Vulnerability entry
+ * @param {Object} props.entry.vulnerability - Vulnerability details
+ * @param {string} props.entry.vulnerability.title - Vulnerability title
+ * @param {string} [props.entry.vulnerability.severity] - Severity level (critical, high, medium, low, informational)
+ * @param {string} [props.entry.vulnerability.asset] - Affected asset
+ * @param {string} [props.entry.vulnerability.vuln_type] - Type of vulnerability
+ * @param {string} [props.entry.vulnerability.description] - Detailed description
+ * @param {string} [props.entry.vulnerability.impact] - Impact assessment
+ * @param {string} [props.entry.vulnerability.steps_to_reproduce] - Reproduction steps
+ * @param {number} [props.entry.vulnerability.cvss_score] - CVSS score
+ * @param {string} [props.entry.timestamp] - When the vulnerability was found
+ * @param {string} props.entry.vuln_hash - Unique hash identifier
+ * @returns {JSX.Element} Expandable vulnerability card
+ */
 const VulnerabilityCard = ({ entry }) => {
   const [expanded, setExpanded] = useState(false);
   const vuln = entry.vulnerability;
@@ -223,6 +249,13 @@ const VulnerabilityCard = ({ entry }) => {
   );
 };
 
+/**
+ * Main findings panel component that displays CTF flags and vulnerabilities in tabbed view.
+ * Polls the API every 5 seconds for updates.
+ * @param {Object} props - Component props
+ * @param {string} props.sessionId - Session identifier for fetching findings
+ * @returns {JSX.Element} Findings panel with tabs for CTF flags and vulnerabilities
+ */
 const FindingsPanel = ({ sessionId }) => {
   const [activeTab, setActiveTab] = useState('ctf');
   const [ctfSubmissions, setCtfSubmissions] = useState({});
