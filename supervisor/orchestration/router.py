@@ -104,7 +104,7 @@ class TaskRouter:
                 response = await self.client.chat.completions.create(
                     **completion_params
                 )
-            except Exception as api_error:
+            except (RuntimeError, ValueError, OSError) as api_error:
                 logging.error(
                     f"❌ TaskRouter: API call failed: {type(api_error).__name__}: {api_error}"
                 )
@@ -148,7 +148,7 @@ class TaskRouter:
             )
             return {"specialist": specialist_name}
 
-        except Exception as e:
+        except (RuntimeError, ValueError, KeyError, AttributeError) as e:
             # Use repr() to safely escape task description in logs
             task_preview = repr(
                 task_description[:100] + ("..." if len(task_description) > 100 else "")

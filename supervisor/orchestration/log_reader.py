@@ -123,5 +123,5 @@ class LogReader:
 
             return "\n\n" + "=" * 50 + "\n\n".join(logs_content)
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             return f"❌ Error reading logs for instance {instance_id}: {e}"

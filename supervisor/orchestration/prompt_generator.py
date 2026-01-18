@@ -102,7 +102,7 @@ Here is the instruction:"""
                 response = await self.client.chat.completions.create(
                     **completion_params
                 )
-            except Exception as api_error:
+            except (RuntimeError, ValueError, OSError) as api_error:
                 logging.error(
                     f"❌ PromptGenerator: API call failed: {type(api_error).__name__}: {api_error}"
                 )
@@ -119,7 +119,7 @@ Here is the instruction:"""
             )
             return True, content
 
-        except Exception as e:
+        except (RuntimeError, ValueError, KeyError, AttributeError) as e:
             logging.error(
                 f"❌ PromptGenerator: Failed to generate system prompt: {type(e).__name__}: {e}"
             )

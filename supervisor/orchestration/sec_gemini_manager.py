@@ -53,7 +53,7 @@ class SecGeminiInstanceManager:
             from sec_gemini import SecGemini
 
             return SecGemini
-        except Exception as exc:
+        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
             logging.error(f"❌ Sec-Gemini SDK not available: {exc}")
             return None
 
@@ -62,7 +62,7 @@ class SecGeminiInstanceManager:
             from sec_gemini.logs_reasoning.sqlite_backend.sqlite import SQLiteStore
 
             return SQLiteStore
-        except Exception as exc:
+        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
             logging.error(f"❌ Sec-Gemini log reasoning modules not available: {exc}")
             return None
 
@@ -144,7 +144,7 @@ class SecGeminiInstanceManager:
             ui = sec_gem.get_user_info()
             if getattr(getattr(ui, "user", None), "never_log", False):
                 enable_logging = False
-        except Exception:
+        except (RuntimeError, ValueError, AttributeError):
             pass
 
         ttl_seconds = max(int(duration_minutes) * 60, 60)
@@ -209,14 +209,14 @@ class SecGeminiInstanceManager:
             task_handle.cancel()
             try:
                 await task_handle
-            except Exception:
+            except asyncio.CancelledError:
                 pass
 
         session = instance.get("session")
         if session and hasattr(session, "close"):
             try:
                 session.close()
-            except Exception:
+            except (RuntimeError, OSError):
                 pass
 
         instance["status"] = "terminated"
@@ -293,7 +293,7 @@ class SecGeminiInstanceManager:
                     if msg.get("role") == "assistant":
                         responses[instance_id] = msg.get("content", "")
                         break
-            except Exception as exc:
+            except (OSError, json.JSONDecodeError, KeyError) as exc:
                 logging.error(
                     f"Error checking Sec-Gemini response for {instance_id}: {exc}"
                 )
@@ -321,7 +321,7 @@ class SecGeminiInstanceManager:
                     logging.info(
                         f"📎 Attached file to Sec-Gemini session: {attachment_path}"
                     )
-                except Exception as exc:
+                except (OSError, RuntimeError, ValueError) as exc:
                     logging.error(f"❌ Failed to attach file {attachment_path}: {exc}")
             else:
                 logging.warning("⚠️  Sec-Gemini session does not support attachments")
@@ -396,7 +396,7 @@ class SecGeminiInstanceManager:
             status = "timeout"
             error_message = "Sec-Gemini stream timed out."
             logging.warning(f"⏰ Sec-Gemini instance {instance_id} timed out")
-        except Exception as exc:
+        except (RuntimeError, ValueError, OSError, AttributeError) as exc:
             status = "failed"
             error_message = str(exc)
             logging.error(f"❌ Sec-Gemini instance {instance_id} failed: {exc}")
