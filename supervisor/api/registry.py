@@ -132,7 +132,7 @@ class SupervisorRegistry:
                         summary.get("total_filtered", 0),
                         summary.get("total_raw", 0),
                     )
-            except Exception as exc:
+            except (OSError, RuntimeError, ValueError) as exc:
                 logging.error("Nuclei prescan failed: %s", exc)
 
         # Filter out empty strings - treat them as None
@@ -321,7 +321,7 @@ class SupervisorRegistry:
                     max_tokens=todo_max_tokens,
                 )
                 await todo_generator.save_todos_to_file(initial_todos, todo_file)
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError) as e:
                 logging.error(f"Failed to generate initial TODOs for {session_id}: {e}")
 
         orchestrator = SupervisorOrchestrator(

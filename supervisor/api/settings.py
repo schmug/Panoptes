@@ -143,7 +143,7 @@ class SettingsStore:
             try:
                 self._fernet = Fernet(env_key.encode())
                 return self._fernet
-            except Exception:
+            except (ValueError, TypeError):
                 logger.warning("Invalid SETTINGS_ENCRYPTION_KEY, generating new key")
 
         # Try to load from key file
@@ -152,7 +152,7 @@ class SettingsStore:
                 key = self.key_file.read_bytes()
                 self._fernet = Fernet(key)
                 return self._fernet
-            except Exception:
+            except (OSError, ValueError, TypeError):
                 logger.warning("Invalid key file, generating new key")
 
         # Generate new key
@@ -188,7 +188,7 @@ class SettingsStore:
             fernet = self._get_fernet()
             decrypted = fernet.decrypt(encrypted.encode())
             return decrypted.decode()
-        except Exception as e:
+        except (ValueError, TypeError, AttributeError) as e:
             logger.error(f"Failed to decrypt value: {e}")
             return ""
 
@@ -224,7 +224,7 @@ class SettingsStore:
                 encrypted_data = json.load(f)
             decrypted_data = self._decrypt_sensitive_data(encrypted_data)
             return Settings.model_validate(decrypted_data)
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, ValueError) as e:
             logger.error(f"Failed to load settings: {e}")
             return Settings()
 
@@ -262,7 +262,7 @@ class SettingsStore:
                 pass
 
             logger.info("Settings saved successfully")
-        except Exception as e:
+        except OSError as e:
             logger.error(f"Failed to save settings: {e}")
             raise
         finally:

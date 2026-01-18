@@ -213,7 +213,7 @@ class PromptStore:
             content = self._read_prompt_from_source(prompt_id, info)
             self._default_cache[prompt_id] = content
             return content
-        except Exception as e:
+        except (OSError, FileNotFoundError, ValueError, AttributeError) as e:
             logger.error(f"Failed to load default prompt {prompt_id}: {e}")
             return f"# Error loading prompt: {e}"
 
@@ -339,7 +339,7 @@ class PromptStore:
             try:
                 content = self.get_content(prompt_id)
                 variables = extract_variables(content)
-            except Exception:
+            except (ValueError, OSError):
                 variables = []
 
             result.append(
