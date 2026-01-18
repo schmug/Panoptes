@@ -90,7 +90,7 @@ class LLMCallMetrics:
             return 0.0
         return (self.end_time - self.start_time) * 1000
 
-    def complete(self, success: bool = True, error: Optional[str] = None) -> None:
+    def complete(self, success: bool = True, error: Optional[str] = None):
         """Mark the call as complete."""
         self.end_time = time.time()
         self.success = success
@@ -113,21 +113,21 @@ def redact_sensitive_data(data: Any, config: LLMLogConfig) -> Any:
         return data
 
     if isinstance(data, str):
-        result_str = data
+        str_result = data
         for pattern in API_KEY_PATTERNS:
-            result_str = pattern.sub(
-                lambda m: m.group(1)[:8] + "..." + "[REDACTED]", result_str
+            str_result = pattern.sub(
+                lambda m: m.group(1)[:8] + "..." + "[REDACTED]", str_result
             )
-        return result_str
+        return str_result
 
     if isinstance(data, dict):
-        result_dict: Dict[str, Any] = {}
+        dict_result: Dict[str, Any] = {}
         for key, value in data.items():
             if key.lower() in SENSITIVE_FIELDS:
-                result_dict[key] = "[REDACTED]"
+                dict_result[key] = "[REDACTED]"
             else:
-                result_dict[key] = redact_sensitive_data(value, config)
-        return result_dict
+                dict_result[key] = redact_sensitive_data(value, config)
+        return dict_result
 
     if isinstance(data, list):
         return [redact_sensitive_data(item, config) for item in data]
@@ -138,16 +138,16 @@ def redact_sensitive_data(data: Any, config: LLMLogConfig) -> Any:
 class LLMLogger:
     """Logger for LLM interactions with configurable verbosity."""
 
-    def __init__(self, config: Optional[LLMLogConfig] = None) -> None:
-        self.config: LLMLogConfig = config or LLMLogConfig.from_env()
+    def __init__(self, config: Optional[LLMLogConfig] = None):
+        self.config = config or LLMLogConfig.from_env()
         self._setup_logger()
         self._cost_tracker: Optional[CostTracker] = None
 
-    def set_cost_tracker(self, cost_tracker: "CostTracker") -> None:
+    def set_cost_tracker(self, cost_tracker: CostTracker):
         """Set the cost tracker for recording LLM call costs."""
         self._cost_tracker = cost_tracker
 
-    def _setup_logger(self) -> None:
+    def _setup_logger(self):
         """Configure the LLM debug logger."""
         llm_logger.setLevel(logging.DEBUG)
 
@@ -173,7 +173,7 @@ class LLMLogger:
             file_handler.setFormatter(formatter)
             llm_logger.addHandler(file_handler)
 
-    def set_output_file(self, path: Path) -> None:
+    def set_output_file(self, path: Path):
         """Set the output file for LLM logs."""
         self.config.output_file = path
         self._setup_logger()
@@ -240,7 +240,7 @@ class LLMLogger:
         source: str = "supervisor",
         instance_id: Optional[str] = None,
         response_cost: Optional[float] = None,
-    ) -> None:
+    ):
         """Log completion of an LLM request and record cost (async version)."""
         self._log_request_complete_internal(metrics, response, usage)
 
@@ -261,7 +261,7 @@ class LLMLogger:
         metrics: LLMCallMetrics,
         response: Any,
         usage: Optional[Dict[str, int]] = None,
-    ) -> None:
+    ):
         """Log completion of an LLM request (sync version, no cost tracking)."""
         self._log_request_complete_internal(metrics, response, usage)
 
@@ -270,7 +270,7 @@ class LLMLogger:
         metrics: LLMCallMetrics,
         response: Any,
         usage: Optional[Dict[str, int]] = None,
-    ) -> None:
+    ):
         """Internal method to log LLM request completion."""
         metrics.complete(success=True)
 
@@ -311,7 +311,7 @@ class LLMLogger:
 
             llm_logger.info(self._format_log("llm_request_complete", data))
 
-    def log_request_error(self, metrics: LLMCallMetrics, error: Exception) -> None:
+    def log_request_error(self, metrics: LLMCallMetrics, error: Exception):
         """Log an error during LLM request."""
         metrics.complete(success=False, error=str(error))
 
@@ -327,7 +327,7 @@ class LLMLogger:
 
     def log_tool_call(
         self, tool_name: str, arguments: Dict[str, Any], result: Optional[str] = None
-    ) -> None:
+    ):
         """Log a tool call."""
         if not self._should_log(LogLevel.VERBOSE):
             return
@@ -348,7 +348,7 @@ class LLMLogger:
 
         llm_logger.info(self._format_log("tool_call", data))
 
-    def log_model_decision(self, decision_type: str, details: Dict[str, Any]) -> None:
+    def log_model_decision(self, decision_type: str, details: Dict[str, Any]):
         """Log a model decision or state change."""
         if not self._should_log(LogLevel.VERBOSE):
             return
@@ -356,7 +356,7 @@ class LLMLogger:
         data = {"decision_type": decision_type, **details}
         llm_logger.info(self._format_log("model_decision", data))
 
-    def log_session_event(self, event_type: str, details: Dict[str, Any]) -> None:
+    def log_session_event(self, event_type: str, details: Dict[str, Any]):
         """Log a session-level event (always logged at BASIC level)."""
         if not self._should_log(LogLevel.BASIC):
             return
@@ -370,7 +370,7 @@ class LLMLogger:
         max_tokens: int,
         message_count: int,
         summarized: bool = False,
-    ) -> None:
+    ):
         """Log context window state."""
         if not self._should_log(LogLevel.VERBOSE):
             return
@@ -384,7 +384,7 @@ class LLMLogger:
         }
         llm_logger.info(self._format_log("context_state", data))
 
-    def log_system_prompt(self, prompt: str, prompt_type: str = "main") -> None:
+    def log_system_prompt(self, prompt: str, prompt_type: str = "main"):
         """Log system prompt (only at DEBUG level)."""
         if not self._should_log(LogLevel.DEBUG):
             return
@@ -420,7 +420,7 @@ def get_llm_logger() -> LLMLogger:
 
 def init_llm_logging(
     session_dir: Optional[Path] = None, config: Optional[LLMLogConfig] = None
-) -> LLMLogger:
+):
     """Initialize LLM logging for a session."""
     global _llm_logger
 

@@ -24,14 +24,14 @@ class TriageTools:
         log_reader=None,
         max_instances: int = 1,
     ):
-        self.session_dir: Path = session_dir
-        self.task_config: Dict[str, Any] = task_config
+        self.session_dir = session_dir
+        self.task_config = task_config
         self.instance_manager = instance_manager
         self.log_reader = log_reader
-        self.max_instances: int = max_instances
+        self.max_instances = max_instances
 
         # Current triage state
-        self.current_phase: int = 1
+        self.current_phase = 1
         self.phase_results: Dict[int, Dict[str, Any]] = {}
         self.vulnerability_data: Optional[Dict[str, Any]] = None
 
@@ -769,9 +769,8 @@ class TriageTools:
     async def _send_directly_to_slack(self, payload: Dict[str, Any]) -> None:
         """Send vulnerability report directly to Slack (benchmark mode)."""
         webhook_url = self.task_config.get("slack_webhook_url")
-        if not webhook_url:
-            logging.error("❌ No Slack webhook URL configured")
-            return
+        if not webhook_url or not isinstance(webhook_url, str):
+            raise ValueError("slack_webhook_url not configured or invalid")
         try:
             # Use curl to post to webhook
             process = await asyncio.create_subprocess_exec(

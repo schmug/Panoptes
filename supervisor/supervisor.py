@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 import asyncio
 import argparse
-import yaml
+import yaml  # type: ignore[import-untyped]
 import os
 import signal
 from pathlib import Path
 from datetime import datetime, timezone
 import logging
 import sys
-from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 
@@ -17,11 +16,11 @@ load_dotenv()
 from .orchestration import SupervisorOrchestrator  # noqa: E402
 from .todo_generator import TodoGenerator  # noqa: E402
 from .tracing import init_tracing, shutdown_tracing  # noqa: E402
-from .llm_logging import init_llm_logging, LLMLogger  # noqa: E402
+from .llm_logging import init_llm_logging  # noqa: E402
 from .nuclei_prescan import run_nuclei_prescan  # noqa: E402
 
 
-def setup_logging(session_dir: Path, verbose: bool = False) -> LLMLogger:
+def setup_logging(session_dir: Path, verbose: bool = False):
     """Setup logging for the supervisor."""
     log_file = session_dir / "supervisor.log"
     level = logging.DEBUG if verbose else logging.INFO
@@ -43,7 +42,7 @@ def setup_logging(session_dir: Path, verbose: bool = False) -> LLMLogger:
     return llm_logger
 
 
-def load_config(config_file: Path) -> Dict[str, Any]:
+def load_config(config_file: Path) -> dict:
     """Load task configuration from YAML file."""
     with open(config_file, "r") as f:
         config = yaml.safe_load(f)
@@ -57,7 +56,7 @@ def load_config(config_file: Path) -> Dict[str, Any]:
     return config
 
 
-async def main() -> None:
+async def main():
     parser = argparse.ArgumentParser(
         description="Codex Supervisor - AI Security Testing Orchestrator"
     )
@@ -257,7 +256,7 @@ async def main() -> None:
 
             await todo_generator.save_todos_to_file(initial_todos, todo_file)
 
-            def count_all_todos(todos: List[Dict[str, Any]]) -> int:
+            def count_all_todos(todos):
                 total = len(todos)
                 for todo in todos:
                     if todo.get("subtasks"):
@@ -293,9 +292,9 @@ async def main() -> None:
         finish_on_submit=args.finish_on_submit,
     )
 
-    main_task: Optional[asyncio.Task[None]] = None
+    main_task = None
 
-    def signal_handler() -> None:
+    def signal_handler():
         logging.info("🛑 Signal received, cancelling all tasks...")
         orchestrator.running = False
         if main_task and not main_task.done():
@@ -324,7 +323,7 @@ async def main() -> None:
         shutdown_tracing()
 
 
-def cli_main() -> None:
+def cli_main():
     """CLI entry point."""
     asyncio.run(main())
 

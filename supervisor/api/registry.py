@@ -1,6 +1,6 @@
 import asyncio
 import os
-import yaml
+import yaml  # type: ignore[import-untyped]
 import logging
 from pathlib import Path
 from datetime import datetime, timezone
@@ -310,8 +310,7 @@ class SupervisorRegistry:
                             and raw_max_tokens > 0
                         ):
                             todo_max_tokens = int(raw_max_tokens)
-                # Ensure api_key is not None before creating TodoGenerator
-                if api_key is None:
+                if not api_key:
                     raise ValueError("API key is required for TODO generation")
                 todo_generator = TodoGenerator(
                     api_key,
