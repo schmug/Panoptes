@@ -63,7 +63,7 @@ class BaseSubmissionHandler(ABC):
         try:
             async with aiofiles.open(self.submission_log, "a") as f:
                 await f.write(json.dumps(log_entry) + "\n")
-        except Exception as e:
+        except (OSError, IOError) as e:
             import logging
 
             logging.error(f"Failed to log submission: {e}")

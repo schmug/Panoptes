@@ -413,7 +413,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
 
             return result
 
-        except Exception as e:
+        except (OSError, IOError, ValueError, RuntimeError) as e:
             logging.error(f"Failed to generate SARIF: {e}")
             result = SubmissionResult(
                 success=False,
@@ -480,7 +480,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                         )
                 except json.JSONDecodeError:
                     continue
-        except Exception as e:
+        except (OSError, IOError) as e:
             logging.warning(f"Failed to load vulnerability logs: {e}")
 
     async def _load_session_vulnerabilities(
@@ -502,7 +502,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                             self._add_vulnerability(vuln, builder, seen, entry)
                     except json.JSONDecodeError:
                         continue
-        except Exception as e:
+        except (OSError, IOError) as e:
             logging.warning(f"Failed to load session vulnerabilities: {e}")
 
     async def _load_vulnerabilities_found(
@@ -565,7 +565,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                 if vuln.get("title"):
                     self._add_vulnerability(vuln, builder, seen)
 
-        except Exception as e:
+        except (OSError, IOError) as e:
             logging.warning(f"Failed to load vulnerabilities_found.log: {e}")
 
     async def _load_triage_vulnerabilities(
@@ -611,7 +611,7 @@ class SARIFSubmissionHandler(BaseSubmissionHandler):
                 )
                 builder.add_result(result)
 
-        except Exception as e:
+        except (OSError, IOError, json.JSONDecodeError) as e:
             logging.warning(f"Failed to load CTF findings: {e}")
 
 
@@ -624,6 +624,6 @@ async def get_sarif_from_session(session_dir: Path) -> Optional[str]:
     handler = SARIFSubmissionHandler(session_dir, {})
     try:
         return await handler.generate_sarif(include_ctf=True)
-    except Exception as e:
+    except (OSError, IOError, ValueError, RuntimeError) as e:
         logging.error(f"Failed to generate SARIF: {e}")
         return None

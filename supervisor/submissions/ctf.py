@@ -79,7 +79,7 @@ class CTFSubmissionHandler(BaseSubmissionHandler):
                     content = await f.read()
                     if content.strip():
                         submissions = json.loads(content)
-            except Exception as e:
+            except (OSError, IOError, json.JSONDecodeError) as e:
                 logging.error(f"Error reading existing CTF submissions: {e}")
 
         # Add new submission with timestamp
@@ -93,5 +93,5 @@ class CTFSubmissionHandler(BaseSubmissionHandler):
             async with aiofiles.open(submissions_file, "w") as f:
                 await f.write(json.dumps(submissions, indent=2))
             logging.info(f"📄 Saved CTF submission to {submissions_file}")
-        except Exception as e:
+        except (OSError, IOError) as e:
             logging.error(f"❌ Failed to save CTF submission: {e}")
