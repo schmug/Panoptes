@@ -106,11 +106,23 @@ class SupervisorTools:
         if not logs:
             return logs
 
-        current_tokens = self._count_text_tokens(logs)
-        if current_tokens <= max_tokens:
-            return logs
+        # Bolt optimization: Avoid processing extremely large logs
+        # If logs are significantly larger than the token limit (heuristic: 20 chars/token buffer),
+        # slice the tail first to avoid O(N) tokenization and splitting on the full string.
+        heuristic_limit = max_tokens * 20
+        was_already_truncated = False
 
-        lines = logs.split("\n")
+        if len(logs) > heuristic_limit:
+            # Take the tail to avoid tokenizing/splitting the full string
+            logs_tail = logs[-heuristic_limit:]
+            lines = logs_tail.split("\n")
+            was_already_truncated = True
+        else:
+            current_tokens = self._count_text_tokens(logs)
+            if current_tokens <= max_tokens:
+                return logs
+            lines = logs.split("\n")
+
         if not lines:
             return logs
 
@@ -133,7 +145,7 @@ class SupervisorTools:
         # Restore original order
         truncated_lines.reverse()
 
-        if len(truncated_lines) < len(lines):
+        if len(truncated_lines) < len(lines) or was_already_truncated:
             truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
         else:
             truncated_logs = "\n".join(truncated_lines)
