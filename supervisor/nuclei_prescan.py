@@ -137,7 +137,7 @@ def main() -> int:
 
     try:
         return asyncio.run(_run_prescan(args))
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, yaml.YAMLError) as exc:
         logging.error("Nuclei prescan failed: %s", exc)
         print(f"❌ Nuclei prescan failed: {exc}")
         return 1

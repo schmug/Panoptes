@@ -96,7 +96,7 @@ def init_tracing(service_name: str = "artemis-supervisor") -> bool:
             "openinference-instrumentation-openai"
         )
         return False
-    except Exception as e:
+    except (AttributeError, RuntimeError, ValueError) as e:
         logger.error(f"Failed to initialize Phoenix tracing: {e}", exc_info=True)
         return False
 
@@ -118,7 +118,7 @@ def shutdown_tracing() -> None:
             logger.info("Phoenix tracing shutdown complete")
         else:
             logger.debug("Tracer provider does not have shutdown method")
-    except Exception as e:
+    except (ImportError, AttributeError, RuntimeError) as e:
         logger.error(f"Error shutting down tracing: {e}")
     finally:
         _tracing_initialized = False

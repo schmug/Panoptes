@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import asyncio
 import argparse
+import json
 import yaml
 import os
 import signal
@@ -153,7 +154,7 @@ async def main():
     try:
         config = load_config(args.config_file)
         print(f"✅ Loaded configuration from {args.config_file}")
-    except Exception as e:
+    except (OSError, yaml.YAMLError) as e:
         logging.error(f"Failed to load config: {e}")
         sys.exit(1)
 
@@ -171,7 +172,7 @@ async def main():
                     f"{summary.get('total_filtered', 0)} findings "
                     f"(raw={summary.get('total_raw', 0)})"
                 )
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"Nuclei prescan failed: {e}")
             print(f"⚠️  Continuing without nuclei prescan: {e}")
     api_key = (
@@ -268,7 +269,7 @@ async def main():
                 f"✅ Generated {len(initial_todos)} top-level TODOs ({total_todo_count} total including subtasks)"
             )
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, ValueError, RuntimeError) as e:
             logging.error(f"Failed to generate initial TODOs: {e}")
             print("⚠️  Continuing without pre-generated TODOs")
     elif args.resume_dir:

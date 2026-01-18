@@ -186,7 +186,7 @@ class CostTracker:
                     custom_pricing = json.load(f)
                     pricing.update(custom_pricing)
                     logger.info(f"Loaded custom pricing from {custom_pricing_path}")
-            except Exception as e:
+            except (OSError, json.JSONDecodeError) as e:
                 logger.warning(f"Failed to load custom pricing: {e}")
 
         return pricing
@@ -272,7 +272,7 @@ class CostTracker:
                         created_at=data.get("created_at", ""),
                         last_updated=data.get("last_updated", ""),
                     )
-            except Exception as e:
+            except (OSError, json.JSONDecodeError, ValueError, KeyError) as e:
                 logger.warning(f"Failed to load cost data: {e}")
                 self._data = SessionCostData(session_id=self.session_id)
         else:
@@ -286,7 +286,7 @@ class CostTracker:
         try:
             async with aiofiles.open(self.cost_file, "w") as f:
                 await f.write(json.dumps(self._data.to_dict(), indent=2))
-        except Exception as e:
+        except OSError as e:
             logger.error(f"Failed to save cost data: {e}")
 
     async def record_call(
@@ -404,7 +404,7 @@ def load_session_costs(session_dir: Path) -> Dict[str, Any]:
     try:
         with open(cost_file, "r") as f:
             return json.load(f)
-    except Exception as e:
+    except (OSError, json.JSONDecodeError) as e:
         logger.warning(f"Failed to load session costs: {e}")
         return {
             "session_id": session_dir.name,

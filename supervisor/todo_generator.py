@@ -142,7 +142,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
 
         try:
             response = await _call_completion(requested_max_tokens)
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             fallback_tokens = self._extract_budget_max_tokens(e)
             if fallback_tokens and fallback_tokens < requested_max_tokens:
                 logging.warning(
@@ -151,7 +151,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
                 )
                 try:
                     response = await _call_completion(fallback_tokens)
-                except Exception as retry_error:
+                except (OSError, RuntimeError, ValueError) as retry_error:
                     logging.error(f"Error generating TODOs: {retry_error}")
                     raise
             else:
@@ -182,8 +182,8 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
 
             todos = json.loads(json_content)
             validated_todos = self._validate_and_normalize_todos(todos)
-        except Exception as e:
-            logging.error(f"Error generating TODOs: {e}")
+        except (json.JSONDecodeError, ValueError, KeyError, IndexError, AttributeError) as e:
+            logging.error(f"Error parsing TODO response: {e}")
             raise
 
         logging.info(f"Generated {len(validated_todos)} top-level TODOs")
