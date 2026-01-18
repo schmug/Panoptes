@@ -11,10 +11,30 @@ import SettingsPage from './components/SettingsPage';
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
+  const [isStopping, setIsStopping] = useState(false);
+
   if (!isOpen) return null;
 
+  const handleConfirm = async () => {
+    if (isStopping) return;
+    setIsStopping(true);
+    try {
+      await onConfirm();
+    } catch (err) {
+      console.error("Failed to stop session:", err);
+      setIsStopping(false);
+    }
+  };
+
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div
+      className="dialog-overlay"
+      onClick={onClose}
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="stop-dialog-title"
+      aria-describedby="stop-dialog-desc"
+    >
       <motion.div
         className="dialog-content glass"
         initial={{ opacity: 0, scale: 0.95 }}
@@ -24,19 +44,29 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
       >
         <div className="dialog-header">
           <AlertTriangle size={24} className="text-warning" />
-          <h3>Stop Session?</h3>
+          <h3 id="stop-dialog-title">Stop Session?</h3>
         </div>
-        <p className="dialog-message">
+        <p className="dialog-message" id="stop-dialog-desc">
           Are you sure you want to stop session <strong>{sessionId}</strong>?
           This will terminate all running instances and cannot be undone.
         </p>
         <div className="dialog-actions">
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button
+            className="btn btn-secondary"
+            onClick={onClose}
+            autoFocus
+            disabled={isStopping}
+          >
             Cancel
           </button>
-          <button className="btn btn-danger" onClick={onConfirm}>
-            <Square size={16} />
-            <span>Stop Session</span>
+          <button
+            className="btn btn-danger"
+            onClick={handleConfirm}
+            disabled={isStopping}
+            aria-busy={isStopping}
+          >
+            {isStopping ? <Loader2 size={16} className="spin" /> : <Square size={16} />}
+            <span>{isStopping ? 'Stopping...' : 'Stop Session'}</span>
           </button>
         </div>
       </motion.div>
@@ -81,6 +111,13 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
           display: flex;
           justify-content: flex-end;
           gap: 12px;
+        }
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .spin {
+          animation: spin 1s linear infinite;
         }
       `}</style>
     </div>
