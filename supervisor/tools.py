@@ -84,7 +84,7 @@ class SupervisorTools:
             return env_key
         try:
             from .api.settings import settings_store
-        except Exception:
+        except (ImportError, AttributeError):
             return None
         settings = settings_store.load()
         return settings.api_keys.openai_key or None
@@ -659,7 +659,7 @@ class SupervisorTools:
                     return result.message
             else:
                 return f"Unknown tool: {tool_name}"
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError, json.JSONDecodeError) as e:
             import traceback
 
             logging.error(f"Error in tool {tool_name}: {e}")
@@ -810,7 +810,7 @@ class SupervisorTools:
 
             logging.info(f"📝 Supervisor wrote note: {filename}")
             return f"✅ Note written to {filename}"
-        except Exception as e:
+        except OSError as e:
             return f"❌ Failed to write note: {e}"
 
     async def _read_supervisor_notes(self, args: Dict[str, Any]) -> str:
@@ -830,7 +830,7 @@ class SupervisorTools:
                     notes.append(content.strip())
 
             return "\n".join(notes)
-        except Exception as e:
+        except OSError as e:
             return f"❌ Failed to read notes: {e}"
 
     async def _submit(self, args: Dict[str, Any]) -> str:
@@ -873,7 +873,7 @@ class SupervisorTools:
             else:
                 # Initialize with empty list
                 return []
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             logging.error(f"Error loading todo list: {e}")
             return []
 
@@ -882,7 +882,7 @@ class SupervisorTools:
         try:
             async with aiofiles.open(self.todo_file, "w") as f:
                 await f.write(json.dumps(todos, indent=2))
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Error saving todo list: {e}")
 
     def _find_todo_recursive(
@@ -1143,7 +1143,7 @@ class SupervisorTools:
             else:
                 return f"❌ Unknown action: {action}"
 
-        except Exception as e:
+        except (ValueError, KeyError, OSError, json.JSONDecodeError) as e:
             return f"❌ Error managing todo list: {e}"
 
     async def _read_supervisor_todo(self, args: Dict[str, Any]) -> str:
@@ -1219,7 +1219,7 @@ class SupervisorTools:
             # Return formatted top-level view
             return self._format_top_level_view(filtered_todos)
 
-        except Exception as e:
+        except (ValueError, KeyError, OSError, json.JSONDecodeError) as e:
             return f"❌ Error reading todo list: {e}"
 
     async def _wait_for_instance(self, args: Dict[str, Any]) -> str:
@@ -1283,7 +1283,7 @@ class SupervisorTools:
                                             else ""
                                         )
                                         break
-                            except Exception as e:
+                            except (OSError, json.JSONDecodeError) as e:
                                 logging.error(
                                     f"Error reading conversation for {instance_id}: {e}"
                                 )
@@ -1343,7 +1343,7 @@ class SupervisorTools:
                                                 else ""
                                             )
                                             break
-                                except Exception as e:
+                                except (OSError, json.JSONDecodeError) as e:
                                     logging.error(
                                         f"Error reading final_result for {instance_id}: {e}"
                                     )
@@ -1364,7 +1364,7 @@ class SupervisorTools:
                     # Sleep before next check
                     await asyncio.sleep(2)  # Check every 2 seconds
 
-                except Exception as e:
+                except (OSError, json.JSONDecodeError, AttributeError, KeyError) as e:
                     logging.error(f"💥 Exception in wait loop for {instance_id}: {e}")
                     await asyncio.sleep(2)  # Still sleep even on error
 
@@ -1503,7 +1503,7 @@ class SupervisorTools:
             result = "\n".join(all_content)
             return result if result.strip() else "No conversation content found."
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             return f"❌ Error reading supervisor conversation: {e}"
 
     async def _search_supervisor_history(self, args: Dict[str, Any]) -> str:
@@ -1620,7 +1620,7 @@ class SupervisorTools:
 
             return "\n".join(result_lines)
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, re.error) as e:
             return f"❌ Error searching supervisor history: {e}"
 
     async def _web_search(self, args: Dict[str, Any]) -> str:
@@ -1672,7 +1672,7 @@ Here is the query:
                 logging.warning("⚠️ Web search returned empty results")
                 return f"❌ Web search for '{query}' returned no results"
 
-        except Exception as e:
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError) as e:
             logging.error(f"❌ Web search failed: {e}")
             return f"❌ Web search failed: {str(e)}"
 
