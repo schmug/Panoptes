@@ -2,8 +2,7 @@
 Registry for managing different submission handlers.
 """
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional, Type
+from typing import TYPE_CHECKING, Dict, Optional, Type
 
 from .base import BaseSubmissionHandler
 
@@ -17,9 +16,7 @@ class SubmissionRegistry:
     def __init__(self):
         self._handlers: Dict[str, Type[BaseSubmissionHandler]] = {}
 
-    def register(
-        self, handler_type: str, handler_class: Type[BaseSubmissionHandler]
-    ) -> None:
+    def register(self, handler_type: str, handler_class: Type[BaseSubmissionHandler]):
         """Register a submission handler."""
         self._handlers[handler_type] = handler_class
 
@@ -34,7 +31,7 @@ class SubmissionRegistry:
         return list(self._handlers.keys())
 
     def create_handler(
-        self, handler_type: str, session_dir: Path, config: Dict[str, Any]
+        self, handler_type: str, session_dir, config
     ) -> Optional[BaseSubmissionHandler]:
         """Create and return a handler instance."""
         handler_class = self.get_handler_class(handler_type)
@@ -50,8 +47,10 @@ registry = SubmissionRegistry()
 def _register_builtin_handlers():
     """Register built-in handlers. Called after module is fully loaded."""
     from .sarif import SARIFSubmissionHandler
+    from .jsonlines import JSONLinesSubmissionHandler
 
     registry.register("sarif", SARIFSubmissionHandler)
+    registry.register("jsonlines", JSONLinesSubmissionHandler)
 
 
 _register_builtin_handlers()

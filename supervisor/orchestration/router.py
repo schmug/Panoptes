@@ -2,8 +2,7 @@
 import json
 import logging
 import os
-from typing import Dict, Any, Optional, List
-from openai import AsyncOpenAI
+from typing import Dict, Any, Optional
 from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
@@ -12,19 +11,19 @@ class TaskRouter:
 
     def __init__(
         self,
-        router_model: Optional[str] = None,
-        api_key: Optional[str] = None,
+        router_model: str = None,
+        api_key: str = None,
         use_openrouter: bool = False,
-        provider: Optional[str] = None,
-        base_url: Optional[str] = None,
+        provider: str = None,
+        base_url: str = None,
         sec_gemini_enabled: Optional[bool] = None,
     ):
         # Track explicit key for LiteLLM bypass
-        self._explicit_api_key: Optional[str] = api_key
+        self._explicit_api_key = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
-        self.api_key: Optional[str] = get_api_key(api_key)
-        self.use_openrouter: bool = should_use_openrouter(
+        self.api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(
             use_openrouter, self.api_key, provider=provider
         )
 
@@ -37,27 +36,24 @@ class TaskRouter:
 
         # Adjust model name if using OpenAI directly
         if not self.use_openrouter and router_model.startswith("openai/"):
-            router_model_resolved = router_model.replace(
+            self.router_model = router_model.replace(
                 "openai/", ""
             )  # Remove openai/ prefix for direct OpenAI API
         else:
-            router_model_resolved = router_model
-        self.router_model: str = router_model_resolved
+            self.router_model = router_model
 
         # Set up client (routes through LiteLLM if configured)
-        client_tuple = create_llm_client(
+        self.client, self.use_openrouter = create_llm_client(
             api_key=self.api_key,
             use_openrouter=self.use_openrouter,
             provider=provider,
             base_url_override=base_url,
         )
-        self.client: AsyncOpenAI = client_tuple[0]
-        self.use_openrouter = client_tuple[1]
 
-        self.sec_gemini_enabled: Optional[bool] = sec_gemini_enabled
+        self.sec_gemini_enabled = sec_gemini_enabled
 
         # Custom specialist agents
-        self.specialists: List[str] = [
+        self.specialists = [
             "active-directory",
             "client-side-web",
             "enumeration",
@@ -87,7 +83,7 @@ class TaskRouter:
 
             try:
                 # Use correct parameters based on API provider
-                completion_params: Dict[str, Any] = {
+                completion_params = {
                     "model": self.router_model,
                     "messages": [
                         {
@@ -114,11 +110,7 @@ class TaskRouter:
                 )
                 return {"specialist": "generalist"}
 
-            content = response.choices[0].message.content
-            if content is None:
-                logging.error("❌ TaskRouter: Received None content from API")
-                return {"specialist": "generalist"}
-            content = content.strip()
+            content = response.choices[0].message.content.strip()
 
             # Clean up response if it has markdown code blocks
             if content.startswith("```json"):

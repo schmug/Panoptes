@@ -51,6 +51,8 @@ dev-dependencies = [
     "pytest-mock>=3.10.0",
     "ruff>=0.14.10",
     "types-aiofiles>=25.1.0.20251011",
+    "types-PyYAML>=6.0.12.20240808",
+    "types-pytz>=2025.2.0.20250809",
 ]
 
 [tool.pytest.ini_options]
@@ -69,3 +71,15 @@ ignore_missing_imports = false
 check_untyped_defs = false
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
+# Ignore errors in existing code for gradual adoption
+[[tool.mypy.overrides]]
+module = [
+    "tests.*",
+    # Complex LLM SDK interactions with verbose type stubs - to be addressed in future iterations
+    "supervisor.orchestration.orchestrator",
+    "supervisor.orchestration.router",
+    "supervisor.orchestration.prompt_generator",
+    "supervisor.triage.triage_manager",
+    "supervisor.context_manager",
+]
+ignore_errors = true

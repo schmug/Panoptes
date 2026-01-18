@@ -10,10 +10,9 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 import aiofiles
 
-from openai import AsyncOpenAI
 from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 from .prompts.system_prompt import get_triage_system_prompt
 from .prompts.initial_review_prompt import get_initial_review_prompt
@@ -21,9 +20,9 @@ from .prompts.validation_prompt import get_validation_prompt
 from .prompts.severity_prompt import get_severity_prompt
 from .triage_tools import TriageTools
 from ..orchestration.instance_manager import InstanceManager
-from ..orchestration.hybrid_instance_manager import HybridInstanceManager
 from ..orchestration.log_reader import LogReader
 from ..vulnerability_storage import get_session_vulnerability_storage
+from .false_positive_tracker import get_session_fp_tracker
 
 
 class TriagerInstance:
@@ -36,35 +35,35 @@ class TriagerInstance:
         task_config: Dict[str, Any],
         vulnerability_data: Dict[str, Any],
         supervisor_model: str = "o3",
-        api_key: Optional[str] = None,
+        api_key: str = None,
         codex_binary: str = "./target/release/codex",
-        provider: Optional[str] = None,
-        base_url: Optional[str] = None,
-        subagent_provider: Optional[str] = None,
-        subagent_model: Optional[str] = None,
-        subagent_api_key: Optional[str] = None,
-        subagent_base_url: Optional[str] = None,
+        provider: str = None,
+        base_url: str = None,
+        subagent_provider: str = None,
+        subagent_model: str = None,
+        subagent_api_key: str = None,
+        subagent_base_url: str = None,
     ):
-        self.triager_id: str = triager_id
-        self.session_dir: Path = session_dir
-        self.task_config: Dict[str, Any] = task_config
-        self.vulnerability_data: Dict[str, Any] = vulnerability_data
-        self.supervisor_model: str = supervisor_model
-        self.api_key: Optional[str] = api_key
-        self.codex_binary: str = codex_binary
+        self.triager_id = triager_id
+        self.session_dir = session_dir
+        self.task_config = task_config
+        self.vulnerability_data = vulnerability_data
+        self.supervisor_model = supervisor_model
+        self.api_key = api_key
+        self.codex_binary = codex_binary
 
         # Triager state
-        self.running: bool = False
-        self.conversation_history: List[Dict[str, Any]] = []
-        self.current_phase: int = 1
+        self.running = False
+        self.conversation_history = []
+        self.current_phase = 1
 
         # Files
-        self.conversation_log_file: Path = session_dir / "triage_conversation.log"
-        self.conversation_history_file: Path = session_dir / "conversation_history.json"
-        self.feedback_file: Path = session_dir / "supervisor_feedback.txt"
+        self.conversation_log_file = session_dir / "triage_conversation.log"
+        self.conversation_history_file = session_dir / "conversation_history.json"
+        self.feedback_file = session_dir / "supervisor_feedback.txt"
 
         # Initialize instance management (limited to 1 instance)
-        self.instance_manager: InstanceManager = InstanceManager(
+        self.instance_manager = InstanceManager(
             session_dir,
             codex_binary,
             subagent_provider=subagent_provider,
@@ -72,17 +71,16 @@ class TriagerInstance:
             subagent_api_key=subagent_api_key,
             subagent_base_url=subagent_base_url,
         )
-        self.log_reader: LogReader = LogReader(session_dir, self.instance_manager)
-        self.max_instances: int = 1
-        self.spawned_instances: int = 0
+        self.log_reader = LogReader(session_dir, self.instance_manager)
+        self.max_instances = 1
+        self.spawned_instances = 0
 
         # Initialize OpenAI client (routes through LiteLLM if configured)
-        self._explicit_api_key: Optional[str] = api_key
-        resolved_api_key: Optional[str] = get_api_key(api_key)
-        self.use_openrouter: bool = should_use_openrouter(
+        self._explicit_api_key = api_key
+        resolved_api_key = get_api_key(api_key)
+        self.use_openrouter = should_use_openrouter(
             None, resolved_api_key, provider=provider
         )
-        self.client: AsyncOpenAI
         self.client, self.use_openrouter = create_llm_client(
             api_key=resolved_api_key,
             use_openrouter=self.use_openrouter,
@@ -91,7 +89,7 @@ class TriagerInstance:
         )
 
         # Initialize triage tools with instance management
-        self.triage_tools: TriageTools = TriageTools(
+        self.triage_tools = TriageTools(
             session_dir=session_dir,
             task_config=task_config,
             instance_manager=self.instance_manager,
@@ -99,10 +97,8 @@ class TriagerInstance:
             max_instances=self.max_instances,
         )
 
-        # Set triager ID for vulnerability tracking (using attribute directly)
-        # Note: triager_id is used in TriageTools._log_vulnerability_submission
-        # but accessed via getattr() with a default, so this is safe
-        setattr(self.triage_tools, "triager_id", triager_id)
+        # Set triager ID for vulnerability tracking
+        self.triage_tools.triager_id = triager_id
 
         logging.info(
             f"🔍 Initialized TriagerInstance {triager_id} for: {vulnerability_data.get('title', 'Unknown')}"
@@ -124,6 +120,9 @@ class TriagerInstance:
             previous_vulns = await storage.get_vulnerability_summaries()
             vulns_context = storage.format_summaries_for_prompt(previous_vulns)
 
+            # Check similarity against existing vulnerabilities (enhanced deduplication)
+            similarity_result = await storage.check_similarity(self.vulnerability_data)
+
             # Initialize conversation with system prompt
             self.conversation_history = [
                 {"role": "system", "content": get_triage_system_prompt()}
@@ -132,9 +131,19 @@ class TriagerInstance:
             # Set vulnerability data in tools
             self.triage_tools.set_vulnerability_data(self.vulnerability_data)
 
-            # Start Phase 1: Initial Review with previous vulnerabilities context
+            # Get validation rules for this vulnerability type
+            vuln_type = self.vulnerability_data.get("vuln_type", "unknown")
+            validation_rules = self.triage_tools.get_validation_rules_for_prompt(
+                vuln_type
+            )
+
+            # Start Phase 1: Initial Review with previous vulnerabilities context, similarity results, and validation rules
             phase1_prompt = get_initial_review_prompt(
-                self.vulnerability_data, self.task_config, vulns_context
+                self.vulnerability_data,
+                self.task_config,
+                vulns_context,
+                validation_rules,
+                similarity_result,
             )
             self.conversation_history.append({"role": "user", "content": phase1_prompt})
 
@@ -176,6 +185,9 @@ class TriagerInstance:
                         "final_result": "REJECTED",
                         "phase": 1,
                         "reason": phase_results[1]["reasoning"],
+                        "confidence_score": phase_results[1].get(
+                            "confidence_score", 0.0
+                        ),
                     }
                 else:
                     # Phase 1 approved - move to Phase 2
@@ -195,6 +207,9 @@ class TriagerInstance:
                         "final_result": "NOT_REPRODUCED",
                         "phase": 2,
                         "feedback": phase_results[2]["feedback"],
+                        "confidence_score": phase_results[2].get(
+                            "confidence_score", 0.0
+                        ),
                     }
                 else:
                     # Phase 2 succeeded - move to Phase 3
@@ -212,6 +227,8 @@ class TriagerInstance:
                     "final_result": "COMPLETED",
                     "severity": phase_results[3]["severity"],
                     "cvss_score": phase_results[3]["cvss_score"],
+                    "cvss_vector": phase_results[3].get("cvss_vector", ""),
+                    "confidence_score": phase_results[3].get("confidence_score", 0.0),
                     "phase_results": phase_results,
                 }
 
@@ -227,7 +244,7 @@ class TriagerInstance:
             tools = self.triage_tools.get_tool_definitions()
 
             # Use correct parameters based on API provider
-            completion_params: Dict[str, Any] = {
+            completion_params = {
                 "model": self.supervisor_model,
                 "messages": self.conversation_history,
                 "tools": tools,
@@ -423,29 +440,29 @@ class TriageManager:
         session_dir: Path,
         task_config: Dict[str, Any],
         supervisor_model: str = "o3",
-        api_key: Optional[str] = None,
+        api_key: str = None,
         codex_binary: str = "./target/release/codex",
-        provider: Optional[str] = None,
-        base_url: Optional[str] = None,
-        subagent_provider: Optional[str] = None,
-        subagent_model: Optional[str] = None,
-        subagent_api_key: Optional[str] = None,
-        subagent_base_url: Optional[str] = None,
+        provider: str = None,
+        base_url: str = None,
+        subagent_provider: str = None,
+        subagent_model: str = None,
+        subagent_api_key: str = None,
+        subagent_base_url: str = None,
     ):
-        self.session_dir: Path = session_dir
-        self.task_config: Dict[str, Any] = task_config
-        self.supervisor_model: str = supervisor_model
-        self.api_key: Optional[str] = api_key
-        self.codex_binary: str = codex_binary
-        self.provider: Optional[str] = provider
-        self.base_url: Optional[str] = base_url
-        self.subagent_provider: Optional[str] = subagent_provider
-        self.subagent_model: Optional[str] = subagent_model
-        self.subagent_api_key: Optional[str] = subagent_api_key
-        self.subagent_base_url: Optional[str] = subagent_base_url
+        self.session_dir = session_dir
+        self.task_config = task_config
+        self.supervisor_model = supervisor_model
+        self.api_key = api_key
+        self.codex_binary = codex_binary
+        self.provider = provider
+        self.base_url = base_url
+        self.subagent_provider = subagent_provider
+        self.subagent_model = subagent_model
+        self.subagent_api_key = subagent_api_key
+        self.subagent_base_url = subagent_base_url
 
         # Create triage instances directory
-        self.triage_instances_dir: Path = session_dir / "triage_instances"
+        self.triage_instances_dir = session_dir / "triage_instances"
         self.triage_instances_dir.mkdir(exist_ok=True)
 
         # Track active triager instances
@@ -522,22 +539,62 @@ class TriageManager:
             # Run the triage process
             result = await triager.run_triage()
 
-            # Update final status based on result
-            if result.get("final_result") == "COMPLETED":
+            # Get FP tracker for this session
+            fp_tracker = get_session_fp_tracker(self.session_dir)
+
+            # Update final status based on result and record FP stats
+            final_result = result.get("final_result")
+            confidence_score = result.get("confidence_score")
+
+            if final_result == "COMPLETED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "reproduced_and_classified"
-            elif result.get("final_result") == "NOT_REPRODUCED":
+                # Record Phase 3 completion (valid finding)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=3,
+                    outcome="COMPLETED",
+                    confidence_score=confidence_score,
+                    notes=f"Valid finding: {result.get('severity', 'unknown')} severity",
+                )
+            elif final_result == "NOT_REPRODUCED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "unable_to_reproduce"
-            elif result.get("final_result") == "REJECTED":
+                # Record Phase 2 non-reproduction (false positive)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=2,
+                    outcome="NOT_REPRODUCED",
+                    confidence_score=confidence_score,
+                    notes=result.get("feedback", "Unable to reproduce"),
+                )
+            elif final_result == "REJECTED":
                 instance_info["status"] = "completed"
                 instance_info["result"] = "rejected"
+                # Record Phase 1 rejection (false positive)
+                await fp_tracker.record_triage_outcome(
+                    triager_id=triager_id,
+                    phase=1,
+                    outcome="REJECT",
+                    confidence_score=confidence_score,
+                    notes=result.get("reason", "Rejected during initial review"),
+                )
             else:
                 instance_info["status"] = "failed"
                 instance_info["result"] = "error"
 
             instance_info["end_time"] = datetime.now(timezone.utc).isoformat()
             instance_info["triage_result"] = result
+
+            # Log FP stats summary after recording
+            if final_result in ["COMPLETED", "NOT_REPRODUCED", "REJECTED"]:
+                fp_stats = await fp_tracker.get_stats()
+                logging.info(
+                    f"📊 Triage stats: {fp_stats['total_triages']} total, "
+                    f"{fp_stats['phase_3_completions']} valid, "
+                    f"{fp_stats['false_positive_count']} FP "
+                    f"({fp_stats['false_positive_rate']:.1%} FP rate)"
+                )
 
             logging.info(
                 f"🔍 Triager {triager_id} completed with result: {instance_info['result']}"

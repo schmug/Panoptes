@@ -7,7 +7,7 @@ import uuid
 import tiktoken
 from pathlib import Path
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, Any, List, Tuple
 import aiofiles
 
 from .nuclei import (
@@ -657,8 +657,6 @@ class SupervisorTools:
                         self.orchestrator.submission_made = True
                     result = await self.submission_handler.submit(arguments)
                     return result.message
-                # Fall through to unknown tool handler if schema doesn't match
-                return f"Unknown tool: {tool_name}"
             else:
                 return f"Unknown tool: {tool_name}"
         except Exception as e:
@@ -889,7 +887,7 @@ class SupervisorTools:
 
     def _find_todo_recursive(
         self, todos: List[Dict[str, Any]], item_id: str
-    ) -> Tuple[Optional[Dict[str, Any]], Optional[List[Dict[str, Any]]]]:
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         """Find a todo item recursively and return (item, parent_list)."""
         for todo in todos:
             if todo["id"] == item_id:
@@ -1134,9 +1132,7 @@ class SupervisorTools:
                     await self._save_todo_list(todos)
                     return f"✅ Completed todo item '{todo_item['description']}'"
 
-                else:  # action == "remove"
-                    if parent_list is None:
-                        return "❌ Cannot remove root todo item"
+                elif action == "remove":
                     try:
                         parent_list.remove(todo_item)
                     except ValueError:
@@ -1378,7 +1374,7 @@ class SupervisorTools:
 
     async def _run_nuclei_scan(self, args: Dict[str, Any]) -> str:
         """Run a nuclei scan and return structured findings."""
-        nuclei_config: Dict[str, Any] = {}
+        nuclei_config = {}
         if self.orchestrator and isinstance(self.orchestrator.config, dict):
             nuclei_config = self.orchestrator.config.get("nuclei") or {}
 

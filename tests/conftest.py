@@ -2,12 +2,8 @@
 Shared pytest fixtures for the Panoptes test suite.
 """
 
-from pathlib import Path
-from typing import Any, Dict, Generator
 import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, AsyncMock
-from pytest_mock import MockerFixture
 
 
 # ============================================================================
@@ -16,13 +12,13 @@ from pytest_mock import MockerFixture
 
 
 @pytest.fixture
-def temp_dir(tmp_path: Path) -> Path:
+def temp_dir(tmp_path):
     """Provide a temporary directory for file-based tests."""
     return tmp_path
 
 
 @pytest.fixture
-def sample_session_dir(tmp_path: Path) -> Path:
+def sample_session_dir(tmp_path):
     """Create a sample session directory structure."""
     session_dir = tmp_path / "supervisor_session_test"
     session_dir.mkdir()
@@ -36,7 +32,7 @@ def sample_session_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def sample_config() -> Dict[str, Any]:
+def sample_config():
     """Provide a minimal valid task configuration."""
     return {
         "instructions": "Test task instructions",
@@ -47,7 +43,7 @@ def sample_config() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def sample_ctf_config() -> Dict[str, Any]:
+def sample_ctf_config():
     """Provide a CTF-style task configuration."""
     return {
         "instructions": "Find the flag in the vulnerable application",
@@ -66,7 +62,7 @@ def sample_ctf_config() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_openai_client(mocker: MockerFixture) -> MagicMock:
+def mock_openai_client(mocker):
     """Create a mock OpenAI client for testing without API calls."""
     mock_client = MagicMock()
     mock_client.chat = MagicMock()
@@ -76,7 +72,7 @@ def mock_openai_client(mocker: MockerFixture) -> MagicMock:
 
 
 @pytest.fixture
-def mock_llm_response() -> MagicMock:
+def mock_llm_response():
     """Create a mock LLM response structure."""
     mock_message = MagicMock()
     mock_message.content = "Test response from LLM"
@@ -99,8 +95,9 @@ def mock_llm_response() -> MagicMock:
 
 
 @pytest.fixture
-def api_client() -> TestClient:
+def api_client():
     """Create a FastAPI TestClient for API testing."""
+    from fastapi.testclient import TestClient
     from supervisor.api.main import app
 
     return TestClient(app)
@@ -112,7 +109,7 @@ def api_client() -> TestClient:
 
 
 @pytest.fixture
-def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def clean_env(monkeypatch):
     """Remove API keys from environment for isolated testing."""
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
