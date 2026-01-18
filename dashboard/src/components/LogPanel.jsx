@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Terminal, Search, Filter, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import * as api from '../api';
-import SkeletonLoader from './SkeletonLoader';
 
 const SEVERITY_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'];
 
@@ -77,7 +77,6 @@ const LogPanel = ({ sessionId }) => {
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
 
@@ -87,12 +86,10 @@ const LogPanel = ({ sessionId }) => {
       const data = await api.getSessionLogs(sessionId, 500);
       if (isMountedRef.current) {
         setLogs(data.logs || '');
-        setIsInitialLoading(false);
       }
     } catch (err) {
       if (isMountedRef.current) {
         console.error('Failed to fetch logs', err);
-        setIsInitialLoading(false);
       }
     }
   }, [sessionId]);
@@ -146,6 +143,14 @@ const LogPanel = ({ sessionId }) => {
       return false;
     }
     return true;
+  });
+
+  // Set up virtualizer for efficient rendering of large log lists
+  const virtualizer = useVirtualizer({
+    count: filteredLogs.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 28, // Approximate height of each log entry in pixels
+    overscan: 5, // Render 5 extra items above/below viewport for smoother scrolling
   });
 
   // Toggle a severity level
@@ -231,23 +236,38 @@ const LogPanel = ({ sessionId }) => {
 
           {/* Log content */}
           <div className="log-container" ref={scrollRef}>
-            {isInitialLoading ? (
-              <div className="skeleton-wrapper">
-                <SkeletonLoader variant="text" count={8} height="1.2rem" />
+            {filteredLogs.length > 0 ? (
+              <div
+                style={{
+                  height: `${virtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative',
+                }}
+              >
+                {virtualizer.getVirtualItems().map(virtualItem => {
+                  const log = filteredLogs[virtualItem.index];
+                  return (
+                    <div
+                      key={virtualItem.key}
+                      className="log-entry"
+                      style={{
+                        '--level-color': SEVERITY_COLORS[log.level],
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualItem.start}px)`,
+                      }}
+                      data-index={virtualItem.index}
+                    >
+                      <span className="log-level">{log.level}</span>
+                      {log.timestamp && <span className="log-timestamp">{log.timestamp}</span>}
+                      {log.module && <span className="log-module">{log.module}</span>}
+                      <span className="log-message">{log.message}</span>
+                    </div>
+                  );
+                })}
               </div>
-            ) : filteredLogs.length > 0 ? (
-              filteredLogs.map(log => (
-                <div
-                  key={log.id}
-                  className="log-entry"
-                  style={{ '--level-color': SEVERITY_COLORS[log.level] }}
-                >
-                  <span className="log-level">{log.level}</span>
-                  {log.timestamp && <span className="log-timestamp">{log.timestamp}</span>}
-                  {log.module && <span className="log-module">{log.module}</span>}
-                  <span className="log-message">{log.message}</span>
-                </div>
-              ))
             ) : (
               <div className="empty-state">
                 {parsedLogs.length === 0 ? 'No logs available' : 'No logs match filters'}
@@ -437,10 +457,6 @@ const LogPanel = ({ sessionId }) => {
           overflow-y: auto;
           background: #000;
           font-family: 'JetBrains Mono', 'Fira Code', monospace;
-        }
-
-        .skeleton-wrapper {
-          padding: 1rem;
         }
 
         .log-entry {

@@ -5,10 +5,8 @@ import FindingsPanel from './FindingsPanel';
 import FindingsTab from './findings';
 import LogPanel from './LogPanel';
 import AggregatedFindingsPanel from './AggregatedFindingsPanel';
-import SkeletonLoader from './SkeletonLoader';
 
-const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
-  const [expanded, setExpanded] = useState(true);
+const TodoItem = ({ item, sessionId, onUpdate, expanded, onToggleExpand }) => {
   const hasSubtasks = item.subtasks && item.subtasks.length > 0;
 
   const toggleStatus = async () => {
@@ -28,7 +26,7 @@ const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
     <div className="todo-item">
       <div className="todo-row" style={{ paddingLeft: `${item.depth * 20 || 0}px` }}>
         {hasSubtasks ? (
-          <button onClick={() => setExpanded(!expanded)} className="expand-btn">
+          <button onClick={() => onToggleExpand(item.id)} className="expand-btn">
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         ) : <div className="spacer" />}
@@ -42,11 +40,6 @@ const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
           {item.priority === 'high' && <span className="priority high">High</span>}
         </div>
       </div>
-      {expanded && hasSubtasks && (
-        <div className="subtasks">
-          {item.subtasks.map(sub => <TodoItem key={sub.id} item={sub} sessionId={sessionId} onUpdate={onUpdate} />)}
-        </div>
-      )}
       <style jsx>{`
         .todo-item { margin-bottom: 4px; }
         .todo-row {
@@ -64,9 +57,9 @@ const TodoItem = React.memo(({ item, sessionId, onUpdate }) => {
       `}</style>
     </div>
   );
-});
+};
 
-const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
+const InstanceCard = ({ instance, sessionId, onUpdate }) => {
   const [followup, setFollowup] = useState('');
   const [showFollowup, setShowFollowup] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
@@ -131,7 +124,7 @@ const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
                   <span>Instance Logs</span>
                   <button className="btn-text" onClick={() => setShowLogs(false)}>Close</button>
               </div>
-              <pre>{loadingLogs ? <SkeletonLoader variant="text" count={5} height="0.8rem" /> : (logs || 'No logs found')}</pre>
+              <pre>{loadingLogs ? 'Loading...' : (logs || 'No logs found')}</pre>
           </div>
       )}
 
@@ -183,25 +176,21 @@ const InstanceCard = React.memo(({ instance, sessionId, onUpdate }) => {
       `}</style>
     </div>
   );
-});
+};
 
-const NotesPanel = React.memo(({ sessionId }) => {
+const NotesPanel = ({ sessionId }) => {
   const [notes, setNotes] = useState([]);
   const [newNote, setNewNote] = useState('');
   const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   const fetchNotes = useCallback(async () => {
     try {
-      setLoading(true);
       setError(null);
       const data = await api.getNotes(sessionId);
       setNotes(data.notes || []);
     } catch (err) {
       console.error("Failed to fetch notes", err);
       setError("Failed to load notes");
-    } finally {
-      setLoading(false);
     }
   }, [sessionId]);
 
@@ -238,23 +227,17 @@ const NotesPanel = React.memo(({ sessionId }) => {
         </div>
       )}
       <div className="notes-list card">
-        {loading ? (
-          <SkeletonLoader variant="list" count={3} />
-        ) : (
-          <>
-            {notes.map((note, i) => (
-              <div key={i} className="note-item">
-                <div className="note-content">{note.content}</div>
-              </div>
-            ))}
-            {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
-          </>
-        )}
+        {notes.map((note, i) => (
+          <div key={i} className="note-item">
+            <div className="note-content">{note.content}</div>
+          </div>
+        ))}
+        {notes.length === 0 && !error && <div className="empty-state">No notes yet</div>}
       </div>
       <div className="note-input">
-        <textarea
-          placeholder="New note..."
-          value={newNote}
+        <textarea 
+          placeholder="New note..." 
+          value={newNote} 
           onChange={(e) => setNewNote(e.target.value)}
         />
         <button className="btn btn-primary btn-sm" onClick={handleAddNote}>Add Note</button>
@@ -269,23 +252,19 @@ const NotesPanel = React.memo(({ sessionId }) => {
       `}</style>
     </div>
   );
-});
+};
 
-const HistoryPanel = React.memo(({ sessionId }) => {
+const HistoryPanel = ({ sessionId }) => {
   const [history, setHistory] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        setLoading(true);
         const data = await api.getSessionHistory(sessionId, expanded ? 500 : 50);
         setHistory(data.history || '');
       } catch (err) {
         console.error("Failed to fetch history", err);
-      } finally {
-        setLoading(false);
       }
     };
     const timer = setTimeout(() => {
@@ -308,11 +287,7 @@ const HistoryPanel = React.memo(({ sessionId }) => {
         </button>
       </div>
       <div className="history-content card">
-        {loading ? (
-          <SkeletonLoader variant="text" count={5} height="0.8rem" />
-        ) : (
-          <pre>{history || 'No history available'}</pre>
-        )}
+        <pre>{history || 'No history available'}</pre>
       </div>
       <style jsx>{`
         .history-content { padding: 12px; max-height: ${expanded ? '800px' : '200px'}; overflow-y: auto; background: #080808; border: 1px solid #1a1a1a; }
@@ -321,9 +296,9 @@ const HistoryPanel = React.memo(({ sessionId }) => {
       `}</style>
     </div>
   );
-});
+};
 
-const CostPanel = React.memo(({ sessionId }) => {
+const CostPanel = ({ sessionId }) => {
   const [costs, setCosts] = useState(null);
   const [error, setError] = useState(null);
   const [expanded, setExpanded] = useState(false);
@@ -372,9 +347,7 @@ const CostPanel = React.memo(({ sessionId }) => {
           <DollarSign size={18} />
           <h3>Cost Breakdown</h3>
         </div>
-        <div className="card" style={{ padding: '1rem' }}>
-          <SkeletonLoader variant="stats" count={3} />
-        </div>
+        <div className="card">Loading...</div>
       </div>
     );
   }
@@ -456,7 +429,7 @@ const CostPanel = React.memo(({ sessionId }) => {
       `}</style>
     </div>
   );
-});
+};
 
 const SessionDetail = ({ sessionId }) => {
   const [activeView, setActiveView] = useState('overview');
@@ -466,6 +439,7 @@ const SessionDetail = ({ sessionId }) => {
   const [triage, setTriage] = useState(null);
   const [findingsCount, setFindingsCount] = useState({ ctf: 0, vulns: 0 });
   const [findingsPanelView, setFindingsPanelView] = useState('aggregated');
+  const [expandedTodos, setExpandedTodos] = useState({});
   const isMountedRef = useRef(true);
 
   const fetchData = useCallback(async () => {
@@ -481,7 +455,26 @@ const SessionDetail = ({ sessionId }) => {
       if (isMountedRef.current) {
         // Null check before Object.values to handle API errors gracefully
         setInstances(inst ? Object.values(inst) : []);
-        setTodos(todo || []);
+        const todosData = todo || [];
+        setTodos(todosData);
+
+        // Initialize all todos as expanded by default
+        setExpandedTodos(prevExpanded => {
+          const newExpanded = { ...prevExpanded };
+          const initExpanded = (items) => {
+            items.forEach(item => {
+              if (!(item.id in newExpanded)) {
+                newExpanded[item.id] = true;
+              }
+              if (item.subtasks && item.subtasks.length > 0) {
+                initExpanded(item.subtasks);
+              }
+            });
+          };
+          initExpanded(todosData);
+          return newExpanded;
+        });
+
         setStatus(stat);
         setTriage(tri);
         setFindingsCount({
@@ -508,6 +501,28 @@ const SessionDetail = ({ sessionId }) => {
       clearInterval(interval);
     };
   }, [fetchData]);
+
+  const toggleTodoExpand = useCallback((todoId) => {
+    setExpandedTodos(prev => ({
+      ...prev,
+      [todoId]: !prev[todoId]
+    }));
+  }, []);
+
+  const flattenTodos = useCallback((items, depth = 0) => {
+    const result = [];
+    items.forEach(item => {
+      const itemWithDepth = { ...item, depth };
+      result.push(itemWithDepth);
+
+      if (item.subtasks && item.subtasks.length > 0 && expandedTodos[item.id]) {
+        result.push(...flattenTodos(item.subtasks, depth + 1));
+      }
+    });
+    return result;
+  }, [expandedTodos]);
+
+  const flatTodos = flattenTodos(todos);
 
   const totalFindings = findingsCount.ctf + findingsCount.vulns;
 
@@ -631,7 +646,16 @@ const SessionDetail = ({ sessionId }) => {
               <h3>TODO List</h3>
             </div>
             <div className="todo-container glass">
-              {todos.map(todo => <TodoItem key={todo.id} item={todo} sessionId={sessionId} onUpdate={fetchData} />)}
+              {flatTodos.map(todo => (
+                <TodoItem
+                  key={todo.id}
+                  item={todo}
+                  sessionId={sessionId}
+                  onUpdate={fetchData}
+                  expanded={expandedTodos[todo.id]}
+                  onToggleExpand={toggleTodoExpand}
+                />
+              ))}
               {todos.length === 0 && <div className="empty-state">No todos generated</div>}
             </div>
           </div>
