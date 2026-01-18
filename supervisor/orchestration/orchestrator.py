@@ -60,19 +60,19 @@ class SupervisorOrchestrator:
         summarization_model: Optional[str] = None,
         router_model: Optional[str] = None,
     ):
-        self.config = config
-        self.session_dir = session_dir
-        self.supervisor_model = supervisor_model
-        self.duration_minutes = duration_minutes
-        self.verbose = verbose
-        self.codex_binary = codex_binary
-        self.benchmark_mode = benchmark_mode
-        self.skip_todos = skip_todos
-        self.use_prompt_generation = use_prompt_generation
-        self.finish_on_submit = finish_on_submit
+        self.config: Dict[str, Any] = config
+        self.session_dir: Path = session_dir
+        self.supervisor_model: str = supervisor_model
+        self.duration_minutes: int = duration_minutes
+        self.verbose: bool = verbose
+        self.codex_binary: str = codex_binary
+        self.benchmark_mode: bool = benchmark_mode
+        self.skip_todos: bool = skip_todos
+        self.use_prompt_generation: bool = use_prompt_generation
+        self.finish_on_submit: bool = finish_on_submit
 
         # Initialize working hours manager
-        self.working_hours = WorkingHoursManager(
+        self.working_hours: WorkingHoursManager = WorkingHoursManager(
             start_hour=working_hours_start,
             end_hour=working_hours_end,
             timezone_str=working_hours_timezone,
@@ -80,23 +80,23 @@ class SupervisorOrchestrator:
 
         # Track if API key was explicitly provided (vs from environment)
         # This affects whether we route through LiteLLM
-        self._explicit_api_key = api_key
+        self._explicit_api_key: Optional[str] = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
-        self.api_key = get_api_key(api_key)
-        self.llm_provider = llm_provider
-        self.llm_base_url = llm_base_url
-        self.use_openrouter = should_use_openrouter(
+        self.api_key: Optional[str] = get_api_key(api_key)
+        self.llm_provider: Optional[str] = llm_provider
+        self.llm_base_url: Optional[str] = llm_base_url
+        self.use_openrouter: bool = should_use_openrouter(
             use_openrouter, self.api_key, provider=self.llm_provider
         )
-        self.sec_gemini_enabled = sec_gemini_enabled
+        self.sec_gemini_enabled: Optional[bool] = sec_gemini_enabled
 
         # If dedicated models are not provided, fall back to the supervisor model so
         # all LLM calls respect the configured defaults.
         summarization_model = summarization_model or supervisor_model
         router_model = router_model or supervisor_model
 
-        self.codex_instance_manager = InstanceManager(
+        self.codex_instance_manager: InstanceManager = InstanceManager(
             session_dir,
             codex_binary,
             use_prompt_generation=use_prompt_generation,
@@ -111,7 +111,7 @@ class SupervisorOrchestrator:
             sec_gemini_enabled=sec_gemini_enabled,
             router_model=router_model,
         )
-        self.sec_gemini_manager = SecGeminiInstanceManager(
+        self.sec_gemini_manager: SecGeminiInstanceManager = SecGeminiInstanceManager(
             session_dir,
             api_key=sec_gemini_api_key,
             enabled=sec_gemini_enabled,
@@ -119,12 +119,12 @@ class SupervisorOrchestrator:
             base_websockets_url=sec_gemini_websockets_url,
             default_model=sec_gemini_model,
         )
-        self.instance_manager = HybridInstanceManager(
+        self.instance_manager: HybridInstanceManager = HybridInstanceManager(
             self.codex_instance_manager, self.sec_gemini_manager
         )
-        self.log_reader = LogReader(session_dir, self.instance_manager)
+        self.log_reader: LogReader = LogReader(session_dir, self.instance_manager)
 
-        self.context_manager = ContextManager(
+        self.context_manager: ContextManager = ContextManager(
             max_tokens=200_000,
             buffer_tokens=15_000,
             api_key=self.api_key,
@@ -134,7 +134,7 @@ class SupervisorOrchestrator:
             summarization_model=summarization_model,
         )
 
-        self.triage_manager = None
+        self.triage_manager: Optional[TriageManager] = None
         if not benchmark_mode:
             self.triage_manager = TriageManager(
                 session_dir=session_dir,
@@ -153,7 +153,7 @@ class SupervisorOrchestrator:
         # Extract and remove submission config from main config
         submission_config = config.pop("submission_config", {})
 
-        self.tools = SupervisorTools(
+        self.tools: SupervisorTools = SupervisorTools(
             self.instance_manager,
             self.log_reader,
             session_dir,
@@ -164,31 +164,31 @@ class SupervisorOrchestrator:
             orchestrator=self,
         )
 
-        self.continuation_count = 0
+        self.continuation_count: int = 0
 
         # Use resolved API key and determine base URL
         # Pass explicit_api_key to bypass LiteLLM when user provides key via dashboard
-        base_url = get_llm_base_url(
+        base_url: Optional[str] = get_llm_base_url(
             self.use_openrouter,
             explicit_api_key=self._explicit_api_key,
             provider=self.llm_provider,
             base_url_override=self.llm_base_url,
         )
-        self.client = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
+        self.client: AsyncOpenAI = AsyncOpenAI(base_url=base_url, api_key=self.api_key)
 
-        self.conversation_history = []
-        self.running = False
-        self.heartbeat_file = session_dir / "supervisor_heartbeat.json"
-        self.benchmark_submission_made = False
-        self.submission_made = False
+        self.conversation_history: List[Dict[str, Any]] = []
+        self.running: bool = False
+        self.heartbeat_file: Path = session_dir / "supervisor_heartbeat.json"
+        self.benchmark_submission_made: bool = False
+        self.submission_made: bool = False
 
         # Track time spent sleeping outside working hours for duration adjustment
-        self.sleep_time_outside_hours = timedelta(0)
+        self.sleep_time_outside_hours: timedelta = timedelta(0)
 
-        self.prompt = SupervisorPrompt()
+        self.prompt: SupervisorPrompt = SupervisorPrompt()
 
         # Initialize cost tracking
-        self.cost_tracker = CostTracker(
+        self.cost_tracker: CostTracker = CostTracker(
             session_dir=session_dir,
             session_id=session_dir.name,
             enabled=True,
@@ -196,7 +196,7 @@ class SupervisorOrchestrator:
 
         logging.info(f"🎯 Supervisor initialized with model: {supervisor_model}")
 
-    async def run_loop(self):
+    async def run_loop(self) -> None:
         """Main supervisor loop."""
         self.running = True
         llm_log = get_llm_logger()
@@ -420,7 +420,7 @@ class SupervisorOrchestrator:
         """Truncate messages to fit within 185k token limit, removing older messages first."""
         max_tokens = 185_000
 
-        truncated = []
+        truncated: List[Dict[str, Any]] = []
         current_tokens = 0
 
         for message in reversed(messages):
@@ -453,7 +453,7 @@ class SupervisorOrchestrator:
         llm_log = get_llm_logger()
         try:
             # Use correct parameters based on API provider
-            completion_params = {
+            completion_params: Dict[str, Any] = {
                 "model": self.context_manager.summarization_model,
                 "messages": [{"role": "user", "content": summary_prompt}],
             }
@@ -521,13 +521,13 @@ class SupervisorOrchestrator:
         # Different model lists based on API provider
         if self.use_openrouter:
             # Use environment variable or default OpenRouter models
-            default_models = "anthropic/claude-sonnet-4,openai/o4-mini,anthropic/claude-opus-4,google/gemini-2.5-pro"
+            default_models = "anthropic/claude-sonnet-4,openai/o3,anthropic/claude-opus-4,google/gemini-2.5-pro,openai/o3-pro"
             available_models = os.getenv(
                 "OPENROUTER_AVAILABLE_MODELS", default_models
             ).split(",")
         else:
             # Use environment variable or default OpenAI direct models
-            default_models = "o4-mini"
+            default_models = "o3,gpt-5"
             available_models = os.getenv(
                 "OPENAI_AVAILABLE_MODELS", default_models
             ).split(",")
@@ -580,7 +580,7 @@ class SupervisorOrchestrator:
         """Get a response from the supervisor model."""
         try:
             # Use correct parameters based on API provider
-            completion_params = {
+            completion_params: Dict[str, Any] = {
                 "model": self.supervisor_model,
                 "messages": self.conversation_history,
                 "tools": self.tools.get_tool_definitions(),
@@ -635,7 +635,7 @@ class SupervisorOrchestrator:
 
     async def _update_heartbeat(
         self, iteration: int, start_time: datetime, sleeping: bool = False
-    ):
+    ) -> None:
         """Update supervisor heartbeat file."""
         working_status = self.working_hours.get_status_info()
 
@@ -668,7 +668,7 @@ class SupervisorOrchestrator:
         except Exception as e:
             logging.error(f"Failed to update heartbeat: {e}")
 
-    async def _save_session_metadata(self, start_time: datetime, end_time: datetime):
+    async def _save_session_metadata(self, start_time: datetime, end_time: datetime) -> None:
         """Save comprehensive session metadata."""
         metadata_file = self.session_dir / "session_metadata.json"
 
@@ -708,7 +708,7 @@ class SupervisorOrchestrator:
         except Exception as e:
             logging.error(f"Failed to save session metadata: {e}")
 
-    async def _save_conversation_state(self, iteration: int):
+    async def _save_conversation_state(self, iteration: int) -> None:
         """Save current conversation state."""
         state_file = self.session_dir / f"supervisor_iteration_{iteration:03d}.json"
 
@@ -727,7 +727,7 @@ class SupervisorOrchestrator:
         except Exception as e:
             logging.error(f"Failed to save conversation state: {e}")
 
-    async def _update_session_metadata(self, iteration: int):
+    async def _update_session_metadata(self, iteration: int) -> None:
         """Update session metadata with current runtime stats."""
         metadata_file = self.session_dir / "session_metadata.json"
 
@@ -767,7 +767,7 @@ class SupervisorOrchestrator:
         except Exception as e:
             logging.error(f"Failed to update session metadata: {e}")
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """Shutdown supervisor and terminate all instances."""
         logging.info("🛑 Shutting down supervisor...")
         self.running = False
@@ -979,7 +979,7 @@ class SupervisorOrchestrator:
                 )
 
             # Use correct parameters based on API provider
-            completion_params = {
+            completion_params: Dict[str, Any] = {
                 "model": self.supervisor_model,
                 "messages": self.conversation_history,
                 "tools": self.tools.get_tool_definitions(),

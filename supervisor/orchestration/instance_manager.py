@@ -6,7 +6,7 @@ import os
 import signal
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 
 import aiofiles
 from .router import TaskRouter
@@ -21,36 +21,36 @@ class InstanceManager:
         session_dir: Path,
         codex_binary: str,
         use_prompt_generation: bool = False,
-        api_key: str = None,
+        api_key: Optional[str] = None,
         use_openrouter: bool = False,
-        llm_provider: str = None,
-        llm_base_url: str = None,
-        subagent_model: str = None,
-        subagent_provider: str = None,
-        subagent_api_key: str = None,
-        subagent_base_url: str = None,
+        llm_provider: Optional[str] = None,
+        llm_base_url: Optional[str] = None,
+        subagent_model: Optional[str] = None,
+        subagent_provider: Optional[str] = None,
+        subagent_api_key: Optional[str] = None,
+        subagent_base_url: Optional[str] = None,
         sec_gemini_enabled: Optional[bool] = None,
-        router_model: str = None,
+        router_model: Optional[str] = None,
     ):
-        self.session_dir = session_dir
+        self.session_dir: Path = session_dir
         # Resolve codex_binary to absolute path to avoid issues when subprocess cwd changes
-        self.codex_binary = str(Path(codex_binary).resolve())
-        self.use_prompt_generation = use_prompt_generation
-        self.api_key = api_key
-        self.use_openrouter = use_openrouter
-        self.llm_provider = llm_provider
-        self.llm_base_url = llm_base_url
-        self.subagent_model = subagent_model
-        self.subagent_provider = subagent_provider
-        self.subagent_api_key = subagent_api_key
-        self.subagent_base_url = subagent_base_url
-        self.sec_gemini_enabled = sec_gemini_enabled
+        self.codex_binary: str = str(Path(codex_binary).resolve())
+        self.use_prompt_generation: bool = use_prompt_generation
+        self.api_key: Optional[str] = api_key
+        self.use_openrouter: bool = use_openrouter
+        self.llm_provider: Optional[str] = llm_provider
+        self.llm_base_url: Optional[str] = llm_base_url
+        self.subagent_model: Optional[str] = subagent_model
+        self.subagent_provider: Optional[str] = subagent_provider
+        self.subagent_api_key: Optional[str] = subagent_api_key
+        self.subagent_base_url: Optional[str] = subagent_base_url
+        self.sec_gemini_enabled: Optional[bool] = sec_gemini_enabled
         self.instances: Dict[str, Dict[str, Any]] = {}
         # Lock for protecting instance status modifications
-        self._status_lock = asyncio.Lock()
+        self._status_lock: asyncio.Lock = asyncio.Lock()
 
         # Initialize router and prompt generator with API credentials
-        self.router = TaskRouter(
+        self.router: TaskRouter = TaskRouter(
             api_key=api_key,
             use_openrouter=use_openrouter,
             provider=llm_provider,
@@ -58,7 +58,7 @@ class InstanceManager:
             sec_gemini_enabled=sec_gemini_enabled,
             router_model=router_model,
         )
-        self.prompt_generator = (
+        self.prompt_generator: Optional[PromptGenerator] = (
             PromptGenerator(
                 api_key=api_key,
                 use_openrouter=use_openrouter,
@@ -71,7 +71,7 @@ class InstanceManager:
 
     def _format_provider_override(
         self, provider_id: str, name: str, base_url: str, env_key: Optional[str]
-    ) -> list[str]:
+    ) -> List[str]:
         parts = [
             f'name = "{name}"',
             f'base_url = "{base_url}"',
@@ -100,8 +100,8 @@ class InstanceManager:
             logging.warning(f"Instance {instance_id} already exists")
             return False
 
-        workspace_name = Path(workspace_dir).name
-        workspace_path = self.session_dir / "workspaces" / workspace_name
+        workspace_name: str = Path(workspace_dir).name
+        workspace_path: Path = self.session_dir / "workspaces" / workspace_name
         if not self.session_dir.is_absolute():
             self.session_dir = self.session_dir.resolve()
             workspace_path = self.session_dir / "workspaces" / workspace_name
@@ -109,9 +109,11 @@ class InstanceManager:
         workspace_path.mkdir(parents=True, exist_ok=True)
 
         # Determine if we should use prompt generation or routing
-        custom_prompt_file = None
+        custom_prompt_file: Optional[Path] = None
         if self.use_prompt_generation and self.prompt_generator:
             # Generate custom system prompt
+            success: bool
+            custom_prompt: str
             success, custom_prompt = await self.prompt_generator.generate_system_prompt(
                 task_description
             )
@@ -137,7 +139,7 @@ class InstanceManager:
             # Use router to determine specialist if not already provided
             if specialist == "generalist":
                 try:
-                    routing_result = await self.router.route_task(task_description)
+                    routing_result: Dict[str, Any] = await self.router.route_task(task_description)
                     specialist = routing_result["specialist"]
                     logging.info(f"🧭 Router selected specialist: {specialist}")
                 except Exception as e:
@@ -145,12 +147,12 @@ class InstanceManager:
                     specialist = "generalist"
 
         # Use absolute paths to avoid relative path issues that cause nested directory creation
-        abs_workspace_path = workspace_path.resolve()
+        abs_workspace_path: Path = workspace_path.resolve()
 
         # Build command with only supported codex CLI arguments
         # Supported: --dangerously-bypass-approvals-and-sandbox, --skip-git-repo-check,
         #            -C <dir>, -m <model>, -c <key=value>, --json, -o <file>
-        cmd = [
+        cmd: List[str] = [
             self.codex_binary,
             "exec",
             "--dangerously-bypass-approvals-and-sandbox",
@@ -160,17 +162,17 @@ class InstanceManager:
             "--json",  # Output as JSONL for easier parsing
         ]
 
-        env = os.environ.copy()
+        env: Dict[str, str] = os.environ.copy()
 
         # Pass API key to codex subprocess (subagent provider config)
-        provider = (
+        provider: str = (
             (self.subagent_provider or os.getenv("SUBAGENT_PROVIDER") or "")
             .strip()
             .lower()
         )
-        subagent_key = self.subagent_api_key or self.api_key
-        subagent_model = self.subagent_model or os.getenv("SUBAGENT_MODEL")
-        subagent_base_url = self.subagent_base_url
+        subagent_key: Optional[str] = self.subagent_api_key or self.api_key
+        subagent_model: Optional[str] = self.subagent_model or os.getenv("SUBAGENT_MODEL")
+        subagent_base_url: Optional[str] = self.subagent_base_url
 
         if provider == "openrouter":
             if subagent_key:
@@ -184,7 +186,7 @@ class InstanceManager:
                 )
             )
         elif provider == "litellm":
-            litellm_base_url = subagent_base_url or os.getenv("LITELLM_BASE_URL") or ""
+            litellm_base_url: str = subagent_base_url or os.getenv("LITELLM_BASE_URL") or ""
             if subagent_key:
                 env["LITELLM_API_KEY"] = subagent_key
             if litellm_base_url:
@@ -198,7 +200,7 @@ class InstanceManager:
                 )
         elif provider == "ollama":
             cmd.append("--oss")
-            oss_base_url = subagent_base_url or os.getenv("CODEX_OSS_BASE_URL")
+            oss_base_url: Optional[str] = subagent_base_url or os.getenv("CODEX_OSS_BASE_URL")
             if oss_base_url:
                 env["CODEX_OSS_BASE_URL"] = oss_base_url
         else:
@@ -214,12 +216,12 @@ class InstanceManager:
         # If we have a custom prompt file, use experimental_instructions_file config
         if custom_prompt_file:
             # Use absolute path to avoid path resolution issues
-            absolute_prompt_path = custom_prompt_file.resolve()
+            absolute_prompt_path: Path = custom_prompt_file.resolve()
             cmd.extend(["-c", f"experimental_instructions_file={absolute_prompt_path}"])
 
         cmd.append(task_description)
 
-        process = None  # Track for cleanup on failure
+        process: Optional[asyncio.subprocess.Process] = None  # Track for cleanup on failure
         try:
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -248,7 +250,7 @@ class InstanceManager:
                 f"🚀 Spawned codex instance {instance_id} (PID: {process.pid})"
             )
 
-            task = asyncio.create_task(self._monitor_instance(instance_id))
+            task: asyncio.Task[None] = asyncio.create_task(self._monitor_instance(instance_id))
             self.instances[instance_id]["monitor_task"] = task
 
             return True
@@ -269,8 +271,8 @@ class InstanceManager:
         if instance_id not in self.instances:
             return False
 
-        instance = self.instances[instance_id]
-        process = instance["process"]
+        instance: Dict[str, Any] = self.instances[instance_id]
+        process: asyncio.subprocess.Process = instance["process"]
 
         try:
             if process.returncode is None:
@@ -307,11 +309,11 @@ class InstanceManager:
 
     async def get_active_instances(self) -> Dict[str, Dict[str, Any]]:
         """Get all active instances with their status."""
-        active = {}
+        active: Dict[str, Dict[str, Any]] = {}
         async with self._status_lock:
             for instance_id, info in self.instances.items():
                 if info["status"] == "running":
-                    process = info["process"]
+                    process: asyncio.subprocess.Process = info["process"]
                     if process.returncode is not None:
                         info["status"] = (
                             "completed" if process.returncode == 0 else "failed"
@@ -332,18 +334,19 @@ class InstanceManager:
 
         return active
 
-    async def _monitor_instance(self, instance_id: str):
+    async def _monitor_instance(self, instance_id: str) -> None:
         """Monitor an instance and update its status."""
-        instance = self.instances[instance_id]
-        process = instance["process"]
-        duration_minutes = instance["duration_minutes"]
+        instance: Dict[str, Any] = self.instances[instance_id]
+        process: asyncio.subprocess.Process = instance["process"]
+        duration_minutes: int = instance["duration_minutes"]
 
         try:
-            timeout_seconds = duration_minutes * 60
+            timeout_seconds: int = duration_minutes * 60
             await asyncio.wait_for(process.wait(), timeout=timeout_seconds)
 
             # Always drain pipes after process exits to prevent resource leak
-            stdout, stderr = b"", b""
+            stdout: bytes = b""
+            stderr: bytes = b""
             try:
                 stdout, stderr = await asyncio.wait_for(
                     process.communicate(),
@@ -398,18 +401,18 @@ class InstanceManager:
         if instance_id not in self.instances:
             return False
 
-        instance = self.instances[instance_id]
+        instance: Dict[str, Any] = self.instances[instance_id]
         if instance["status"] != "running":
             return False
 
-        instance_log_dir = instance["log_dir"]
-        followup_file = instance_log_dir / "followup_input.json"
+        instance_log_dir: Path = instance["log_dir"]
+        followup_file: Path = instance_log_dir / "followup_input.json"
 
         logging.info("🔧 Followup path details:")
         logging.info(f"   instance_log_dir: {instance_log_dir}")
         logging.info(f"   followup_file: {followup_file}")
 
-        followup_data = {
+        followup_data: Dict[str, str] = {
             "message": message,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
@@ -425,7 +428,7 @@ class InstanceManager:
                 await f.write(json.dumps(followup_data, indent=2))
 
             if followup_file.exists():
-                file_size = followup_file.stat().st_size
+                file_size: int = followup_file.stat().st_size
                 logging.info(
                     f"✅ Followup file created successfully: {followup_file} ({file_size} bytes)"
                 )
@@ -446,27 +449,27 @@ class InstanceManager:
 
     async def check_for_responses(self) -> Dict[str, str]:
         """Check all instances for new responses waiting for followup."""
-        responses = {}
+        responses: Dict[str, str] = {}
 
         for instance_id, instance in self.instances.items():
             if instance["status"] != "running":
                 continue
 
-            instance_log_dir = instance["log_dir"]
-            status_file = instance_log_dir / "status.json"
+            instance_log_dir: Path = instance["log_dir"]
+            status_file: Path = instance_log_dir / "status.json"
 
             try:
                 if status_file.exists():
                     async with aiofiles.open(status_file, "r") as f:
-                        status_data = json.loads(await f.read())
+                        status_data: Dict[str, Any] = json.loads(await f.read())
 
                     if status_data.get("status") == "waiting_for_followup":
-                        final_result_file = instance_log_dir / "final_result.json"
+                        final_result_file: Path = instance_log_dir / "final_result.json"
                         if final_result_file.exists():
                             async with aiofiles.open(final_result_file, "r") as f:
-                                final_result = json.loads(await f.read())
+                                final_result: Dict[str, Any] = json.loads(await f.read())
 
-                            conversation = final_result.get("conversation", [])
+                            conversation: List[Dict[str, Any]] = final_result.get("conversation", [])
                             for msg in reversed(conversation):
                                 if msg.get("role") == "assistant":
                                     responses[instance_id] = msg.get("content", "")

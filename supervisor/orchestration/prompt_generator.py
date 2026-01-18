@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import logging
 import os
-from typing import Tuple
+from typing import Tuple, Optional, Dict, Any
+from openai import AsyncOpenAI
 from ..llm_client import create_llm_client, get_api_key, should_use_openrouter
 
 
@@ -10,18 +11,18 @@ class PromptGenerator:
 
     def __init__(
         self,
-        generator_model: str = None,
-        api_key: str = None,
+        generator_model: Optional[str] = None,
+        api_key: Optional[str] = None,
         use_openrouter: bool = False,
-        provider: str = None,
-        base_url: str = None,
+        provider: Optional[str] = None,
+        base_url: Optional[str] = None,
     ):
         # Track explicit key for LiteLLM bypass
-        self._explicit_api_key = api_key
+        self._explicit_api_key: Optional[str] = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
-        self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(
+        self.api_key: Optional[str] = get_api_key(api_key)
+        self.use_openrouter: bool = should_use_openrouter(
             use_openrouter, self.api_key, provider=provider
         )
 
@@ -32,23 +33,26 @@ class PromptGenerator:
                     "PROMPT_GENERATOR_MODEL", "anthropic/claude-opus-4.1"
                 )
             else:
-                generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "o4-mini")
+                generator_model = os.getenv("PROMPT_GENERATOR_MODEL", "gpt-5")
 
         # Adjust model name if using OpenAI directly
         if not self.use_openrouter and generator_model.startswith("openai/"):
-            self.generator_model = generator_model.replace(
+            generator_model_resolved = generator_model.replace(
                 "openai/", ""
             )  # Remove openai/ prefix for direct OpenAI API
         else:
-            self.generator_model = generator_model
+            generator_model_resolved = generator_model
+        self.generator_model: str = generator_model_resolved
 
         # Set up client (routes through LiteLLM if configured)
-        self.client, self.use_openrouter = create_llm_client(
+        client_tuple = create_llm_client(
             api_key=self.api_key,
             use_openrouter=self.use_openrouter,
             provider=provider,
             base_url_override=base_url,
         )
+        self.client: AsyncOpenAI = client_tuple[0]
+        self.use_openrouter = client_tuple[1]
 
     def get_generation_prompt(self) -> str:
         """Get the prompt used for generating system prompts."""
@@ -81,7 +85,7 @@ Here is the instruction:"""
 
             try:
                 # Use correct parameters based on API provider
-                completion_params = {
+                completion_params: Dict[str, Any] = {
                     "model": self.generator_model,
                     "messages": [
                         {
@@ -108,7 +112,11 @@ Here is the instruction:"""
                 )
                 return False, ""
 
-            content = response.choices[0].message.content.strip()
+            content = response.choices[0].message.content
+            if content is None:
+                logging.error("❌ PromptGenerator: Received None content from API")
+                return False, ""
+            content = content.strip()
 
             if not content:
                 logging.error("❌ PromptGenerator: Empty response from LLM")

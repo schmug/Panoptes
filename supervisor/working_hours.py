@@ -4,8 +4,8 @@
 import asyncio
 import logging
 from datetime import datetime, timedelta
-from typing import Tuple, Optional
-import pytz  # type: ignore[import-untyped]
+from typing import Any, Dict, Optional, Tuple
+import pytz
 
 
 class WorkingHoursManager:
@@ -13,7 +13,7 @@ class WorkingHoursManager:
 
     def __init__(
         self, start_hour: int = 9, end_hour: int = 17, timezone_str: str = "US/Pacific"
-    ):
+    ) -> None:
         """
         Initialize working hours manager.
 
@@ -22,9 +22,10 @@ class WorkingHoursManager:
             end_hour: End of working hours (24-hour format, e.g., 17 for 5 PM)
             timezone_str: Timezone string (e.g., "US/Pacific", "UTC", "US/Eastern")
         """
-        self.start_hour = start_hour
-        self.end_hour = end_hour
-        self.timezone_str = timezone_str
+        self.start_hour: int = start_hour
+        self.end_hour: int = end_hour
+        self.timezone_str: str = timezone_str
+        self.timezone: Any
 
         try:
             self.timezone = pytz.timezone(timezone_str)
@@ -195,7 +196,7 @@ class WorkingHoursManager:
 
         return " ".join(parts) if parts else "0s"
 
-    def get_status_info(self) -> dict:
+    def get_status_info(self) -> Dict[str, Any]:
         """Get current working hours status information."""
         now = datetime.now(self.timezone)
         is_working = self.is_within_working_hours(now)

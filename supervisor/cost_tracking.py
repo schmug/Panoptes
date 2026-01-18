@@ -12,7 +12,7 @@ import logging
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import aiofiles
 import os
 
@@ -105,13 +105,13 @@ class SessionCostData:
     created_at: str = ""
     last_updated: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
         if not self.last_updated:
             self.last_updated = datetime.now(timezone.utc).isoformat()
 
-    def add_call(self, call: LLMCallCost):
+    def add_call(self, call: LLMCallCost) -> None:
         """Add a call to the session cost data."""
         self.total_cost += call.total_cost
         self.total_prompt_tokens += call.prompt_tokens
@@ -166,12 +166,12 @@ class CostTracker:
 
     def __init__(
         self, session_dir: Path, session_id: Optional[str] = None, enabled: bool = True
-    ):
-        self.session_dir = session_dir
-        self.session_id = session_id or session_dir.name
-        self.enabled = enabled
-        self.cost_file = session_dir / "session_costs.json"
-        self.pricing = self._load_pricing()
+    ) -> None:
+        self.session_dir: Path = session_dir
+        self.session_id: str = session_id or session_dir.name
+        self.enabled: bool = enabled
+        self.cost_file: Path = session_dir / "session_costs.json"
+        self.pricing: Dict[str, Dict[str, float]] = self._load_pricing()
         self._data: Optional[SessionCostData] = None
 
     def _load_pricing(self) -> Dict[str, Dict[str, float]]:
@@ -214,7 +214,7 @@ class CostTracker:
         prompt_tokens: int,
         completion_tokens: int,
         response_cost: Optional[float] = None,
-    ) -> tuple[float, float, float]:
+    ) -> Tuple[float, float, float]:
         """
         Calculate cost from token usage.
 
@@ -248,7 +248,7 @@ class CostTracker:
 
         return input_cost, output_cost, total_cost
 
-    async def _ensure_data_loaded(self):
+    async def _ensure_data_loaded(self) -> None:
         """Ensure cost data is loaded from disk."""
         if self._data is not None:
             return
@@ -278,7 +278,7 @@ class CostTracker:
         else:
             self._data = SessionCostData(session_id=self.session_id)
 
-    async def _save_data(self):
+    async def _save_data(self) -> None:
         """Save cost data to disk."""
         if self._data is None:
             return

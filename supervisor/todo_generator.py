@@ -19,14 +19,18 @@ class TodoGenerator:
     def __init__(
         self,
         api_key: str,
-        use_openrouter: bool = None,
-        provider: str = None,
-        base_url: str = None,
+        use_openrouter: Optional[bool] = None,
+        provider: Optional[str] = None,
+        base_url: Optional[str] = None,
         max_tokens: Optional[int] = None,
-    ):
+    ) -> None:
         """Initialize TODO generator with API key."""
         # Track explicit key for LiteLLM bypass
-        self._explicit_api_key = api_key
+        self._explicit_api_key: str = api_key
+        self.client: Any
+        self.use_openrouter: bool
+        self.model: str
+        self.max_tokens: int
 
         # Resolve API key and determine if using OpenRouter-style params
         resolved_key = get_api_key(api_key)
@@ -48,7 +52,7 @@ class TodoGenerator:
                 "TODO_GENERATOR_OPENROUTER_MODEL", "anthropic/claude-opus-4.1"
             )
         else:
-            self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "o4-mini")
+            self.model = os.getenv("TODO_GENERATOR_OPENAI_MODEL", "gpt-5")
         self.max_tokens = self._resolve_max_tokens(max_tokens)
 
     def _resolve_max_tokens(self, max_tokens: Optional[int]) -> int:
@@ -220,7 +224,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
 
         return normalized
 
-    async def save_todos_to_file(self, todos: List[Dict[str, Any]], file_path: Path):
+    async def save_todos_to_file(self, todos: List[Dict[str, Any]], file_path: Path) -> None:
         """Save TODOs to JSON file."""
         async with aiofiles.open(file_path, "w") as f:
             await f.write(json.dumps(todos, indent=2))
@@ -228,7 +232,7 @@ IMPORTANT: Only respond with the JSON array. Do not include any other text or ex
         logging.info(f"Saved TODOs to {file_path}")
 
 
-async def generate_pentest_todos(config_file: Path, output_file: Path, api_key: str):
+async def generate_pentest_todos(config_file: Path, output_file: Path, api_key: str) -> List[Dict[str, Any]]:
     """Generate penetration testing TODOs from configuration file."""
 
     async with aiofiles.open(config_file, "r") as f:

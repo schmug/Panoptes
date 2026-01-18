@@ -1,12 +1,13 @@
 import httpx
 import asyncio
+from typing import Any, Dict
 
 
-async def test_config_crud():
+async def test_config_crud() -> None:
     async with httpx.AsyncClient(base_url="http://localhost:8001") as client:
         try:
             # 1. Create a new config
-            new_config = {
+            new_config: Dict[str, Any] = {
                 "name": "test-config",
                 "targets": [{"name": "test", "target": "example.com"}],
             }

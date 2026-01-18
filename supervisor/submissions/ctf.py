@@ -65,7 +65,7 @@ class CTFSubmissionHandler(BaseSubmissionHandler):
 
         return result
 
-    async def _save_flag_submission(self, challenge_name: str, flag: str):
+    async def _save_flag_submission(self, challenge_name: str, flag: str) -> None:
         """Save flag-challenge pair to submissions file."""
         import aiofiles
 

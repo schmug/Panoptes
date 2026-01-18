@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional, List, Union
 
 import aiofiles
 
 if TYPE_CHECKING:
+    from .hybrid_instance_manager import HybridInstanceManager
     from .instance_manager import InstanceManager
 
 
 class LogReader:
     """Reads logs from codex instances."""
 
-    def __init__(self, session_dir: Path, instance_manager: "InstanceManager"):
-        self.session_dir = session_dir
-        self.instance_manager = instance_manager
+    def __init__(
+        self,
+        session_dir: Path,
+        instance_manager: Union["InstanceManager", "HybridInstanceManager"]
+    ):
+        self.session_dir: Path = session_dir
+        self.instance_manager: Union["InstanceManager", "HybridInstanceManager"] = instance_manager
 
     async def read_instance_logs(
-        self, instance_id: str, format_type: str = "readable", tail_lines: int = None
+        self, instance_id: str, format_type: str = "readable", tail_lines: Optional[int] = None
     ) -> str:
         """Read logs from a specific codex instance."""
         if instance_id not in self.instance_manager.instances:
@@ -40,7 +45,7 @@ class LogReader:
         if not instance_log_dir.exists():
             return f"❌ Log directory for instance {instance_id} not found at {instance_log_dir}"
 
-        logs_content = []
+        logs_content: List[str] = []
 
         try:
             # Prefer final_result.json if it exists (cleaner format), otherwise use realtime_context.txt
