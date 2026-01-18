@@ -138,7 +138,7 @@ class TriagerInstance:
 
             return result
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"❌ Triage process failed: {e}")
             return {"final_result": "ERROR", "error": str(e)}
 
@@ -293,7 +293,7 @@ class TriagerInstance:
 
             return True
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"❌ Triage LLM call failed: {e}")
             return False
 
@@ -362,7 +362,7 @@ Please review and address the issues before resubmitting."""
             async with aiofiles.open(self.conversation_log_file, "a") as f:
                 await f.write(log_entry)
 
-        except Exception as e:
+        except OSError as e:
             logging.error(f"❌ Error logging conversation: {e}")
 
     async def _save_conversation_history(self):
@@ -406,7 +406,7 @@ Please review and address the issues before resubmitting."""
             async with aiofiles.open(self.conversation_history_file, "w") as f:
                 await f.write(json.dumps(conversation_data, indent=2))
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             logging.error(f"❌ Error saving conversation history: {e}")
 
 
@@ -498,7 +498,7 @@ class TriageManager:
             )
             return f"✅ Vulnerability submitted to triage with ID: {triager_id}"
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"❌ Failed to spawn triager {triager_id}: {e}")
             # Clean up on failure
             if triager_id in self.active_triagers:
@@ -538,7 +538,7 @@ class TriageManager:
                 f"🔍 Triager {triager_id} completed with result: {instance_info['result']}"
             )
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"❌ Triager {triager_id} failed: {e}")
             if triager_id in self.active_triagers:
                 self.active_triagers[triager_id]["status"] = "failed"
@@ -576,6 +576,6 @@ class TriageManager:
                 "completed_count": completed_count,
                 "total_triagers": len(self.active_triagers),
             }
-        except Exception as e:
+        except (KeyError, ValueError) as e:
             logging.error(f"❌ Error getting triage status: {e}")
             return {"error": str(e)}

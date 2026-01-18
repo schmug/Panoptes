@@ -393,7 +393,7 @@ class TriageTools:
                 return await self._log_finding(arguments)
             else:
                 return f"❌ Unknown tool: {tool_name}"
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"❌ Tool execution error ({tool_name}): {e}")
             return f"❌ Error executing {tool_name}: {str(e)}"
 
@@ -494,7 +494,7 @@ class TriageTools:
                                             else ""
                                         )
                                         break
-                            except Exception as e:
+                            except (OSError, json.JSONDecodeError) as e:
                                 logging.error(
                                     f"Error reading conversation for {instance_id}: {e}"
                                 )
@@ -548,7 +548,7 @@ class TriageTools:
                                                 else ""
                                             )
                                             break
-                                except Exception as e:
+                                except (OSError, json.JSONDecodeError) as e:
                                     logging.error(
                                         f"Error reading final_result for {instance_id}: {e}"
                                     )
@@ -569,7 +569,7 @@ class TriageTools:
                     # Sleep before next check
                     await asyncio.sleep(2)  # Check every 2 seconds
 
-                except Exception as e:
+                except (OSError, RuntimeError) as e:
                     logging.error(f"💥 Exception in wait loop for {instance_id}: {e}")
                     await asyncio.sleep(2)  # Still sleep even on error
 
@@ -593,7 +593,7 @@ class TriageTools:
                 instance_id, tail_lines=tail_lines
             )
             return f"📋 Logs for instance {instance_id}:\n\n{logs}"
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             return f"❌ Error reading logs for {instance_id}: {str(e)}"
 
     async def _send_followup(self, args: Dict[str, Any]) -> str:
@@ -795,7 +795,7 @@ class TriageTools:
                 error_msg = stderr.decode() if stderr else "Unknown error"
                 logging.error(f"❌ Failed to send Slack report: {error_msg}")
 
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             logging.error(f"❌ Error sending Slack report: {e}")
 
     async def _log_vulnerability_submission(self, payload: Dict[str, Any]) -> None:
@@ -848,7 +848,7 @@ Cleanup:
             vuln_hash = await storage.log_vulnerability(payload, session_id, triager_id)
             logging.info(f"📝 Logged vulnerability {vuln_hash} to session storage")
 
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             logging.error(f"❌ Failed to log vulnerability: {e}")
 
     async def _exec_bash(self, args: Dict[str, Any]) -> str:
@@ -898,7 +898,7 @@ Cleanup:
                 process.kill()
                 return f"❌ Command timed out after 60 seconds: {command}"
 
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             return f"❌ Error executing command: {str(e)}"
 
     async def _create_test_file(self, args: Dict[str, Any]) -> str:
@@ -924,7 +924,7 @@ Cleanup:
 
             return f"✅ Created test file: {filename}\nPath: {file_path}\nDescription: {description}"
 
-        except Exception as e:
+        except OSError as e:
             return f"❌ Error creating file {filename}: {str(e)}"
 
     async def _log_finding(self, args: Dict[str, Any]) -> str:
@@ -955,7 +955,7 @@ Cleanup:
             logging.info(f"📝 Logged Phase {phase} finding: {finding}")
             return f"✅ Logged finding for Phase {phase}"
 
-        except Exception as e:
+        except OSError as e:
             return f"❌ Error logging finding: {str(e)}"
 
     async def _log_phase_completion(self, phase: int, decision: str, details: str):
@@ -987,7 +987,7 @@ Cleanup:
 
             logging.info(f"✅ Phase {phase} completed: {decision}")
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             logging.error(f"❌ Error logging phase completion: {e}")
 
     def set_vulnerability_data(self, vulnerability_data: Dict[str, Any]):
