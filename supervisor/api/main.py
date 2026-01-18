@@ -141,6 +141,9 @@ async def list_sessions():
 @app.post("/sessions", tags=["Sessions"])
 async def start_session(data: SessionCreate):
     """Start a new supervisor session with the given configuration."""
+    if data.resume_id:
+        _validate_id(data.resume_id, "resume ID")
+
     try:
         # Security: Read codex_binary from environment only, not user input
         codex_binary = os.environ.get("CODEX_BINARY", "./codex-rs/target/release/codex")
@@ -176,6 +179,7 @@ async def start_session(data: SessionCreate):
 @app.get("/sessions/{session_id}", tags=["Sessions"])
 async def get_session_status(session_id: str):
     """Get status of a specific session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # Check if it exists in logs
@@ -206,6 +210,8 @@ async def get_session_status(session_id: str):
 @app.delete("/sessions/{session_id}", tags=["Sessions"])
 async def delete_session(session_id: str):
     """Stop and delete a session and its logs.
+
+    _validate_id(session_id, "session ID")
 
     Uses a per-session lock to prevent race conditions between stopping
     the session and deleting its log files.
@@ -251,6 +257,7 @@ async def get_session_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get supervisor logs for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -270,6 +277,7 @@ async def get_session_logs(
 @app.get("/sessions/{session_id}/instances", tags=["Instances"])
 async def list_instances(session_id: str):
     """List all Codex instances for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         return await orchestrator.instance_manager.get_active_instances()
@@ -307,6 +315,7 @@ async def list_instances(session_id: str):
 @app.get("/sessions/{session_id}/todos", tags=["TODOs"])
 async def get_todos(session_id: str):
     """Get TODO list for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -325,6 +334,7 @@ async def get_todos(session_id: str):
 @app.post("/sessions/{session_id}/stop", tags=["Sessions"])
 async def stop_session(session_id: str):
     """Stop a running session."""
+    _validate_id(session_id, "session ID")
     await registry.stop_session(session_id)
     return {"status": "stopping"}
 
@@ -332,6 +342,7 @@ async def stop_session(session_id: str):
 @app.post("/sessions/{session_id}/pause", tags=["Sessions"])
 async def pause_session(session_id: str):
     """Pause a running session (save state, stop processing)."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -344,6 +355,7 @@ async def pause_session(session_id: str):
 @app.post("/sessions/{session_id}/resume", tags=["Sessions"])
 async def resume_session(session_id: str):
     """Resume a paused session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -363,6 +375,8 @@ class FollowupRequest(BaseModel):
 @app.post("/sessions/{session_id}/instances/{instance_id}/followup", tags=["Instances"])
 async def send_followup(session_id: str, instance_id: str, data: FollowupRequest):
     """Send a followup message to a Codex instance."""
+    _validate_id(session_id, "session ID")
+    _validate_id(instance_id, "instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -380,6 +394,8 @@ async def send_followup(session_id: str, instance_id: str, data: FollowupRequest
 )
 async def terminate_instance(session_id: str, instance_id: str):
     """Terminate a running Codex instance."""
+    _validate_id(session_id, "session ID")
+    _validate_id(instance_id, "instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -397,6 +413,8 @@ async def get_instance_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get logs from a specific Codex instance."""
+    _validate_id(session_id, "session ID")
+    _validate_id(instance_id, "instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # For historical sessions, we'd need to find the instance log file
@@ -431,6 +449,7 @@ class TodoUpdate(BaseModel):
 @app.post("/sessions/{session_id}/todos", tags=["TODOs"])
 async def update_todo(session_id: str, data: TodoUpdate):
     """Update TODO list for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(
@@ -453,6 +472,7 @@ class NoteCreate(BaseModel):
 @app.post("/sessions/{session_id}/notes", tags=["Notes"])
 async def create_note(session_id: str, data: NoteCreate):
     """Create a note for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -466,6 +486,7 @@ async def create_note(session_id: str, data: NoteCreate):
 @app.get("/sessions/{session_id}/notes", tags=["Notes"])
 async def get_notes(session_id: str):
     """Get all notes for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -493,6 +514,7 @@ async def get_session_history(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get conversation history for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         # Active session: use the tools interface
@@ -559,6 +581,7 @@ async def get_session_history(
 @app.get("/sessions/{session_id}/triage", tags=["Sessions"])
 async def get_triage_status(session_id: str):
     """Get triage status for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator or not orchestrator.triage_manager:
         return {"running_count": 0, "completed_count": 0, "total_triagers": 0}
@@ -572,6 +595,7 @@ async def get_triage_status(session_id: str):
 @app.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
 async def get_ctf_findings(session_id: str):
     """Get CTF flag submissions for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -593,6 +617,7 @@ async def get_ctf_findings(session_id: str):
 @app.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
 async def get_vulnerability_findings(session_id: str):
     """Get vulnerability findings for a session."""
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -626,6 +651,7 @@ async def get_sarif_output(session_id: str):
     vulnerability findings from the session. This format is compatible
     with GitHub Security, VS Code, and other security analysis tools.
     """
+    _validate_id(session_id, "session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -759,11 +785,42 @@ async def get_costs_summary():
 # --- Reports ---
 
 
+def _validate_id(resource_id: str, resource_name: str = "ID") -> str:
+    """
+    Validate resource ID to prevent path traversal.
+
+    Args:
+        resource_id: The ID to validate
+        resource_name: Name of the resource for error messages
+
+    Returns:
+        The validated ID
+
+    Raises:
+        HTTPException: If the ID contains invalid characters
+    """
+    # Check for path traversal characters
+    if ".." in resource_id or "/" in resource_id or "\\" in resource_id:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid {resource_name}: Path traversal characters not allowed",
+        )
+
+    # Check for control characters
+    for char in resource_id:
+        if ord(char) < 32 or ord(char) == 127:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid {resource_name}: Control characters not allowed",
+            )
+
+    return resource_id
+
+
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
     # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
+    _validate_id(session_id, "session ID")
 
     logs_base = Path("./logs").resolve()
 
