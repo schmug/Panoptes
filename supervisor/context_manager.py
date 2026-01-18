@@ -2,13 +2,16 @@
 """Context management utilities for the supervisor system."""
 
 import logging
-import tiktoken
-from typing import Dict, Any, List, Optional
-from functools import lru_cache
 import os
-from .prompts.summarization_prompt import get_summarization_prompt
-from .llm_logging import get_llm_logger, LLMCallMetrics
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Set
+
+import tiktoken
+from openai import AsyncOpenAI
+
 from .llm_client import create_llm_client, get_api_key, should_use_openrouter
+from .llm_logging import LLMCallMetrics, get_llm_logger
+from .prompts.summarization_prompt import get_summarization_prompt
 
 
 class ContextManager:
@@ -18,27 +21,28 @@ class ContextManager:
         self,
         max_tokens: int = 200_000,
         buffer_tokens: int = 15_000,
-        summarization_model: str = None,
-        api_key: str = None,
+        summarization_model: Optional[str] = None,
+        api_key: Optional[str] = None,
         use_openrouter: bool = False,
         provider: Optional[str] = None,
         base_url: Optional[str] = None,
-    ):
-        self.max_tokens = max_tokens
-        self.buffer_tokens = buffer_tokens
+    ) -> None:
+        self.max_tokens: int = max_tokens
+        self.buffer_tokens: int = buffer_tokens
 
         # Track if API key was explicitly provided (for LiteLLM bypass logic)
-        self._explicit_api_key = api_key
+        self._explicit_api_key: Optional[str] = api_key
 
         # Resolve API key and determine if using OpenRouter-style params
-        self.api_key = get_api_key(api_key)
-        self.use_openrouter = should_use_openrouter(
+        self.api_key: Optional[str] = get_api_key(api_key)
+        self.use_openrouter: bool = should_use_openrouter(
             use_openrouter, self.api_key, provider=provider
         )
 
         # Use environment variable if set, otherwise choose default based on API provider
-        if os.getenv("SUMMARIZATION_MODEL"):
-            self.summarization_model = os.getenv("SUMMARIZATION_MODEL")
+        env_model = os.getenv("SUMMARIZATION_MODEL")
+        if env_model:
+            self.summarization_model: str = env_model
         elif summarization_model:
             self.summarization_model = summarization_model
         else:
@@ -48,12 +52,14 @@ class ContextManager:
             else:
                 self.summarization_model = "o4-mini"  # OpenAI direct format
 
+        self.tokenizer: tiktoken.Encoding
         try:
             self.tokenizer = tiktoken.get_encoding("o200k_base")
         except KeyError:
             self.tokenizer = tiktoken.get_encoding("cl100k_base")
 
         # Set up OpenAI client (routes through LiteLLM if configured)
+        self.client: AsyncOpenAI
         self.client, self.use_openrouter = create_llm_client(
             api_key=self.api_key,
             use_openrouter=self.use_openrouter,
@@ -131,11 +137,11 @@ class ContextManager:
         ):  # +2 for system message and initial user message
             return messages
 
-        system_message = (
+        system_message: Optional[Dict[str, Any]] = (
             messages[0] if messages and messages[0]["role"] == "system" else None
         )
-        initial_user_message = None
-        initial_user_idx = 0  # Default if no user message found
+        initial_user_message: Optional[Dict[str, Any]] = None
+        initial_user_idx: int = 0  # Default if no user message found
 
         for i, msg in enumerate(messages[1:], 1):
             if msg.get("role") == "user":
@@ -143,14 +149,14 @@ class ContextManager:
                 initial_user_idx = i
                 break
 
-        recent_messages = messages[-preserve_recent:]
+        recent_messages: List[Dict[str, Any]] = messages[-preserve_recent:]
 
-        start_idx = (
+        start_idx: int = (
             initial_user_idx + 1
             if initial_user_message
             else (1 if system_message else 0)
         )
-        messages_to_summarize = (
+        messages_to_summarize: List[Dict[str, Any]] = (
             messages[start_idx:-preserve_recent]
             if preserve_recent > 0
             else messages[start_idx:]
@@ -162,16 +168,16 @@ class ContextManager:
         if not messages_to_summarize:
             return messages
 
-        context_text = self._format_messages_for_summary(messages_to_summarize)
+        context_text: str = self._format_messages_for_summary(messages_to_summarize)
 
-        original_tokens = self.count_tokens(messages)
+        original_tokens: int = self.count_tokens(messages)
         logging.info(
             f"🔄 Context too long ({original_tokens:,} tokens), summarizing..."
         )
 
-        summary_content = await self._get_summary(context_text)
+        summary_content: str = await self._get_summary(context_text)
 
-        new_messages = []
+        new_messages: List[Dict[str, Any]] = []
 
         if system_message:
             new_messages.append(system_message)
@@ -182,12 +188,12 @@ class ContextManager:
         new_messages.append({"role": "user", "content": summary_content})
 
         # Fix orphaned tool messages before extending
-        validated_recent_messages = self._validate_tool_message_structure(
-            recent_messages
+        validated_recent_messages: List[Dict[str, Any]] = (
+            self._validate_tool_message_structure(recent_messages)
         )
         new_messages.extend(validated_recent_messages)
 
-        new_tokens = self.count_tokens(new_messages)
+        new_tokens: int = self.count_tokens(new_messages)
         logging.info(
             f"✅ Context summarized from {original_tokens:,} to {new_tokens:,} tokens"
         )
@@ -207,8 +213,8 @@ class ContextManager:
         if not messages:
             return messages
 
-        validated = []
-        tool_call_ids = set()
+        validated: List[Dict[str, Any]] = []
+        tool_call_ids: Set[Any] = set()
 
         for msg in messages:
             role = msg.get("role")
@@ -238,7 +244,7 @@ class ContextManager:
 
     def _format_messages_for_summary(self, messages: List[Dict[str, Any]]) -> str:
         """Format messages for summarization prompt."""
-        formatted_lines = []
+        formatted_lines: List[str] = []
 
         for msg in messages:
             role = msg.get("role", "unknown")
@@ -262,13 +268,13 @@ class ContextManager:
 
     async def _get_summary(self, context: str) -> str:
         """Get conversation summary from LLM."""
-        summary_prompt = get_summarization_prompt(context)
+        summary_prompt: str = get_summarization_prompt(context)
         llm_log = get_llm_logger()
         metrics: Optional[LLMCallMetrics] = None
 
         try:
             # Use correct parameters based on API provider
-            completion_params = {
+            completion_params: Dict[str, Any] = {
                 "model": self.summarization_model,
                 "messages": [{"role": "user", "content": summary_prompt}],
             }
@@ -289,7 +295,7 @@ class ContextManager:
             response = await self.client.chat.completions.create(**completion_params)
 
             # Log completion and record cost
-            usage = None
+            usage: Optional[Dict[str, int]] = None
             if hasattr(response, "usage") and response.usage:
                 usage = {
                     "prompt_tokens": response.usage.prompt_tokens or 0,

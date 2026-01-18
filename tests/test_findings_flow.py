@@ -11,7 +11,10 @@ storage file (session_vulnerabilities.jsonl) that the API reads from.
 
 import json
 import pytest
+from pathlib import Path
+from typing import Any, Dict
 from unittest.mock import patch, MagicMock
+from fastapi.testclient import TestClient
 
 from supervisor.submissions.ctf import CTFSubmissionHandler
 from supervisor.submissions.vulnerability import VulnerabilitySubmissionHandler
@@ -25,7 +28,7 @@ class TestCTFFindingsFlow:
     """Integration tests for CTF findings data flow."""
 
     @pytest.mark.asyncio
-    async def test_ctf_submission_to_api_response(self, tmp_path):
+    async def test_ctf_submission_to_api_response(self, tmp_path: Path) -> None:
         """Test that CTF submissions are stored and readable by API."""
         # Arrange: Create a CTF submission handler
         session_dir = tmp_path / "supervisor_test_session"
@@ -54,7 +57,7 @@ class TestCTFFindingsFlow:
         assert "submitted_at" in data["web-challenge-1"]
 
     @pytest.mark.asyncio
-    async def test_multiple_ctf_submissions_accumulate(self, tmp_path):
+    async def test_multiple_ctf_submissions_accumulate(self, tmp_path: Path) -> None:
         """Test that multiple CTF submissions are stored correctly."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
@@ -76,13 +79,15 @@ class TestCTFFindingsFlow:
         assert "crypto-1" in data
         assert "misc-1" in data
 
-    def test_api_ctf_endpoint_reads_stored_submissions(self, api_client, tmp_path):
+    def test_api_ctf_endpoint_reads_stored_submissions(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """Test that API endpoint correctly reads CTF submissions."""
         # Setup: Create session directory with submissions
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
 
-        submissions = {
+        submissions: Dict[str, Any] = {
             "web-1": {
                 "flag": "CTF{api_test}",
                 "submitted_at": "2024-01-01T00:00:00Z",
@@ -107,7 +112,9 @@ class TestCTFFindingsFlow:
             assert "web-1" in data["submissions"]
             assert data["submissions"]["web-1"]["flag"] == "CTF{api_test}"
 
-    def test_api_ctf_endpoint_empty_when_no_file(self, api_client, tmp_path):
+    def test_api_ctf_endpoint_empty_when_no_file(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """Test that API returns empty submissions when no file exists."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
@@ -135,14 +142,14 @@ class TestVulnerabilityFindingsFlow:
     """
 
     @pytest.mark.asyncio
-    async def test_vulnerability_storage_creates_jsonl_file(self, tmp_path):
+    async def test_vulnerability_storage_creates_jsonl_file(self, tmp_path: Path) -> None:
         """Test that VulnerabilityStorage creates session_vulnerabilities.jsonl."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
 
         storage = VulnerabilityStorage(session_dir)
 
-        vuln_data = {
+        vuln_data: Dict[str, Any] = {
             "title": "SQL Injection in Login Form",
             "asset": "https://example.com/login",
             "vuln_type": "SQL Injection",
@@ -173,7 +180,9 @@ class TestVulnerabilityFindingsFlow:
         assert entry["vulnerability"]["title"] == "SQL Injection in Login Form"
 
     @pytest.mark.asyncio
-    async def test_vulnerability_submission_handler_writes_to_jsonl(self, tmp_path):
+    async def test_vulnerability_submission_handler_writes_to_jsonl(
+        self, tmp_path: Path
+    ) -> None:
         """
         Test that VulnerabilitySubmissionHandler writes to session_vulnerabilities.jsonl.
 
@@ -189,7 +198,7 @@ class TestVulnerabilityFindingsFlow:
             session_dir, {"slack_webhook_url": None}
         )
 
-        vuln_data = {
+        vuln_data: Dict[str, Any] = {
             "title": "XSS in Comment Field",
             "asset": "https://example.com/comments",
             "vuln_type": "Cross-Site Scripting",
@@ -202,10 +211,10 @@ class TestVulnerabilityFindingsFlow:
 
         # Mock _send_directly_to_slack to avoid actual curl calls but still
         # trigger _log_vulnerability_submission
-        async def mock_send_slack(payload):
+        async def mock_send_slack(payload: Dict[str, Any]) -> None:
             await handler._log_vulnerability_submission(payload)
 
-        handler._send_directly_to_slack = mock_send_slack
+        setattr(handler, "_send_directly_to_slack", mock_send_slack)
 
         # Submit vulnerability
         result = await handler.submit(vuln_data)
@@ -228,7 +237,7 @@ class TestVulnerabilityFindingsFlow:
         assert entry["triager_id"] == "benchmark-mode"
 
     @pytest.mark.asyncio
-    async def test_multiple_vulnerabilities_accumulate(self, tmp_path):
+    async def test_multiple_vulnerabilities_accumulate(self, tmp_path: Path) -> None:
         """Test that multiple vulnerabilities are stored in JSONL format."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
@@ -251,14 +260,16 @@ class TestVulnerabilityFindingsFlow:
         loaded = await storage.load_all_vulnerabilities()
         assert len(loaded) == 3
 
-    def test_api_vulnerability_endpoint_reads_jsonl(self, api_client, tmp_path):
+    def test_api_vulnerability_endpoint_reads_jsonl(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """Test that API endpoint correctly reads session_vulnerabilities.jsonl."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
 
         # Create JSONL file manually to simulate storage
         jsonl_file = session_dir / "session_vulnerabilities.jsonl"
-        entries = [
+        entries: list[Dict[str, Any]] = [
             {
                 "vuln_hash": "abc123",
                 "session_id": "test",
@@ -287,7 +298,9 @@ class TestVulnerabilityFindingsFlow:
             assert len(data["vulnerabilities"]) == 1
             assert data["vulnerabilities"][0]["vuln_hash"] == "abc123"
 
-    def test_api_vulnerability_endpoint_empty_when_no_file(self, api_client, tmp_path):
+    def test_api_vulnerability_endpoint_empty_when_no_file(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """Test that API returns empty list when no vulnerabilities file exists."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
@@ -308,7 +321,9 @@ class TestEndToEndFindingsFlow:
     """End-to-end tests for the complete findings data pipeline."""
 
     @pytest.mark.asyncio
-    async def test_ctf_submit_to_api_roundtrip(self, api_client, tmp_path):
+    async def test_ctf_submit_to_api_roundtrip(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """Test complete CTF flow: submit -> storage -> API."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
@@ -338,7 +353,9 @@ class TestEndToEndFindingsFlow:
             )
 
     @pytest.mark.asyncio
-    async def test_vulnerability_submit_to_api_roundtrip(self, api_client, tmp_path):
+    async def test_vulnerability_submit_to_api_roundtrip(
+        self, api_client: TestClient, tmp_path: Path
+    ) -> None:
         """
         Test complete vulnerability flow: submit -> storage -> API.
 
@@ -349,7 +366,7 @@ class TestEndToEndFindingsFlow:
 
         # Step 1: Submit via storage (simulating what the handler does)
         storage = get_session_vulnerability_storage(session_dir)
-        vuln_data = {
+        vuln_data: Dict[str, Any] = {
             "title": "E2E Test Vulnerability",
             "asset": "https://test.com",
             "vuln_type": "Test Type",
@@ -385,14 +402,14 @@ class TestVulnerabilityStorageDeduplication:
     """Tests for vulnerability deduplication logic."""
 
     @pytest.mark.asyncio
-    async def test_duplicate_detection(self, tmp_path):
+    async def test_duplicate_detection(self, tmp_path: Path) -> None:
         """Test that duplicate vulnerabilities are detected."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
 
         storage = VulnerabilityStorage(session_dir)
 
-        vuln_data = {
+        vuln_data: Dict[str, Any] = {
             "title": "SQL Injection",
             "asset": "https://example.com",
             "vuln_type": "sqli",
@@ -408,15 +425,19 @@ class TestVulnerabilityStorageDeduplication:
         assert duplicate["vulnerability"]["title"] == "SQL Injection"
 
     @pytest.mark.asyncio
-    async def test_different_vulns_not_marked_duplicate(self, tmp_path):
+    async def test_different_vulns_not_marked_duplicate(self, tmp_path: Path) -> None:
         """Test that different vulnerabilities are not marked as duplicates."""
         session_dir = tmp_path / "supervisor_test_session"
         session_dir.mkdir()
 
         storage = VulnerabilityStorage(session_dir)
 
-        vuln1 = {"title": "SQL Injection", "asset": "site1", "vuln_type": "sqli"}
-        vuln2 = {"title": "XSS", "asset": "site2", "vuln_type": "xss"}
+        vuln1: Dict[str, Any] = {
+            "title": "SQL Injection",
+            "asset": "site1",
+            "vuln_type": "sqli",
+        }
+        vuln2: Dict[str, Any] = {"title": "XSS", "asset": "site2", "vuln_type": "xss"}
 
         await storage.log_vulnerability(vuln1, "session1", "triager1")
 

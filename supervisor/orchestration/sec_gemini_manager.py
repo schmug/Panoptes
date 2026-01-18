@@ -411,13 +411,13 @@ class SecGeminiInstanceManager:
 
     def _format_message(self, message: Any) -> Dict[str, Any]:
         if isinstance(message, str):
-            msg_type_value = "RESULT"
+            msg_type_value: str = "RESULT"
             title = ""
             content = message
         else:
             msg_type = getattr(message, "message_type", None)
-            msg_type_raw = getattr(msg_type, "value", msg_type)
-            msg_type_value = str(msg_type_raw or "INFO").upper()
+            msg_type_value_raw = getattr(msg_type, "value", msg_type)
+            msg_type_value = str(msg_type_value_raw or "INFO").upper()
 
             title = getattr(message, "title", "") or ""
             content = getattr(message, "content", "") or ""

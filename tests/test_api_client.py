@@ -1,8 +1,9 @@
 import httpx
 import asyncio
+from typing import Any
 
 
-async def test_api():
+async def test_api() -> None:
     async with httpx.AsyncClient(base_url="http://localhost:8001") as client:
         try:
             # Test list sessions

@@ -157,7 +157,7 @@ def build_nuclei_context_payload(result: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _compile_exclude_patterns(patterns: Optional[List[str]]) -> List[re.Pattern]:
+def _compile_exclude_patterns(patterns: Optional[List[str]]) -> List["re.Pattern[str]"]:
     compiled = []
     for pattern in _normalize_list(patterns):
         try:
@@ -168,7 +168,7 @@ def _compile_exclude_patterns(patterns: Optional[List[str]]) -> List[re.Pattern]
 
 
 def _matches_excludes(
-    finding: Dict[str, Any], exclude_patterns: List[re.Pattern]
+    finding: Dict[str, Any], exclude_patterns: List["re.Pattern[str]"]
 ) -> bool:
     if not exclude_patterns:
         return False
@@ -311,17 +311,17 @@ async def run_nuclei_scan(
         max_findings,
     )
 
-    nuclei_binary = nuclei_binary or os.getenv("NUCLEI_BINARY", "nuclei")
-    templates_dir = templates_dir or os.getenv("NUCLEI_TEMPLATES_DIR")
-    resolved_templates = resolve_templates(templates, templates_dir)
+    nuclei_binary_resolved: str = nuclei_binary or os.getenv("NUCLEI_BINARY") or "nuclei"
+    templates_dir_resolved = templates_dir or os.getenv("NUCLEI_TEMPLATES_DIR")
+    resolved_templates = resolve_templates(templates, templates_dir_resolved)
     severity_allowlist = normalize_severities(severity)
     start_time = datetime.now(timezone.utc)
 
     logger.debug(
         "[nuclei] Resolved config: binary=%s, templates_dir=%s, "
         "resolved_templates=%s, severity_allowlist=%s",
-        nuclei_binary,
-        templates_dir,
+        nuclei_binary_resolved,
+        templates_dir_resolved,
         resolved_templates,
         severity_allowlist,
     )
@@ -330,7 +330,7 @@ async def run_nuclei_scan(
         target=target,
         templates=resolved_templates or None,
         severity=severity_allowlist or None,
-        nuclei_binary=nuclei_binary,
+        nuclei_binary=nuclei_binary_resolved,
         output_path=output_path,
     )
 
