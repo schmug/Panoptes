@@ -124,7 +124,7 @@ class InstanceManager:
                     logging.info(
                         f"✅ Generated custom prompt for instance {instance_id}"
                     )
-                except Exception as e:
+                except (OSError, IOError) as e:
                     logging.error(f"❌ Failed to write custom prompt file: {e}")
                     custom_prompt_file = None
             else:
@@ -140,7 +140,7 @@ class InstanceManager:
                     routing_result = await self.router.route_task(task_description)
                     specialist = routing_result["specialist"]
                     logging.info(f"🧭 Router selected specialist: {specialist}")
-                except Exception as e:
+                except (RuntimeError, ValueError, KeyError) as e:
                     logging.error(f"❌ Routing failed: {e}, using generalist")
                     specialist = "generalist"
 
@@ -253,14 +253,14 @@ class InstanceManager:
 
             return True
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"Failed to spawn instance {instance_id}: {e}")
             # Clean up orphaned process if it was created
             if process is not None:
                 try:
                     process.kill()
                     await asyncio.wait_for(process.communicate(), timeout=2.0)
-                except Exception:
+                except (OSError, ProcessLookupError, asyncio.TimeoutError):
                     pass  # Best effort cleanup
             return False
 
@@ -294,14 +294,14 @@ class InstanceManager:
             # Drain pipes to prevent resource leak
             try:
                 await asyncio.wait_for(process.communicate(), timeout=2.0)
-            except Exception:
+            except (OSError, ValueError, asyncio.TimeoutError):
                 pass  # Best effort cleanup
 
             instance["status"] = "terminated"
             logging.info(f"✅ Terminated instance {instance_id}")
             return True
 
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             logging.error(f"Error terminating instance {instance_id}: {e}")
             return False
 
@@ -351,7 +351,7 @@ class InstanceManager:
                 )
             except asyncio.TimeoutError:
                 logging.warning(f"Timeout draining pipes for {instance_id}")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 logging.debug(f"Error draining pipes for {instance_id}: {e}")
 
             async with self._status_lock:
@@ -383,14 +383,14 @@ class InstanceManager:
             async with self._status_lock:
                 instance["status"] = "timeout"
 
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logging.error(f"Error monitoring instance {instance_id}: {e}")
             async with self._status_lock:
                 instance["status"] = "error"
             # Attempt to drain pipes on exception too
             try:
                 await asyncio.wait_for(process.communicate(), timeout=2.0)
-            except Exception:
+            except (OSError, ValueError, asyncio.TimeoutError):
                 pass  # Best effort cleanup
 
     async def send_followup(self, instance_id: str, message: str) -> bool:
@@ -436,7 +436,7 @@ class InstanceManager:
             logging.info(f"📨 Sent followup to instance {instance_id}: {message}")
             return True
 
-        except Exception as e:
+        except (OSError, IOError, ValueError) as e:
             logging.error(f"💥 Error sending followup to instance {instance_id}: {e}")
             logging.error(f"📁 Attempted path: {followup_file}")
             import traceback
@@ -472,7 +472,7 @@ class InstanceManager:
                                     responses[instance_id] = msg.get("content", "")
                                     break
 
-            except Exception as e:
+            except (OSError, IOError, json.JSONDecodeError, KeyError, ValueError) as e:
                 logging.error(
                     f"Error checking response for instance {instance_id}: {e}"
                 )
