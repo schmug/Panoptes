@@ -171,8 +171,30 @@ class SupervisorTools:
         if not logs:
             return logs
 
+        # Bolt optimization: Pre-slice very large logs
+        # 1 token is usually ~4 chars.
+        # 20 chars per token is an extremely conservative upper bound.
+        # If we have more chars than max_tokens * 20, we can safely discard the beginning
+        # without needing to count tokens or split lines for the whole file.
+        estimated_chars_needed = max_tokens * 20
+        was_pre_truncated = False
+
+        if len(logs) > estimated_chars_needed:
+            # Find a safe cutoff point
+            cutoff_index = len(logs) - estimated_chars_needed
+            # Adjust to next newline to keep lines intact
+            # We search for newline after the cutoff
+            next_newline = logs.find("\n", cutoff_index)
+            if next_newline != -1:
+                logs = logs[next_newline + 1 :]
+                was_pre_truncated = True
+
         current_tokens = self._count_text_tokens(logs)
         if current_tokens <= max_tokens:
+            # If we pre-truncated, we must add the truncation message
+            if was_pre_truncated:
+                truncation_msg = "[... earlier logs truncated due to token limit]"
+                return truncation_msg + "\n\n" + logs
             return logs
 
         lines = logs.split("\n")
@@ -198,7 +220,7 @@ class SupervisorTools:
         # Restore original order
         truncated_lines.reverse()
 
-        if len(truncated_lines) < len(lines):
+        if len(truncated_lines) < len(lines) or was_pre_truncated:
             truncated_logs = truncation_msg + "\n\n" + "\n".join(truncated_lines)
         else:
             truncated_logs = "\n".join(truncated_lines)
