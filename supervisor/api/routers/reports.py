@@ -13,14 +13,14 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from ..registry import registry
+from ..validation import validate_id
 from ...report import ReportGenerator, ReportDataAggregator
 
 
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
     # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
+    validate_id(session_id, "session_id")
 
     logs_base = Path("./logs").resolve()
 
@@ -77,6 +77,7 @@ async def get_report(
     - Instance Activity
     - Timeline
     """
+    validate_id(session_id, "session_id")
     session_dir = _get_session_dir(session_id)
 
     # Check if report already exists
@@ -127,6 +128,7 @@ async def generate_report(
 
     Triggers report generation and returns paths to generated files.
     """
+    validate_id(session_id, "session_id")
     session_dir = _get_session_dir(session_id)
 
     try:
@@ -167,6 +169,7 @@ async def get_report_data(session_id: str):
     Returns the raw data structure without generating a file.
     Useful for custom report rendering or debugging.
     """
+    validate_id(session_id, "session_id")
     session_dir = _get_session_dir(session_id)
 
     try:

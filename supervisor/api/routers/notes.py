@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..models import NoteCreate
 from ..registry import registry
+from ..validation import validate_id
 
 router = APIRouter()
 
@@ -18,6 +19,7 @@ router = APIRouter()
 @router.post("/sessions/{session_id}/notes", tags=["Notes"])
 async def create_note(session_id: str, data: NoteCreate):
     """Create a note for a session."""
+    validate_id(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -31,6 +33,7 @@ async def create_note(session_id: str, data: NoteCreate):
 @router.get("/sessions/{session_id}/notes", tags=["Notes"])
 async def get_notes(session_id: str):
     """Get all notes for a session."""
+    validate_id(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir

@@ -11,14 +11,14 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 
 from ..registry import registry
+from ..validation import validate_id
 from ...cost_tracking import load_session_costs, format_cost, format_tokens
 
 
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
     # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
+    validate_id(session_id, "session_id")
 
     logs_base = Path("./logs").resolve()
 
@@ -69,6 +69,7 @@ async def get_session_costs(session_id: str):
     - Breakdown by instance (for subagent calls)
     - Full call history with timestamps
     """
+    validate_id(session_id, "session_id")
     session_dir = _get_session_dir(session_id)
 
     # For active sessions, get live data from cost tracker

@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 
 from ..registry import registry
+from ..validation import validate_id
 
 router = APIRouter()
 
@@ -19,6 +20,7 @@ router = APIRouter()
 @router.get("/sessions/{session_id}/findings/ctf", tags=["Findings"])
 async def get_ctf_findings(session_id: str):
     """Get CTF flag submissions for a session."""
+    validate_id(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -40,6 +42,7 @@ async def get_ctf_findings(session_id: str):
 @router.get("/sessions/{session_id}/findings/vulnerabilities", tags=["Findings"])
 async def get_vulnerability_findings(session_id: str):
     """Get vulnerability findings for a session."""
+    validate_id(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
