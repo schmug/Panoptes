@@ -325,25 +325,28 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               )}
 
               <div className="form-group">
-                <label>OpenRouter API Key (Recommended)</label>
+                <label htmlFor="openrouter_key">OpenRouter API Key (Recommended)</label>
                 {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="openrouter_key"
                     type="password"
+                    aria-describedby="openrouter_hint"
                     placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
                     value={keys.openrouter_key}
                     onChange={(e) => setKeys({...keys, openrouter_key: e.target.value})}
                   />
                   {renderTestButton('openrouter', keys.openrouter_key)}
                 </div>
-                <span className="hint">Used for diverse model routing. Best for multi-provider access.</span>
+                <span id="openrouter_hint" className="hint">Used for diverse model routing. Best for multi-provider access.</span>
               </div>
 
               <div className="form-group">
-                <label>OpenAI API Key</label>
+                <label htmlFor="openai_key">OpenAI API Key</label>
                 {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="openai_key"
                     type="password"
                     placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
                     value={keys.openai_key}
@@ -354,25 +357,28 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>LiteLLM API Key</label>
+                <label htmlFor="litellm_key">LiteLLM API Key</label>
                 {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="litellm_key"
                     type="password"
+                    aria-describedby="litellm_hint"
                     placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
                     value={keys.litellm_key}
                     onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
                   />
                   {renderTestButton('litellm', keys.litellm_key, false)}
                 </div>
-                <span className="hint">Used for LiteLLM gateway access when configured.</span>
+                <span id="litellm_hint" className="hint">Used for LiteLLM gateway access when configured.</span>
               </div>
 
               <div className="form-group">
-                <label>Anthropic API Key</label>
+                <label htmlFor="anthropic_key">Anthropic API Key</label>
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="anthropic_key"
                     type="password"
                     placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
                     value={keys.anthropic_key}
@@ -383,18 +389,20 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>Sec-Gemini API Key</label>
+                <label htmlFor="sec_gemini_key">Sec-Gemini API Key</label>
                 {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="sec_gemini_key"
                     type="password"
+                    aria-describedby="sec_gemini_hint"
                     placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
                     value={keys.sec_gemini_key}
                     onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
                   />
                   {renderTestButton('sec_gemini', keys.sec_gemini_key, false)}
                 </div>
-                <span className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
+                <span id="sec_gemini_hint" className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
               </div>
 
               {!hasAnyKey && !hasNewKeys && (
