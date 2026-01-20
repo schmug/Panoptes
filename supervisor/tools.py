@@ -106,6 +106,13 @@ class SupervisorTools:
         if not logs:
             return logs
 
+        # Bolt optimization: Pre-truncate large logs using character count heuristic
+        # A conservative estimate is 1 token ~ 1 char (usually 3-4 chars).
+        # We take a generous buffer (20x max_tokens) to ensure we don't cut off valid tokens.
+        estimated_chars = max_tokens * 20
+        if len(logs) > estimated_chars:
+            logs = logs[-estimated_chars:]
+
         current_tokens = self._count_text_tokens(logs)
         if current_tokens <= max_tokens:
             return logs

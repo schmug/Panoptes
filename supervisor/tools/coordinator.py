@@ -1,22 +1,10 @@
-import asyncio
-import json
 import logging
 import os
-import re
-import uuid
 import tiktoken
 from pathlib import Path
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Tuple, Optional
-import aiofiles
+from datetime import datetime
+from typing import Dict, Any, List, Optional
 
-from ..nuclei import (
-    DEFAULT_MAX_FINDINGS,
-    DEFAULT_RATE_LIMIT_SECONDS,
-    DEFAULT_TIMEOUT_SECONDS,
-    resolve_target,
-    run_nuclei_scan,
-)
 from .instance_tools import InstanceToolHandler
 from .notes_tools import NotesToolHandler
 from .todo_tools import TodoToolHandler
@@ -170,6 +158,13 @@ class SupervisorTools:
         """Intelligently truncate logs to fit within token limit, preserving recent content."""
         if not logs:
             return logs
+
+        # Bolt optimization: Pre-truncate large logs using character count heuristic
+        # A conservative estimate is 1 token ~ 1 char (usually 3-4 chars).
+        # We take a generous buffer (20x max_tokens) to ensure we don't cut off valid tokens.
+        estimated_chars = max_tokens * 20
+        if len(logs) > estimated_chars:
+            logs = logs[-estimated_chars:]
 
         current_tokens = self._count_text_tokens(logs)
         if current_tokens <= max_tokens:
