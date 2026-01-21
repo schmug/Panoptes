@@ -57,7 +57,8 @@ async def run_nuclei_prescan(
         exclude_patterns=nuclei_config.get("exclude"),
         output_path=output_path,
         templates_dir=nuclei_config.get("templates_dir"),
-        nuclei_binary=nuclei_config.get("binary"),
+        # Security: Do not allow user config to override binary path (prevents RCE)
+        nuclei_binary=None,
         timeout_seconds=nuclei_config.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         max_findings=nuclei_config.get("max_findings", DEFAULT_MAX_FINDINGS),
     )
