@@ -199,8 +199,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-id-input">Resume Session ID (Optional)</label>
             <input
+              id="resume-id-input"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -228,16 +229,22 @@ const NewSession = ({ onStart }) => {
           {!resumeId && (
             <div className="config-list">
                 <span className="section-label">Or Select New:</span>
-                {configs.map(path => (
-                <button
-                    key={path}
-                    className={`config-item ${selectedConfigPath === path ? 'selected' : ''}`}
-                    onClick={() => setSelectedConfigPath(path)}
-                >
-                    <span>{path.split('/').pop()}</span>
-                    <ChevronRight size={14} />
-                </button>
-                ))}
+                {configs.length === 0 ? (
+                    <div className="config-empty-state">
+                        <span>No configurations found</span>
+                    </div>
+                ) : (
+                    configs.map(path => (
+                    <button
+                        key={path}
+                        className={`config-item ${selectedConfigPath === path ? 'selected' : ''}`}
+                        onClick={() => setSelectedConfigPath(path)}
+                    >
+                        <span>{path.split('/').pop()}</span>
+                        <ChevronRight size={14} />
+                    </button>
+                    ))
+                )}
             </div>
           )}
         </div>
@@ -338,8 +345,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Supervisor Provider (Optional)</label>
+                <label htmlFor="supervisor-provider-select">Supervisor Provider (Optional)</label>
                 <select
+                  id="supervisor-provider-select"
                   value={providerOverrides.supervisor_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
                 >
@@ -353,8 +361,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Provider (Optional)</label>
+                <label htmlFor="subagent-provider-select">Subagent Provider (Optional)</label>
                 <select
+                  id="subagent-provider-select"
                   value={providerOverrides.subagent_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
                 >
@@ -368,8 +377,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Model (Optional)</label>
+                <label htmlFor="subagent-model-input">Subagent Model (Optional)</label>
                 <input
+                  id="subagent-model-input"
                   type="text"
                   placeholder="Default (Settings)"
                   value={providerOverrides.subagent_model}
@@ -502,6 +512,7 @@ const NewSession = ({ onStart }) => {
         .config-item:hover { background: rgba(255,255,255,0.05); }
         .config-item.selected { background: rgba(59, 130, 246, 0.1); border-color: var(--accent-primary); color: var(--accent-primary); }
         .section-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; }
+        .config-empty-state { padding: 12px 16px; color: var(--text-muted); font-size: 0.9rem; font-style: italic; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed var(--border-color); text-align: center; }
 
         .options-panel { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
         .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
