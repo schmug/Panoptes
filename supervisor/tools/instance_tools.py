@@ -5,6 +5,7 @@ Instance management tools for spawning, controlling, and monitoring codex instan
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -332,13 +333,25 @@ class InstanceToolHandler(BaseToolHandler):
 
         return truncated_logs
 
+    def _validate_instance_id(self, instance_id: str) -> Optional[str]:
+        """
+        Validate that instance_id only contains safe characters.
+        Returns error message if invalid, None if valid.
+        """
+        if not instance_id:
+            return "❌ Error: instance_id is required"
+        # Allow alphanumeric, underscore, hyphen
+        if not re.match(r"^[a-zA-Z0-9_-]+$", instance_id):
+            return f"❌ Error: instance_id '{instance_id}' contains invalid characters. Only alphanumeric, '_', and '-' are allowed."
+        return None
+
     async def _spawn_codex(self, args: Dict[str, Any]) -> str:
         """Spawn a new codex instance."""
         instance_id = args.get("instance_id")
         task_description = args.get("task_description")
 
-        if not instance_id:
-            return "❌ Error: instance_id is required for spawn_codex"
+        if error := self._validate_instance_id(instance_id):
+            return error
         if not task_description:
             return "❌ Error: task_description is required for spawn_codex"
 
@@ -359,8 +372,8 @@ class InstanceToolHandler(BaseToolHandler):
         instance_id = args.get("instance_id")
         task_description = args.get("task_description")
 
-        if not instance_id:
-            return "❌ Error: instance_id is required for spawn_sec_gemini"
+        if error := self._validate_instance_id(instance_id):
+            return error
         if not task_description:
             return "❌ Error: task_description is required for spawn_sec_gemini"
 
@@ -395,8 +408,8 @@ class InstanceToolHandler(BaseToolHandler):
     async def _terminate_instance(self, args: Dict[str, Any]) -> str:
         """Terminate a codex instance."""
         instance_id = args.get("instance_id")
-        if not instance_id:
-            return "❌ Error: instance_id is required for terminate_instance"
+        if error := self._validate_instance_id(instance_id):
+            return error
 
         success = await self.instance_manager.terminate_instance(instance_id)
 
@@ -410,8 +423,8 @@ class InstanceToolHandler(BaseToolHandler):
         instance_id = args.get("instance_id")
         message = args.get("message")
 
-        if not instance_id:
-            return "❌ Error: instance_id is required for send_followup"
+        if error := self._validate_instance_id(instance_id):
+            return error
         if not message:
             return "❌ Error: message is required for send_followup"
 
@@ -445,6 +458,9 @@ class InstanceToolHandler(BaseToolHandler):
     async def _read_instance_logs(self, args: Dict[str, Any]) -> str:
         """Read logs from a codex instance."""
         instance_id = args["instance_id"]
+        if error := self._validate_instance_id(instance_id):
+            return error
+
         format_type = args.get("format", "readable")
         tail_lines = args.get("tail_lines")
         max_tokens = args.get("max_tokens")
@@ -462,6 +478,9 @@ class InstanceToolHandler(BaseToolHandler):
     async def _wait_for_instance(self, args: Dict[str, Any]) -> str:
         """Wait for a specific instance to reach waiting_for_followup status or complete/fail."""
         instance_id = args["instance_id"]
+        if error := self._validate_instance_id(instance_id):
+            return error
+
         timeout_minutes = args.get("timeout_minutes", 5)
 
         # Check if instance exists
