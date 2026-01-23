@@ -22,6 +22,14 @@ async function checkResponse(res, context) {
   return res;
 }
 
+export async function checkHealth() {
+  const res = await fetch(`${API_BASE}/health`);
+  await checkResponse(res, 'Health check');
+  const data = await res.json();
+  // Adapt to expected format in App.jsx (expects result.healthy)
+  return { ...data, healthy: data.status === 'healthy' };
+}
+
 export async function listSessions() {
   const res = await fetch(`${API_BASE}/sessions`);
   await checkResponse(res, 'List sessions');

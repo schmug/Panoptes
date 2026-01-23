@@ -79,7 +79,8 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  const [finalizedLogs, setFinalizedLogs] = useState([]);
+  const [pendingLog, setPendingLog] = useState('');
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
@@ -90,7 +91,8 @@ const LogPanel = ({ sessionId }) => {
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
+    setFinalizedLogs([]);
+    setPendingLog('');
     setOffset(null);
   }, [sessionId]);
 
@@ -99,13 +101,48 @@ const LogPanel = ({ sessionId }) => {
     try {
       const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
-        if (offset === null) {
-          // Initial fetch - replace logs
-          setLogs(data.logs || '');
-        } else if (data.logs) {
-          // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+        // Check if this is a reset (offset was null) or incremental update
+        const isReset = offset === null;
+
+        // Calculate new content
+        // If reset, ignore current pendingLog. If incremental, use it.
+        const currentPending = isReset ? '' : pendingLog;
+        const newContent = data.logs || '';
+
+        if (newContent || (isReset && currentPending)) {
+            const combined = currentPending + newContent;
+            const parts = combined.split('\n');
+
+            // The last part is the new pending log (potentially incomplete)
+            const newPending = parts[parts.length - 1];
+
+            // All other parts are complete lines
+            const completeLines = parts.slice(0, -1);
+
+            // Parse complete lines
+            // Filter empty lines like original implementation: .filter(line => line.trim())
+            const linesToParse = completeLines.filter(line => line.trim());
+
+            if (linesToParse.length > 0) {
+                setFinalizedLogs(prev => {
+                    // If reset, start from empty
+                    const baseArray = isReset ? [] : prev;
+                    const startIndex = baseArray.length;
+
+                    const newParsed = linesToParse.map((line, i) => ({
+                        id: startIndex + i,
+                        ...parseLogLine(line)
+                    }));
+
+                    return [...baseArray, ...newParsed];
+                });
+            } else if (isReset) {
+                setFinalizedLogs([]);
+            }
+
+            setPendingLog(newPending);
         }
+
         // Update offset for next fetch
         if (data.offset !== undefined) {
           setOffset(data.offset);
@@ -116,11 +153,12 @@ const LogPanel = ({ sessionId }) => {
         console.error('Failed to fetch logs', err);
       }
     }
-  }, [sessionId, offset]);
+  }, [sessionId, offset, pendingLog]);
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
+    setFinalizedLogs([]);
+    setPendingLog('');
     setOffset(null);
   }, []);
 
@@ -143,17 +181,17 @@ const LogPanel = ({ sessionId }) => {
     };
   }, [fetchLogs]);
 
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
+  // Combine finalized logs with pending log for display
   const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
+    if (pendingLog.trim()) {
+        const pendingParsed = {
+            id: finalizedLogs.length,
+            ...parseLogLine(pendingLog)
+        };
+        return [...finalizedLogs, pendingParsed];
     }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
+    return finalizedLogs;
+  }, [finalizedLogs, pendingLog]);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
