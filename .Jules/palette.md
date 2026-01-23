@@ -1,0 +1,3 @@
+## 2024-05-23 - Accessibility in Settings Forms
+**Learning:** The `SettingsPage` component (specifically `SessionDefaultsTab`) heavily relied on implicit context for form inputs, missing `htmlFor`/`id` associations. This makes the form difficult for screen reader users. The codebase also has a missing export `checkHealth` in `api.js` causing build warnings and potential runtime errors for the connectivity indicator.
+**Action:** When creating new form components, always start with explicitly associated labels (`htmlFor` + `id`) to ensure accessibility from the start. Verify exported API functions are actually present.
