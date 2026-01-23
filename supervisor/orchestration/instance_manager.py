@@ -217,6 +217,8 @@ class InstanceManager:
             absolute_prompt_path = custom_prompt_file.resolve()
             cmd.extend(["-c", f"experimental_instructions_file={absolute_prompt_path}"])
 
+        # Security: Separate flags from positional arguments to prevent argument injection
+        cmd.append("--")
         cmd.append(task_description)
 
         process = None  # Track for cleanup on failure

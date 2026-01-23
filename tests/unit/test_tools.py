@@ -420,7 +420,9 @@ class TestHandleToolCall:
 
     @pytest.mark.asyncio
     @patch("tiktoken.get_encoding")
-    async def test_terminate_instance_missing_id_error(self, mock_get_encoding, tmp_path):
+    async def test_terminate_instance_missing_id_error(
+        self, mock_get_encoding, tmp_path
+    ):
         """Test that terminate_instance without instance_id returns error."""
         from supervisor.tools import SupervisorTools
 
@@ -439,7 +441,9 @@ class TestHandleToolCall:
 
     @pytest.mark.asyncio
     @patch("tiktoken.get_encoding")
-    async def test_send_followup_missing_params_error(self, mock_get_encoding, tmp_path):
+    async def test_send_followup_missing_params_error(
+        self, mock_get_encoding, tmp_path
+    ):
         """Test that send_followup without required params returns error."""
         from supervisor.tools import SupervisorTools
 

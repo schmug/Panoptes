@@ -28,7 +28,7 @@ def check_file_not_exists(filepath: str) -> bool:
 
 def parse_python_file(filepath: str) -> ast.Module:
     """Parse a Python file into an AST."""
-    with open(filepath, 'r') as f:
+    with open(filepath, "r") as f:
         content = f.read()
     return ast.parse(content, filename=filepath)
 
@@ -69,7 +69,7 @@ def validate_test_syntax(test_dir: str) -> tuple:
     test_files = []
     for root, dirs, files in os.walk(test_dir):
         for file in files:
-            if file.startswith('test_') and file.endswith('.py'):
+            if file.startswith("test_") and file.endswith(".py"):
                 test_files.append(os.path.join(root, file))
 
     valid_count = 0
@@ -155,8 +155,8 @@ def main():
             for node in tree.body:
                 if isinstance(node, ast.ImportFrom):
                     # Module can be 'coordinator' or '.coordinator' (AST normalizes relative imports)
-                    if node.module in ('coordinator', '.coordinator') and any(
-                        alias.name == 'SupervisorTools' for alias in (node.names or [])
+                    if node.module in ("coordinator", ".coordinator") and any(
+                        alias.name == "SupervisorTools" for alias in (node.names or [])
                     ):
                         has_supervisor_import = True
                         break
@@ -172,11 +172,11 @@ def main():
             for node in tree.body:
                 if isinstance(node, ast.Assign):
                     for target in node.targets:
-                        if isinstance(target, ast.Name) and target.id == '__all__':
+                        if isinstance(target, ast.Name) and target.id == "__all__":
                             has_all = True
                             if isinstance(node.value, ast.List):
                                 exports = [
-                                    elt.s if hasattr(elt, 's') else elt.value
+                                    elt.s if hasattr(elt, "s") else elt.value
                                     for elt in node.value.elts
                                     if isinstance(elt, (ast.Str, ast.Constant))
                                 ]

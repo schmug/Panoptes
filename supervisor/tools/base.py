@@ -82,9 +82,7 @@ class BaseToolHandler(ABC):
         # Default implementation - subclasses can override
         return True, None
 
-    async def log_execution(
-        self, params: Dict[str, Any], result: ToolResult
-    ) -> None:
+    async def log_execution(self, params: Dict[str, Any], result: ToolResult) -> None:
         """
         Log the tool execution attempt.
 
@@ -115,4 +113,6 @@ class BaseToolHandler(ABC):
         except Exception as e:
             import logging
 
-            logging.error(f"Failed to log tool execution for {self.get_tool_name()}: {e}")
+            logging.error(
+                f"Failed to log tool execution for {self.get_tool_name()}: {e}"
+            )

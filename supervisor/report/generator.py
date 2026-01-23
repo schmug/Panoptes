@@ -249,7 +249,9 @@ class ReportGenerator:
             output.write("## Findings\n\n")
             for i, vuln_entry in enumerate(data["vulnerabilities"], 1):
                 vuln = vuln_entry.get("vulnerability", {})
-                output.write(f"### {i}. {vuln.get('title', 'Unknown Vulnerability')}\n\n")
+                output.write(
+                    f"### {i}. {vuln.get('title', 'Unknown Vulnerability')}\n\n"
+                )
                 output.write(
                     f"**Severity:** {vuln.get('severity', 'Unknown')} | "
                     f"**Type:** {vuln.get('vuln_type', 'Unknown')} | "

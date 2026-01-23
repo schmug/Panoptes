@@ -285,6 +285,7 @@ class InstanceToolHandler(BaseToolHandler):
             return ToolResult(success=True, message=message)
         except Exception as e:
             import traceback
+
             error_msg = f"Error in {tool_name}: {e}\n\nFull traceback:\n{traceback.format_exc()}"
             logging.error(error_msg)
             return ToolResult(success=False, message=error_msg, error=str(e))

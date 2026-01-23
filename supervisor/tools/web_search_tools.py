@@ -63,15 +63,11 @@ class WebSearchToolHandler(BaseToolHandler):
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         """Execute the tool - not used, handle_tool_call is used instead."""
-        raise NotImplementedError(
-            "Use handle_tool_call for web search tool execution"
-        )
+        raise NotImplementedError("Use handle_tool_call for web search tool execution")
 
     def get_tool_schema(self) -> Dict[str, Any]:
         """Return the OpenAI function schema - not used, get_tool_schemas is used instead."""
-        raise NotImplementedError(
-            "Use get_tool_schemas for web search tool schemas"
-        )
+        raise NotImplementedError("Use get_tool_schemas for web search tool schemas")
 
     async def handle_tool_call(self, tool_name: str, arguments: Dict[str, Any]) -> str:
         """

@@ -280,9 +280,7 @@ Directory traversal vulnerability
                 "vuln_hash": "abc123",
             }
         }
-        session_vulns.write_text(
-            json.dumps(vuln1) + "\n" + json.dumps(vuln2) + "\n"
-        )
+        session_vulns.write_text(json.dumps(vuln1) + "\n" + json.dumps(vuln2) + "\n")
 
         handler = JSONLinesSubmissionHandler(tmp_path, {})
         content = await handler.generate_jsonlines()
@@ -310,9 +308,7 @@ Directory traversal vulnerability
                 "description": "Reflected XSS in search parameter",
             }
         }
-        session_vulns.write_text(
-            json.dumps(vuln1) + "\n" + json.dumps(vuln2) + "\n"
-        )
+        session_vulns.write_text(json.dumps(vuln1) + "\n" + json.dumps(vuln2) + "\n")
 
         handler = JSONLinesSubmissionHandler(tmp_path, {})
         content = await handler.generate_jsonlines()
@@ -377,7 +373,13 @@ Directory traversal vulnerability
         session_vulns = tmp_path / "session_vulnerabilities.jsonl"
         session_vulns.write_text(
             json.dumps(
-                {"vulnerability": {"title": "Test", "asset": "host", "vuln_type": "xss"}}
+                {
+                    "vulnerability": {
+                        "title": "Test",
+                        "asset": "host",
+                        "vuln_type": "xss",
+                    }
+                }
             )
             + "\n"
         )
@@ -414,8 +416,7 @@ Directory traversal vulnerability
         """Test that empty lines are skipped."""
         session_vulns = tmp_path / "session_vulnerabilities.jsonl"
         session_vulns.write_text(
-            json.dumps({"vulnerability": {"title": "Test", "asset": "host"}})
-            + "\n\n\n"
+            json.dumps({"vulnerability": {"title": "Test", "asset": "host"}}) + "\n\n\n"
         )
 
         handler = JSONLinesSubmissionHandler(tmp_path, {})

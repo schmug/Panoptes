@@ -91,7 +91,9 @@ class JSONLinesSubmissionHandler(BaseSubmissionHandler):
         # Load canonical session vulnerability storage
         session_vulns = self.session_dir / "session_vulnerabilities.jsonl"
         if session_vulns.exists():
-            await self._load_session_vulnerabilities(session_vulns, vulnerabilities, seen)
+            await self._load_session_vulnerabilities(
+                session_vulns, vulnerabilities, seen
+            )
 
         # Load vulnerability submissions
         vuln_log = self.session_dir / "vulnerability_submissions.log"
@@ -246,7 +248,9 @@ class JSONLinesSubmissionHandler(BaseSubmissionHandler):
                 if impact_match:
                     vuln["impact"] = impact_match.group(1).strip()
 
-                cleanup_match = re.search(r"Cleanup:\n(.+?)(?=\n\n|\Z)", entry, re.DOTALL)
+                cleanup_match = re.search(
+                    r"Cleanup:\n(.+?)(?=\n\n|\Z)", entry, re.DOTALL
+                )
                 if cleanup_match:
                     vuln["cleanup"] = cleanup_match.group(1).strip()
 

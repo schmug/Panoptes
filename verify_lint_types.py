@@ -14,7 +14,7 @@ from typing import List, Set, Tuple
 def check_file_syntax(file_path: Path) -> Tuple[bool, str]:
     """Check if file has valid Python syntax."""
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             content = f.read()
         ast.parse(content)
         return True, "OK"
@@ -27,7 +27,7 @@ def check_file_syntax(file_path: Path) -> Tuple[bool, str]:
 def check_unused_imports(file_path: Path) -> List[str]:
     """Check for obviously unused imports (simple heuristic)."""
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             content = f.read()
 
         tree = ast.parse(content)
@@ -38,18 +38,20 @@ def check_unused_imports(file_path: Path) -> List[str]:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     name = alias.asname if alias.asname else alias.name
-                    imported_names.add(name.split('.')[0])
+                    imported_names.add(name.split(".")[0])
             elif isinstance(node, ast.ImportFrom):
                 for alias in node.names:
-                    if alias.name != '*':
+                    if alias.name != "*":
                         name = alias.asname if alias.asname else alias.name
                         imported_names.add(name)
 
         # Get all names used in the code (simplified check)
-        content_lines = content.split('\n')
+        content_lines = content.split("\n")
         used_names: Set[str] = set()
         for line in content_lines:
-            if not line.strip().startswith('import') and not line.strip().startswith('from'):
+            if not line.strip().startswith("import") and not line.strip().startswith(
+                "from"
+            ):
                 for name in imported_names:
                     if name in line:
                         used_names.add(name)
@@ -64,7 +66,7 @@ def check_unused_imports(file_path: Path) -> List[str]:
 def check_type_annotations(file_path: Path) -> Tuple[int, int]:
     """Count functions and how many have return type annotations."""
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             content = f.read()
 
         tree = ast.parse(content)
@@ -75,7 +77,7 @@ def check_type_annotations(file_path: Path) -> Tuple[int, int]:
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef):
                 # Skip private methods and __init__
-                if not node.name.startswith('_'):
+                if not node.name.startswith("_"):
                     total_funcs += 1
                     if node.returns is not None:
                         annotated_funcs += 1
@@ -89,10 +91,10 @@ def check_line_length(file_path: Path, max_length: int = 120) -> List[Tuple[int,
     """Check for lines that are too long."""
     violations = []
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             for i, line in enumerate(f, 1):
                 # Remove newline but keep other whitespace
-                line = line.rstrip('\n\r')
+                line = line.rstrip("\n\r")
                 if len(line) > max_length:
                     violations.append((i, len(line)))
     except Exception:
@@ -149,7 +151,9 @@ def main():
         total_funcs, annotated_funcs = check_type_annotations(file_path)
         if total_funcs > 0:
             pct = (annotated_funcs / total_funcs) * 100
-            print(f"  ℹ️  Type annotations: {annotated_funcs}/{total_funcs} public functions ({pct:.0f}%)")
+            print(
+                f"  ℹ️  Type annotations: {annotated_funcs}/{total_funcs} public functions ({pct:.0f}%)"
+            )
 
         print()
 

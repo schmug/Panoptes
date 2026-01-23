@@ -60,18 +60,26 @@ def validate_test_structure():
                 classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
                 test_methods = []
                 for cls in classes:
-                    methods = [n.name for n in cls.body if isinstance(n, ast.FunctionDef) and n.name.startswith('test_')]
+                    methods = [
+                        n.name
+                        for n in cls.body
+                        if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+                    ]
                     test_methods.extend(methods)
 
                 total_classes += len(classes)
                 total_tests += len(test_methods)
 
-                print(f"✓ {test_file}: {len(classes)} classes, {len(test_methods)} test methods")
+                print(
+                    f"✓ {test_file}: {len(classes)} classes, {len(test_methods)} test methods"
+                )
             except SyntaxError as e:
                 print(f"✗ SYNTAX ERROR in {test_file}: {e}")
                 return False
 
-    print(f"\nTotal: {len(test_files)} test files, {total_classes} test classes, {total_tests} test methods")
+    print(
+        f"\nTotal: {len(test_files)} test files, {total_classes} test classes, {total_tests} test methods"
+    )
     return True
 
 
@@ -84,14 +92,46 @@ def validate_refactored_modules():
     modules_to_test = [
         ("supervisor/tools/base.py", "BaseToolHandler", ["__init__"]),
         ("supervisor/tools/base.py", "ToolResult", []),  # dataclass
-        ("supervisor/tools/instance_tools.py", "InstanceToolHandler", ["get_tool_schemas", "handle_tool_call"]),
-        ("supervisor/tools/notes_tools.py", "NotesToolHandler", ["get_tool_definitions", "handle_tool_call"]),
-        ("supervisor/tools/todo_tools.py", "TodoToolHandler", ["get_tool_definitions", "handle_tool_call"]),
-        ("supervisor/tools/submission_tools.py", "SubmissionToolHandler", ["get_tool_schemas", "handle_tool_call"]),
-        ("supervisor/tools/nuclei_tools.py", "NucleiToolHandler", ["get_tool_schemas", "handle_tool_call"]),
-        ("supervisor/tools/conversation_tools.py", "ConversationToolHandler", ["get_tool_schemas", "handle_tool_call"]),
-        ("supervisor/tools/web_search_tools.py", "WebSearchToolHandler", ["get_tool_schemas", "handle_tool_call"]),
-        ("supervisor/tools/session_tools.py", "SessionToolHandler", ["get_tool_schemas", "handle_tool_call"]),
+        (
+            "supervisor/tools/instance_tools.py",
+            "InstanceToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/notes_tools.py",
+            "NotesToolHandler",
+            ["get_tool_definitions", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/todo_tools.py",
+            "TodoToolHandler",
+            ["get_tool_definitions", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/submission_tools.py",
+            "SubmissionToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/nuclei_tools.py",
+            "NucleiToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/conversation_tools.py",
+            "ConversationToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/web_search_tools.py",
+            "WebSearchToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
+        (
+            "supervisor/tools/session_tools.py",
+            "SessionToolHandler",
+            ["get_tool_schemas", "handle_tool_call"],
+        ),
     ]
 
     for file_path, class_name, required_methods in modules_to_test:
@@ -114,7 +154,11 @@ def validate_refactored_modules():
             cls_node = classes[class_name]
 
             # Check for required methods (including async methods)
-            methods = {n.name for n in cls_node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            methods = {
+                n.name
+                for n in cls_node.body
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
 
             missing = [m for m in required_methods if m not in methods]
             if missing and required_methods:  # Only fail if we expected methods
@@ -157,7 +201,11 @@ def validate_backward_compatibility():
             return False
 
         cls_node = classes["SupervisorTools"]
-        methods = {n.name: n for n in cls_node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        methods = {
+            n.name: n
+            for n in cls_node.body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
 
         # Check for required methods (handle_tool_call is async)
         required_methods = [
@@ -191,7 +239,9 @@ def validate_backward_compatibility():
         for node in ast.walk(init_node):
             if isinstance(node, ast.Assign):
                 for target in node.targets:
-                    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    if isinstance(target, ast.Attribute) and isinstance(
+                        target.value, ast.Name
+                    ):
                         if target.value.id == "self" and "tools" in target.attr:
                             handler_assignments.append(target.attr)
 
@@ -202,6 +252,7 @@ def validate_backward_compatibility():
     except Exception as e:
         print(f"✗ ERROR validating backward compatibility: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
@@ -267,6 +318,7 @@ def main():
         except Exception as e:
             print(f"\n✗ {name} check FAILED with exception: {e}")
             import traceback
+
             traceback.print_exc()
             all_passed = False
 

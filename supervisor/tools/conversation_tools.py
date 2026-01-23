@@ -104,9 +104,7 @@ class ConversationToolHandler(BaseToolHandler):
 
     def get_tool_schema(self) -> Dict[str, Any]:
         """Return the OpenAI function schema - not used, get_tool_schemas is used instead."""
-        raise NotImplementedError(
-            "Use get_tool_schemas for conversation tool schemas"
-        )
+        raise NotImplementedError("Use get_tool_schemas for conversation tool schemas")
 
     async def handle_tool_call(self, tool_name: str, arguments: Dict[str, Any]) -> str:
         """
@@ -306,7 +304,9 @@ class ConversationToolHandler(BaseToolHandler):
                 # Calculate tokens for this match
                 match_text = f"{header}\n{context}\n"
                 if self.context_manager:
-                    match_tokens = len(self.context_manager.tokenizer.encode(match_text))
+                    match_tokens = len(
+                        self.context_manager.tokenizer.encode(match_text)
+                    )
 
                     # Stop if adding this match would exceed our token budget
                     if current_tokens + match_tokens > max_tokens:

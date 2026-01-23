@@ -258,7 +258,10 @@ class SupervisorTools:
             todo_tools = {"update_supervisor_todo", "read_supervisor_todo"}
 
             # Conversation tools
-            conversation_tools = {"read_supervisor_conversation", "search_supervisor_history"}
+            conversation_tools = {
+                "read_supervisor_conversation",
+                "search_supervisor_history",
+            }
 
             # Nuclei scanning tools
             nuclei_tools = {"run_nuclei_scan"}
@@ -280,19 +283,27 @@ class SupervisorTools:
             elif tool_name in todo_tools:
                 return await self.todo_tools.handle_tool_call(tool_name, arguments)
             elif tool_name in conversation_tools:
-                return await self.conversation_tools.handle_tool_call(tool_name, arguments)
+                return await self.conversation_tools.handle_tool_call(
+                    tool_name, arguments
+                )
             elif tool_name in nuclei_tools:
                 return await self.nuclei_tools.handle_tool_call(tool_name, arguments)
             elif tool_name in web_search_tools:
-                return await self.web_search_tools.handle_tool_call(tool_name, arguments)
+                return await self.web_search_tools.handle_tool_call(
+                    tool_name, arguments
+                )
             elif tool_name in session_tools:
                 return await self.session_tools.handle_tool_call(tool_name, arguments)
             elif tool_name in submission_tools:
-                return await self.submission_tools.handle_tool_call(tool_name, arguments)
+                return await self.submission_tools.handle_tool_call(
+                    tool_name, arguments
+                )
             else:
                 # Try submission handler for benchmark mode tools (e.g., submit_ctf_flag)
                 # The submission_tools handler checks this internally
-                result = await self.submission_tools.handle_tool_call(tool_name, arguments)
+                result = await self.submission_tools.handle_tool_call(
+                    tool_name, arguments
+                )
                 # If it returns "Unknown submission tool", then it's truly unknown
                 if result.startswith("Unknown submission tool:"):
                     return f"Unknown tool: {tool_name}"
