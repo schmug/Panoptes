@@ -79,7 +79,11 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  // Optimization: Store parsed logs and a pending buffer instead of full string
+  // This avoids O(N) re-parsing of the entire history on every update
+  const [finalizedLogs, setFinalizedLogs] = useState([]);
+  const [pendingLog, setPendingLog] = useState('');
+
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
@@ -87,10 +91,13 @@ const LogPanel = ({ sessionId }) => {
   const [offset, setOffset] = useState(null);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
+  const pendingLogRef = useRef(''); // Ref for atomic updates in fetchLogs
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
+    setFinalizedLogs([]);
+    setPendingLog('');
+    pendingLogRef.current = '';
     setOffset(null);
   }, [sessionId]);
 
@@ -98,19 +105,74 @@ const LogPanel = ({ sessionId }) => {
   const fetchLogs = useCallback(async () => {
     try {
       const data = await api.getSessionLogs(sessionId, 500, offset);
-      if (isMountedRef.current) {
-        if (offset === null) {
-          // Initial fetch - replace logs
-          setLogs(data.logs || '');
-        } else if (data.logs) {
-          // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+
+      if (!isMountedRef.current) return;
+
+      if (offset === null) {
+        // Initial fetch or reset
+        // Treat everything as new data
+        const fullText = data.logs || '';
+        const parts = fullText.split('\n');
+
+        // If the data ends with \n, the last part is empty.
+        // All previous parts are finalized lines.
+        // If data does not end with \n, the last part is pending.
+
+        let newFinalized = [];
+        let newPending = '';
+
+        if (parts.length > 0) {
+          newPending = parts[parts.length - 1];
+          newFinalized = parts.slice(0, parts.length - 1);
         }
-        // Update offset for next fetch
-        if (data.offset !== undefined) {
-          setOffset(data.offset);
+
+        const parsedFinalized = newFinalized
+          .filter(line => line.trim())
+          .map((line, idx) => ({
+            id: idx, // Initial IDs start at 0
+            ...parseLogLine(line),
+          }));
+
+        setFinalizedLogs(parsedFinalized);
+        setPendingLog(newPending);
+        pendingLogRef.current = newPending;
+
+      } else if (data.logs) {
+        // Incremental fetch
+        const currentBuffer = pendingLogRef.current;
+        const combined = currentBuffer + data.logs;
+        const parts = combined.split('\n');
+
+        let newFinalized = [];
+        let newPending = '';
+
+        if (parts.length > 0) {
+          newPending = parts[parts.length - 1];
+          newFinalized = parts.slice(0, parts.length - 1);
         }
+
+        if (newFinalized.length > 0) {
+          setFinalizedLogs(prev => {
+            const startId = prev.length;
+            const parsedNew = newFinalized
+              .filter(line => line.trim())
+              .map((line, idx) => ({
+                id: startId + idx,
+                ...parseLogLine(line),
+              }));
+            return [...prev, ...parsedNew];
+          });
+        }
+
+        setPendingLog(newPending);
+        pendingLogRef.current = newPending;
       }
+
+      // Update offset for next fetch
+      if (data.offset !== undefined) {
+        setOffset(data.offset);
+      }
+
     } catch (err) {
       if (isMountedRef.current) {
         console.error('Failed to fetch logs', err);
@@ -120,7 +182,9 @@ const LogPanel = ({ sessionId }) => {
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
+    setFinalizedLogs([]);
+    setPendingLog('');
+    pendingLogRef.current = '';
     setOffset(null);
   }, []);
 
@@ -131,7 +195,7 @@ const LogPanel = ({ sessionId }) => {
       void fetchLogs();
     }, 5000);
 
-    // Initial fetch via interval callback pattern to satisfy linter
+    // Initial fetch via interval callback pattern
     const timer = setTimeout(() => {
         void fetchLogs();
     }, 0);
@@ -143,17 +207,20 @@ const LogPanel = ({ sessionId }) => {
     };
   }, [fetchLogs]);
 
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
+  // Combine finalized logs and pending log for display
   const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
-    }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
+    const pending = pendingLog.trim()
+      ? [{
+          id: finalizedLogs.length,
+          ...parseLogLine(pendingLog)
+        }]
+      : [];
+
+    // Adjust IDs for pending log (it comes after finalized logs)
+    // Actually, finalizedLogs.length is the correct ID if 0-based index is used.
+
+    return [...finalizedLogs, ...pending];
+  }, [finalizedLogs, pendingLog]);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
