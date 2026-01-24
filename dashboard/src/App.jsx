@@ -70,6 +70,15 @@ const ConnectivityIndicator = ({ isConnected, isChecking }) => {
 
 // Stop confirmation dialog component
 const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
+  const cancelRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      // Small timeout to allow render to complete
+      setTimeout(() => cancelRef.current?.focus(), 50);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -80,17 +89,21 @@ const StopConfirmDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={e => e.stopPropagation()}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="stop-dialog-title"
+        aria-describedby="stop-dialog-desc"
       >
         <div className="dialog-header">
           <AlertTriangle size={24} className="text-warning" />
-          <h3>Stop Session?</h3>
+          <h3 id="stop-dialog-title">Stop Session?</h3>
         </div>
-        <p className="dialog-message">
+        <p className="dialog-message" id="stop-dialog-desc">
           Are you sure you want to stop session <strong>{sessionId}</strong>?
           This will terminate all running instances and cannot be undone.
         </p>
         <div className="dialog-actions">
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button className="btn btn-secondary" onClick={onClose} ref={cancelRef}>
             Cancel
           </button>
           <button className="btn btn-danger" onClick={onConfirm}>

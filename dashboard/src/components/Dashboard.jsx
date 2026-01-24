@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Play, Pause, Square, Clock, Activity, AlertTriangle, Search, Filter, X, DollarSign } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from '../api';
@@ -21,6 +21,14 @@ const STATUS_OPTIONS = [
  * @returns {JSX.Element|null} Modal overlay or null if not open
  */
 const InlineStopDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
+  const cancelRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => cancelRef.current?.focus(), 50);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -31,13 +39,16 @@ const InlineStopDialog = ({ isOpen, onClose, onConfirm, sessionId }) => {
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={e => e.stopPropagation()}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="inline-stop-title"
       >
         <div className="inline-dialog-header">
           <AlertTriangle size={18} className="text-warning" />
-          <span>Stop session {sessionId}?</span>
+          <span id="inline-stop-title">Stop session {sessionId}?</span>
         </div>
         <div className="inline-dialog-actions">
-          <button className="btn-sm btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn-sm btn-secondary" onClick={onClose} ref={cancelRef}>Cancel</button>
           <button className="btn-sm btn-danger" onClick={onConfirm}>Stop</button>
         </div>
       </motion.div>

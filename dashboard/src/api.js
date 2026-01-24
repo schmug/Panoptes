@@ -424,3 +424,16 @@ export async function reloadValidationRules() {
   await checkResponse(res, 'Reload validation rules');
   return res.json();
 }
+
+export async function checkHealth() {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    if (res.ok) {
+        const data = await res.json();
+        return { healthy: data.status === 'healthy' };
+    }
+  } catch (e) {
+      // ignore
+  }
+  return { healthy: false };
+}

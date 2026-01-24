@@ -585,20 +585,21 @@ const SessionDetail = ({ sessionId }) => {
     }));
   }, []);
 
-  const flattenTodos = useCallback((items, depth = 0) => {
-    const result = [];
-    items.forEach(item => {
-      const itemWithDepth = { ...item, depth };
-      result.push(itemWithDepth);
+  const flatTodos = React.useMemo(() => {
+    const flatten = (items, depth = 0) => {
+      const result = [];
+      items.forEach(item => {
+        const itemWithDepth = { ...item, depth };
+        result.push(itemWithDepth);
 
-      if (item.subtasks && item.subtasks.length > 0 && expandedTodos[item.id]) {
-        result.push(...flattenTodos(item.subtasks, depth + 1));
-      }
-    });
-    return result;
-  }, [expandedTodos]);
-
-  const flatTodos = flattenTodos(todos);
+        if (item.subtasks && item.subtasks.length > 0 && expandedTodos[item.id]) {
+          result.push(...flatten(item.subtasks, depth + 1));
+        }
+      });
+      return result;
+    };
+    return flatten(todos);
+  }, [todos, expandedTodos]);
 
   const totalFindings = findingsCount.ctf + findingsCount.vulns;
 
