@@ -13,14 +13,13 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from ..registry import registry
+from ..security import validate_path_component
 from ...report import ReportGenerator, ReportDataAggregator
 
 
 def _get_session_dir(session_id: str) -> Path:
     """Get session directory, checking both naming conventions."""
-    # Validate session_id against path traversal attacks
-    if ".." in session_id or "/" in session_id or "\\" in session_id:
-        raise HTTPException(status_code=400, detail="Invalid session ID")
+    validate_path_component(session_id, "session ID")
 
     logs_base = Path("./logs").resolve()
 
