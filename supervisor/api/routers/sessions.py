@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Query
 from ..models import SessionCreate
 from ..registry import registry
 from ...submissions.sarif import get_sarif_from_session
+from ...security_utils import validate_path_component
 from fastapi.responses import Response
 
 # Security: Maximum number of lines to return for log endpoints (prevents DoS via memory exhaustion)
@@ -91,6 +92,7 @@ async def start_session(data: SessionCreate):
 @router.get("/{session_id}", tags=["Sessions"])
 async def get_session_status(session_id: str):
     """Get status of a specific session."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # Check if it exists in logs
@@ -125,6 +127,8 @@ async def delete_session(session_id: str):
     Uses a per-session lock to prevent race conditions between stopping
     the session and deleting its log files.
     """
+    validate_path_component(session_id, "Session ID")
+
     # Acquire a lock for this specific session to prevent concurrent deletion
     # and ensure all writes are flushed before we delete
     lock = await _get_session_deletion_lock(session_id)
@@ -169,6 +173,7 @@ async def get_session_logs(
     If offset is provided, returns logs from that byte position onwards.
     Otherwise, returns the last `tail` lines.
     """
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -200,6 +205,7 @@ async def get_session_logs(
 @router.post("/{session_id}/stop", tags=["Sessions"])
 async def stop_session(session_id: str):
     """Stop a running session."""
+    validate_path_component(session_id, "Session ID")
     await registry.stop_session(session_id)
     return {"status": "stopping"}
 
@@ -207,6 +213,7 @@ async def stop_session(session_id: str):
 @router.post("/{session_id}/pause", tags=["Sessions"])
 async def pause_session(session_id: str):
     """Pause a running session (save state, stop processing)."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -219,6 +226,7 @@ async def pause_session(session_id: str):
 @router.post("/{session_id}/resume", tags=["Sessions"])
 async def resume_session(session_id: str):
     """Resume a paused session."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -234,6 +242,7 @@ async def get_session_history(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get conversation history for a session."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         # Active session: use the tools interface
@@ -300,6 +309,7 @@ async def get_session_history(
 @router.get("/{session_id}/triage", tags=["Sessions"])
 async def get_triage_status(session_id: str):
     """Get triage status for a session."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator or not orchestrator.triage_manager:
         return {"running_count": 0, "completed_count": 0, "total_triagers": 0}
@@ -316,6 +326,7 @@ async def get_sarif_output(session_id: str):
     vulnerability findings from the session. This format is compatible
     with GitHub Security, VS Code, and other security analysis tools.
     """
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir

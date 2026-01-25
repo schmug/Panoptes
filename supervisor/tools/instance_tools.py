@@ -5,12 +5,12 @@ Instance management tools for spawning, controlling, and monitoring codex instan
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import aiofiles
 
 from .base import BaseToolHandler, ToolResult
+from ..security_utils import validate_path_component
 
 
 class InstanceToolHandler(BaseToolHandler):
@@ -342,6 +342,12 @@ class InstanceToolHandler(BaseToolHandler):
         if not task_description:
             return "❌ Error: task_description is required for spawn_codex"
 
+        # Security: Validate instance_id to prevent path traversal
+        try:
+            validate_path_component(instance_id, "Instance ID")
+        except Exception as e:
+            return f"❌ Error: Invalid instance_id: {str(e)}"
+
         workspace_dir = instance_id
         duration_minutes = args.get("duration_minutes", 60)
 
@@ -363,6 +369,12 @@ class InstanceToolHandler(BaseToolHandler):
             return "❌ Error: instance_id is required for spawn_sec_gemini"
         if not task_description:
             return "❌ Error: task_description is required for spawn_sec_gemini"
+
+        # Security: Validate instance_id to prevent path traversal
+        try:
+            validate_path_component(instance_id, "Instance ID")
+        except Exception as e:
+            return f"❌ Error: Invalid instance_id: {str(e)}"
 
         workspace_dir = instance_id
         duration_minutes = args.get("duration_minutes", 60)

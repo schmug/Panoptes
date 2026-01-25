@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from ..registry import registry
+from ...security_utils import validate_path_component
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class FollowupRequest(BaseModel):
 @router.get("")
 async def list_instances(session_id: str):
     """List all Codex instances for a session."""
+    validate_path_component(session_id, "Session ID")
     orchestrator = registry.get_session(session_id)
     if orchestrator:
         return await orchestrator.instance_manager.get_active_instances()
@@ -65,6 +67,8 @@ async def list_instances(session_id: str):
 @router.post("/{instance_id}/followup")
 async def send_followup(session_id: str, instance_id: str, data: FollowupRequest):
     """Send a followup message to a Codex instance."""
+    validate_path_component(session_id, "Session ID")
+    validate_path_component(instance_id, "Instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -80,6 +84,8 @@ async def send_followup(session_id: str, instance_id: str, data: FollowupRequest
 @router.post("/{instance_id}/terminate")
 async def terminate_instance(session_id: str, instance_id: str):
     """Terminate a running Codex instance."""
+    validate_path_component(session_id, "Session ID")
+    validate_path_component(instance_id, "Instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(status_code=404, detail="Active session not found")
@@ -97,6 +103,8 @@ async def get_instance_logs(
     tail: int = Query(default=100, ge=1, le=MAX_TAIL_LINES),
 ):
     """Get logs from a specific Codex instance."""
+    validate_path_component(session_id, "Session ID")
+    validate_path_component(instance_id, "Instance ID")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         # For historical sessions, we'd need to find the instance log file
