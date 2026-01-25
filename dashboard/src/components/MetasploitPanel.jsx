@@ -18,7 +18,7 @@ const MetasploitPanel = ({ sessionId }) => {
       if (isMountedRef.current) {
         setMetasploitData(data);
       }
-    } catch (err) {
+    } catch {
       if (isMountedRef.current) {
         setError('Failed to fetch Metasploit data');
       }
@@ -341,6 +341,12 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, rankFilter]);
+
   if (loading && !metasploitData) {
     return <div className="loading">Loading exploits...</div>;
   }
@@ -369,18 +375,13 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
   const endIndex = startIndex + itemsPerPage;
   const paginatedExploits = filteredExploits.slice(startIndex, endIndex);
 
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, rankFilter]);
-
   // Get unique ranks for filter dropdown
   const uniqueRanks = [...new Set(exploits.map(e => e.rank).filter(Boolean))];
 
   const handleRunExploit = async (exploit) => {
     try {
       await api.runMetasploitExploit(sessionId, exploit.id);
-    } catch (err) {
+    } catch {
       // Error handling
     }
   };

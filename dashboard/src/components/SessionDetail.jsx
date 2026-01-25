@@ -586,16 +586,19 @@ const SessionDetail = ({ sessionId }) => {
   }, []);
 
   const flattenTodos = useCallback((items, depth = 0) => {
-    const result = [];
-    items.forEach(item => {
-      const itemWithDepth = { ...item, depth };
-      result.push(itemWithDepth);
+    const recurse = (currentItems, currentDepth) => {
+      const result = [];
+      currentItems.forEach(item => {
+        const itemWithDepth = { ...item, depth: currentDepth };
+        result.push(itemWithDepth);
 
-      if (item.subtasks && item.subtasks.length > 0 && expandedTodos[item.id]) {
-        result.push(...flattenTodos(item.subtasks, depth + 1));
-      }
-    });
-    return result;
+        if (item.subtasks && item.subtasks.length > 0 && expandedTodos[item.id]) {
+          result.push(...recurse(item.subtasks, currentDepth + 1));
+        }
+      });
+      return result;
+    };
+    return recurse(items, depth);
   }, [expandedTodos]);
 
   const flatTodos = flattenTodos(todos);
