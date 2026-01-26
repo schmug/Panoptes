@@ -79,7 +79,13 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  // Bolt Optimization: Use incremental parsing state instead of O(N^2) string re-parsing
+  const [parsedLogs, setParsedLogs] = useState([]);
+  const pendingBufferRef = useRef(''); // Buffer for incomplete lines
+
+  // Ref to track active session for race condition protection
+  const activeSessionIdRef = useRef(sessionId);
+
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
@@ -90,7 +96,9 @@ const LogPanel = ({ sessionId }) => {
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
+    activeSessionIdRef.current = sessionId;
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
     setOffset(null);
   }, [sessionId]);
 
@@ -99,13 +107,61 @@ const LogPanel = ({ sessionId }) => {
     try {
       const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
-        if (offset === null) {
-          // Initial fetch - replace logs
-          setLogs(data.logs || '');
-        } else if (data.logs) {
-          // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+        // Check if session changed while fetch was in progress
+        if (sessionId !== activeSessionIdRef.current) {
+            return;
         }
+
+        let shouldReset = offset === null;
+        let newLogChunk = data.logs || '';
+
+        // If resetting, clear existing state (redundant with useEffect but safer for race conditions)
+        if (shouldReset) {
+            // Note: We don't call setParsedLogs([]) here to avoid flicker if we can calculate immediately,
+            // but we need to reset pending buffer.
+            pendingBufferRef.current = '';
+        }
+
+        // 1. Prepare raw text to process
+        let rawToProcess = shouldReset ? newLogChunk : (pendingBufferRef.current + newLogChunk);
+
+        if (!rawToProcess && !shouldReset) {
+            // No new data and not resetting
+            if (data.offset !== undefined) setOffset(data.offset);
+            return;
+        }
+
+        const lines = rawToProcess.split('\n');
+
+        // 2. Handle incomplete lines at the end of the chunk
+        let newBuffer = '';
+        if (rawToProcess.length > 0 && !rawToProcess.endsWith('\n')) {
+            newBuffer = lines.pop() || '';
+        } else {
+            // If it ends with newline, split gives an empty string at the end
+            if (lines.length > 0 && lines[lines.length - 1] === '') {
+                lines.pop();
+            }
+        }
+
+        pendingBufferRef.current = newBuffer;
+
+        // 3. Update state with new parsed lines
+        setParsedLogs(prev => {
+             const baseArray = shouldReset ? [] : prev;
+             const startId = baseArray.length;
+
+             const newItems = lines
+                .filter(l => l.trim())
+                .map((line, idx) => ({
+                   id: startId + idx,
+                   ...parseLogLine(line)
+                }));
+
+             if (newItems.length === 0) return baseArray;
+             return [...baseArray, ...newItems];
+        });
+
         // Update offset for next fetch
         if (data.offset !== undefined) {
           setOffset(data.offset);
@@ -120,7 +176,8 @@ const LogPanel = ({ sessionId }) => {
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
     setOffset(null);
   }, []);
 
@@ -143,37 +200,27 @@ const LogPanel = ({ sessionId }) => {
     };
   }, [fetchLogs]);
 
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
-  const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
-    }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
-
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
     if (autoScroll && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [parsedLogs, autoScroll]);
+  }, [parsedLogs.length, autoScroll]);
 
   // Filter logs based on selected levels and search text
-  const filteredLogs = parsedLogs.filter(log => {
-    // Check severity level
-    if (!selectedLevels.has(log.level)) {
-      return false;
-    }
-    // Check search text
-    if (searchText && !log.raw.toLowerCase().includes(searchText.toLowerCase())) {
-      return false;
-    }
-    return true;
-  });
+  const filteredLogs = useMemo(() => {
+    return parsedLogs.filter(log => {
+        // Check severity level
+        if (!selectedLevels.has(log.level)) {
+        return false;
+        }
+        // Check search text
+        if (searchText && !log.raw.toLowerCase().includes(searchText.toLowerCase())) {
+        return false;
+        }
+        return true;
+    });
+  }, [parsedLogs, selectedLevels, searchText]);
 
   // Set up virtualizer for efficient rendering of large log lists
   const virtualizer = useVirtualizer({
@@ -201,10 +248,12 @@ const LogPanel = ({ sessionId }) => {
   const clearAllLevels = () => setSelectedLevels(new Set());
 
   // Count logs by level
-  const levelCounts = parsedLogs.reduce((acc, log) => {
-    acc[log.level] = (acc[log.level] || 0) + 1;
-    return acc;
-  }, {});
+  const levelCounts = useMemo(() => {
+      return parsedLogs.reduce((acc, log) => {
+        acc[log.level] = (acc[log.level] || 0) + 1;
+        return acc;
+      }, {});
+  }, [parsedLogs]);
 
   return (
     <div className="log-panel">
