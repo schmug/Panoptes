@@ -217,6 +217,8 @@ class InstanceManager:
             absolute_prompt_path = custom_prompt_file.resolve()
             cmd.extend(["-c", f"experimental_instructions_file={absolute_prompt_path}"])
 
+        # Use -- to prevent argument injection if task_description starts with a hyphen
+        cmd.append("--")
         cmd.append(task_description)
 
         process = None  # Track for cleanup on failure
