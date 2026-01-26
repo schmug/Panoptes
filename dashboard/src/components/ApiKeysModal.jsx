@@ -282,12 +282,17 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     keys.sec_gemini_key.trim();
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="api-config-title"
+    >
       <div className="modal-content card glass">
         <div className="modal-header">
           <div className="header-title">
             <Key size={20} className="accent" />
-            <h2>API Configuration</h2>
+            <h2 id="api-config-title">API Configuration</h2>
           </div>
           <button
             className="close-btn"
@@ -325,10 +330,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               )}
 
               <div className="form-group">
-                <label>OpenRouter API Key (Recommended)</label>
+                <label htmlFor="openrouter-key">OpenRouter API Key (Recommended)</label>
                 {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="openrouter-key"
                     type="password"
                     placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
                     value={keys.openrouter_key}
@@ -340,10 +346,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>OpenAI API Key</label>
+                <label htmlFor="openai-key">OpenAI API Key</label>
                 {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="openai-key"
                     type="password"
                     placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
                     value={keys.openai_key}
@@ -354,10 +361,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>LiteLLM API Key</label>
+                <label htmlFor="litellm-key">LiteLLM API Key</label>
                 {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="litellm-key"
                     type="password"
                     placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
                     value={keys.litellm_key}
@@ -369,10 +377,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>Anthropic API Key</label>
+                <label htmlFor="anthropic-key">Anthropic API Key</label>
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="anthropic-key"
                     type="password"
                     placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
                     value={keys.anthropic_key}
@@ -383,10 +392,11 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="form-group">
-                <label>Sec-Gemini API Key</label>
+                <label htmlFor="sec-gemini-key">Sec-Gemini API Key</label>
                 {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
                 <div className="input-with-button">
                   <input
+                    id="sec-gemini-key"
                     type="password"
                     placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
                     value={keys.sec_gemini_key}
