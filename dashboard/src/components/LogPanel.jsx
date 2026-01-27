@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Terminal, Search, Filter, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import * as api from '../api';
@@ -79,7 +79,8 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  const [parsedLogs, setParsedLogs] = useState([]);
+  const pendingBufferRef = useRef('');
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
@@ -90,7 +91,8 @@ const LogPanel = ({ sessionId }) => {
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
     setOffset(null);
   }, [sessionId]);
 
@@ -99,13 +101,59 @@ const LogPanel = ({ sessionId }) => {
     try {
       const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
+        // Handle new log data
+        const newLogs = data.logs || '';
+
+        // If offset is null, it's a reset/initial fetch
         if (offset === null) {
-          // Initial fetch - replace logs
-          setLogs(data.logs || '');
-        } else if (data.logs) {
-          // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+          // For initial fetch, we treat it as a fresh start
+          const lines = newLogs.split('\n');
+
+          // Logic to handle incomplete lines at the end
+          let buffer = '';
+          // Standard split: "a\nb" -> ["a", "b"]. "b" is potentially incomplete.
+          // "a\nb\n" -> ["a", "b", ""]. "" is last, so "b" was complete.
+
+          if (lines.length > 0) {
+            buffer = lines.pop();
+          }
+
+          const validLines = lines.filter(line => line.trim());
+          const newParsed = validLines.map((line, index) => ({
+            id: index,
+            ...parseLogLine(line),
+          }));
+
+          setParsedLogs(newParsed);
+          pendingBufferRef.current = buffer;
+        } else if (newLogs) {
+          // Incremental fetch
+          // Combine with pending buffer
+          const combined = pendingBufferRef.current + newLogs;
+          const lines = combined.split('\n');
+
+          let buffer = '';
+          if (lines.length > 0) {
+             buffer = lines.pop();
+          }
+
+          // Process the rest
+          if (lines.length > 0) {
+            const validLines = lines.filter(line => line.trim());
+
+            setParsedLogs(prev => {
+              const startId = prev.length;
+              const nextParsed = validLines.map((line, index) => ({
+                id: startId + index,
+                ...parseLogLine(line),
+              }));
+              return [...prev, ...nextParsed];
+            });
+          }
+
+          pendingBufferRef.current = buffer;
         }
+
         // Update offset for next fetch
         if (data.offset !== undefined) {
           setOffset(data.offset);
@@ -120,7 +168,8 @@ const LogPanel = ({ sessionId }) => {
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
     setOffset(null);
   }, []);
 
@@ -142,18 +191,6 @@ const LogPanel = ({ sessionId }) => {
       clearInterval(interval);
     };
   }, [fetchLogs]);
-
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
-  const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
-    }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
