@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Password visibility toggle for API keys in configuration modal
 - Nuclei prescan integration, on-demand supervisor scans, and Docker image packaging. ([#7](https://github.com/schmug/Panoptes/issues/7))
 - Cost tracking per session ([#148](https://github.com/schmug/Panoptes/pull/148))
 - Ollama support for local LLM inference ([#143](https://github.com/schmug/Panoptes/pull/143))
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refactor API endpoints from monolithic main.py into 13 domain-specific routers (sessions, instances, configs, todos, notes, findings, costs, reports, settings, prompts, ollama, litellm, health) for improved maintainability and reduced file size by 94%
 
 ### Fixed
+- Dependency version conflict for @tanstack/react-virtual
 - SARIF export now includes session vulnerability storage and triage instance logs ([#171](https://github.com/schmug/Panoptes/pull/171))
 - Security issues identified in code review ([#149](https://github.com/schmug/Panoptes/pull/149))
 - API key passthrough to codex subprocess environment ([#141](https://github.com/schmug/Panoptes/pull/141))

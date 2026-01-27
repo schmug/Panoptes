@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw } from 'lucide-react';
+import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import * as api from '../api';
 
 /**
@@ -37,6 +37,15 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Visibility state for each key field
+  const [showPassword, setShowPassword] = useState({
+    openrouter: false,
+    openai: false,
+    litellm: false,
+    anthropic: false,
+    sec_gemini: false
+  });
+
   /**
    * Loads API key settings from the backend.
    * Fetches current key status and masked key values when modal opens.
@@ -70,6 +79,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         sec_gemini_key: ''
       });
       setTestResults({});
+      // Reset visibility
+      setShowPassword({
+        openrouter: false,
+        openai: false,
+        litellm: false,
+        anthropic: false,
+        sec_gemini: false
+      });
     } catch (err) {
       console.error('Failed to load settings:', err);
       setError('Failed to load settings from server');
@@ -180,6 +197,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
   };
 
   /**
+   * Toggles the visibility of the password field for a provider.
+   * @param {string} provider - The provider name
+   */
+  const toggleVisibility = (provider) => {
+    setShowPassword(prev => ({ ...prev, [provider]: !prev[provider] }));
+  };
+
+  /**
    * Renders the status indicator for a configured API key.
    * Shows masked key value and delete button.
    * @param {string} provider - The provider name
@@ -198,7 +223,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
           className="delete-key-btn"
           onClick={() => handleDeleteKey(provider)}
           title="Remove this key"
-          aria-label="Remove this key"
+          aria-label={`Remove configured ${provider} key`}
         >
           <X size={12} />
         </button>
@@ -224,7 +249,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         <button
           className="test-btn testing"
           disabled
-          aria-label="Testing key..."
+          aria-label={`Testing ${provider} key...`}
         >
           <Loader size={14} className="spin" />
         </button>
@@ -237,7 +262,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
           <button
             className="test-btn valid"
             disabled
-            aria-label="Key is valid"
+            aria-label={`${provider} key is valid`}
           >
             <CheckCircle size={14} />
           </button>
@@ -248,7 +273,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
             className="test-btn invalid"
             onClick={() => handleTestKey(provider, key)}
             title={result.error}
-            aria-label={`Key invalid: ${result.error}`}
+            aria-label={`${provider} key invalid: ${result.error}`}
           >
             <AlertTriangle size={14} />
           </button>
@@ -261,11 +286,51 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         className="test-btn"
         onClick={() => handleTestKey(provider, key)}
         disabled={!key || !key.trim()}
+        aria-label={`Test ${provider} key`}
       >
         Test
       </button>
     );
   };
+
+  /**
+   * Renders a password input with visibility toggle and test button.
+   * @param {string} provider - The provider identifier
+   * @param {string} label - The label for the input
+   * @param {string} value - The input value
+   * @param {Function} onChange - Change handler
+   * @param {string} placeholder - Placeholder text
+   * @param {boolean} [supportsTest=true] - Whether to show test button
+   * @param {string} [hint] - Optional hint text to display below the input
+   * @returns {JSX.Element} The rendered input group
+   */
+  const renderInputGroup = (provider, label, value, onChange, placeholder, supportsTest = true, hint = null) => (
+    <div className="form-group">
+      <label htmlFor={`key-${provider}`}>{label}</label>
+      {renderKeyStatus(provider, serverStatus[`has_${provider}_key`], serverStatus[`${provider}_key_masked`])}
+      <div className="input-with-button">
+        <div className="password-wrapper">
+          <input
+            id={`key-${provider}`}
+            type={showPassword[provider] ? "text" : "password"}
+            placeholder={placeholder}
+            value={value}
+            onChange={onChange}
+          />
+          <button
+            className="visibility-toggle"
+            onClick={() => toggleVisibility(provider)}
+            aria-label={showPassword[provider] ? `Hide ${label}` : `Show ${label}`}
+            type="button"
+          >
+            {showPassword[provider] ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+        </div>
+        {renderTestButton(provider, value, supportsTest)}
+      </div>
+      {hint && <span className="hint">{hint}</span>}
+    </div>
+  );
 
   if (!isOpen) return null;
 
@@ -282,12 +347,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     keys.sec_gemini_key.trim();
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div className="modal-content card glass">
         <div className="modal-header">
           <div className="header-title">
             <Key size={20} className="accent" />
-            <h2>API Configuration</h2>
+            <h2 id="modal-title">API Configuration</h2>
           </div>
           <button
             className="close-btn"
@@ -324,78 +389,51 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              <div className="form-group">
-                <label>OpenRouter API Key (Recommended)</label>
-                {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
-                <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
-                    value={keys.openrouter_key}
-                    onChange={(e) => setKeys({...keys, openrouter_key: e.target.value})}
-                  />
-                  {renderTestButton('openrouter', keys.openrouter_key)}
-                </div>
-                <span className="hint">Used for diverse model routing. Best for multi-provider access.</span>
-              </div>
+              {renderInputGroup(
+                'openrouter',
+                'OpenRouter API Key (Recommended)',
+                keys.openrouter_key,
+                (e) => setKeys({...keys, openrouter_key: e.target.value}),
+                serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-...",
+                true,
+                "Used for diverse model routing. Best for multi-provider access."
+              )}
 
-              <div className="form-group">
-                <label>OpenAI API Key</label>
-                {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
-                <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
-                    value={keys.openai_key}
-                    onChange={(e) => setKeys({...keys, openai_key: e.target.value})}
-                  />
-                  {renderTestButton('openai', keys.openai_key)}
-                </div>
-              </div>
+              {renderInputGroup(
+                'openai',
+                'OpenAI API Key',
+                keys.openai_key,
+                (e) => setKeys({...keys, openai_key: e.target.value}),
+                serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."
+              )}
 
-              <div className="form-group">
-                <label>LiteLLM API Key</label>
-                {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
-                <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
-                    value={keys.litellm_key}
-                    onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
-                  />
-                  {renderTestButton('litellm', keys.litellm_key, false)}
-                </div>
-                <span className="hint">Used for LiteLLM gateway access when configured.</span>
-              </div>
+              {renderInputGroup(
+                'litellm',
+                'LiteLLM API Key',
+                keys.litellm_key,
+                (e) => setKeys({...keys, litellm_key: e.target.value}),
+                serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-...",
+                false,
+                "Used for LiteLLM gateway access when configured."
+              )}
 
-              <div className="form-group">
-                <label>Anthropic API Key</label>
-                {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
-                <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
-                    value={keys.anthropic_key}
-                    onChange={(e) => setKeys({...keys, anthropic_key: e.target.value})}
-                  />
-                  {renderTestButton('anthropic', keys.anthropic_key)}
-                </div>
-              </div>
+              {renderInputGroup(
+                'anthropic',
+                'Anthropic API Key',
+                keys.anthropic_key,
+                (e) => setKeys({...keys, anthropic_key: e.target.value}),
+                serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."
+              )}
 
-              <div className="form-group">
-                <label>Sec-Gemini API Key</label>
-                {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
-                <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
-                    value={keys.sec_gemini_key}
-                    onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
-                  />
-                  {renderTestButton('sec_gemini', keys.sec_gemini_key, false)}
-                </div>
-                <span className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
-              </div>
+              {renderInputGroup(
+                'sec_gemini',
+                'Sec-Gemini API Key',
+                keys.sec_gemini_key,
+                (e) => setKeys({...keys, sec_gemini_key: e.target.value}),
+                serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-...",
+                false,
+                "Enable Sec-Gemini sessions for threat intelligence tasks."
+              )}
 
               {!hasAnyKey && !hasNewKeys && (
                 <div className="warning-box">
@@ -441,7 +479,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         .form-group { margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 8px; }
         .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
         .input-with-button { display: flex; gap: 8px; }
-        .input-with-button input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; color: var(--text-primary); font-size: 0.95rem; }
+
+        .password-wrapper { flex: 1; position: relative; display: flex; align-items: center; }
+        .password-wrapper input { width: 100%; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 36px 10px 10px; color: var(--text-primary); font-size: 0.95rem; }
+        .visibility-toggle { position: absolute; right: 10px; color: var(--text-muted); background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; }
+        .visibility-toggle:hover { color: var(--text-primary); }
+
         .hint { font-size: 0.75rem; color: var(--text-muted); }
 
         .key-status { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-radius: 4px; }
