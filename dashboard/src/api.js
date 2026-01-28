@@ -424,3 +424,44 @@ export async function reloadValidationRules() {
   await checkResponse(res, 'Reload validation rules');
   return res.json();
 }
+
+export async function checkHealth() {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    await checkResponse(res, 'Check health');
+    const data = await res.json();
+    return { healthy: data.status === 'healthy', ...data };
+  } catch (err) {
+    return { healthy: false, error: err.message };
+  }
+}
+
+export async function getAggregatedFindings(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/findings/aggregated`);
+  await checkResponse(res, 'Get aggregated findings');
+  return res.json();
+}
+
+export async function getMetasploitStatus(sessionId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/metasploit/status`);
+  await checkResponse(res, 'Get Metasploit status');
+  return res.json();
+}
+
+export async function runMetasploitExploit(sessionId, exploitId) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/metasploit/exploits/${exploitId}/run`, {
+    method: 'POST'
+  });
+  await checkResponse(res, 'Run Metasploit exploit');
+  return res.json();
+}
+
+export async function executeSessionCommand(sessionId, command) {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/metasploit/command`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command })
+  });
+  await checkResponse(res, 'Execute session command');
+  return res.json();
+}

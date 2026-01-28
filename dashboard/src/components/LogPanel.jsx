@@ -208,19 +208,24 @@ const LogPanel = ({ sessionId }) => {
 
   return (
     <div className="log-panel">
-      <div className="panel-header" onClick={() => setExpanded(!expanded)}>
+      <button
+        className="panel-header"
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        aria-controls="log-panel-content"
+      >
         <div className="header-left">
           <Terminal size={18} />
           <h3>Log Viewer</h3>
           <span className="log-count">{filteredLogs.length} / {parsedLogs.length}</span>
         </div>
-        <button className="expand-btn">
+        <div className="expand-icon">
           {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-      </div>
+        </div>
+      </button>
 
       {expanded && (
-        <div className="panel-content">
+        <div className="panel-content" id="log-panel-content">
           {/* Search and filter controls */}
           <div className="controls">
             <div className="search-box">
@@ -339,10 +344,20 @@ const LogPanel = ({ sessionId }) => {
           background: var(--bg-tertiary);
           cursor: pointer;
           user-select: none;
+          width: 100%;
+          border: none;
+          color: inherit;
+          font-family: inherit;
+          text-align: left;
         }
 
         .panel-header:hover {
           background: rgba(255, 255, 255, 0.05);
+        }
+
+        .panel-header:focus-visible {
+          outline: 2px solid var(--accent-primary);
+          outline-offset: -2px;
         }
 
         .header-left {
@@ -365,12 +380,10 @@ const LogPanel = ({ sessionId }) => {
           border-radius: 99px;
         }
 
-        .expand-btn {
+        .expand-icon {
           color: var(--text-muted);
           padding: 4px;
-          background: none;
-          border: none;
-          cursor: pointer;
+          display: flex;
         }
 
         .panel-content {

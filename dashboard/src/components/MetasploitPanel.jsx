@@ -18,7 +18,7 @@ const MetasploitPanel = ({ sessionId }) => {
       if (isMountedRef.current) {
         setMetasploitData(data);
       }
-    } catch (err) {
+    } catch {
       if (isMountedRef.current) {
         setError('Failed to fetch Metasploit data');
       }
@@ -369,18 +369,13 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
   const endIndex = startIndex + itemsPerPage;
   const paginatedExploits = filteredExploits.slice(startIndex, endIndex);
 
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, rankFilter]);
-
   // Get unique ranks for filter dropdown
   const uniqueRanks = [...new Set(exploits.map(e => e.rank).filter(Boolean))];
 
   const handleRunExploit = async (exploit) => {
     try {
       await api.runMetasploitExploit(sessionId, exploit.id);
-    } catch (err) {
+    } catch {
       // Error handling
     }
   };
@@ -394,12 +389,18 @@ const ExploitsTab = ({ metasploitData, loading, sessionId }) => {
             type="text"
             placeholder="Search exploits..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </div>
         <div className="filter-box">
           <label>Rank:</label>
-          <select value={rankFilter} onChange={(e) => setRankFilter(e.target.value)}>
+          <select value={rankFilter} onChange={(e) => {
+            setRankFilter(e.target.value);
+            setCurrentPage(1);
+          }}>
             <option value="all">All Ranks</option>
             {uniqueRanks.map((rank, idx) => (
               <option key={idx} value={rank}>{rank}</option>
