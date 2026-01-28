@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..models import TodoUpdate
 from ..registry import registry
+from ...security_utils import validate_path_component
 
 router = APIRouter()
 
@@ -20,6 +21,7 @@ router = APIRouter()
 @router.get("/sessions/{session_id}/todos", tags=["TODOs"])
 async def get_todos(session_id: str):
     """Get TODO list for a session."""
+    validate_path_component(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     session_dir = (
         orchestrator.session_dir
@@ -38,6 +40,7 @@ async def get_todos(session_id: str):
 @router.post("/sessions/{session_id}/todos", tags=["TODOs"])
 async def update_todo(session_id: str, data: TodoUpdate):
     """Update TODO list for a session."""
+    validate_path_component(session_id, "session_id")
     orchestrator = registry.get_session(session_id)
     if not orchestrator:
         raise HTTPException(
