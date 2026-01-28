@@ -79,7 +79,7 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  const [parsedLogs, setParsedLogs] = useState([]);
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
@@ -87,11 +87,13 @@ const LogPanel = ({ sessionId }) => {
   const [offset, setOffset] = useState(null);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
+  const pendingBuffer = useRef('');
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
+    setParsedLogs([]);
     setOffset(null);
+    pendingBuffer.current = '';
   }, [sessionId]);
 
   // Fetch logs from API with offset-based streaming
@@ -100,12 +102,45 @@ const LogPanel = ({ sessionId }) => {
       const data = await api.getSessionLogs(sessionId, 500, offset);
       if (isMountedRef.current) {
         if (offset === null) {
-          // Initial fetch - replace logs
-          setLogs(data.logs || '');
-        } else if (data.logs) {
-          // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+          // Initial fetch - reset
+          setParsedLogs([]);
+          pendingBuffer.current = '';
         }
+
+        if (data.logs) {
+          const chunk = pendingBuffer.current + data.logs;
+          // Split log chunk into lines.
+          // If the chunk doesn't end with a newline, the last line is incomplete and should be buffered.
+          const lines = chunk.split('\n');
+          const endsWithNewline = chunk.endsWith('\n');
+
+          if (!endsWithNewline) {
+            // Save the incomplete part for the next fetch
+            pendingBuffer.current = lines.pop() || '';
+          } else {
+            pendingBuffer.current = '';
+            // If it ends with newline, split produces an empty string at the end
+            if (lines.length > 0 && lines[lines.length - 1] === '') {
+              lines.pop();
+            }
+          }
+
+          if (lines.length > 0) {
+            const newParsed = lines
+              .filter(line => line.trim())
+              .map(line => parseLogLine(line));
+
+            setParsedLogs(prev => {
+              const startIndex = prev.length;
+              const withIds = newParsed.map((log, i) => ({
+                id: startIndex + i,
+                ...log
+              }));
+              return [...prev, ...withIds];
+            });
+          }
+        }
+
         // Update offset for next fetch
         if (data.offset !== undefined) {
           setOffset(data.offset);
@@ -120,8 +155,9 @@ const LogPanel = ({ sessionId }) => {
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
+    setParsedLogs([]);
     setOffset(null);
+    pendingBuffer.current = '';
   }, []);
 
   // Set up polling
@@ -143,18 +179,6 @@ const LogPanel = ({ sessionId }) => {
     };
   }, [fetchLogs]);
 
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
-  const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
-    }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
-
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
     if (autoScroll && scrollRef.current) {
@@ -163,17 +187,19 @@ const LogPanel = ({ sessionId }) => {
   }, [parsedLogs, autoScroll]);
 
   // Filter logs based on selected levels and search text
-  const filteredLogs = parsedLogs.filter(log => {
-    // Check severity level
-    if (!selectedLevels.has(log.level)) {
-      return false;
-    }
-    // Check search text
-    if (searchText && !log.raw.toLowerCase().includes(searchText.toLowerCase())) {
-      return false;
-    }
-    return true;
-  });
+  const filteredLogs = useMemo(() => {
+    return parsedLogs.filter(log => {
+      // Check severity level
+      if (!selectedLevels.has(log.level)) {
+        return false;
+      }
+      // Check search text
+      if (searchText && !log.raw.toLowerCase().includes(searchText.toLowerCase())) {
+        return false;
+      }
+      return true;
+    });
+  }, [parsedLogs, selectedLevels, searchText]);
 
   // Set up virtualizer for efficient rendering of large log lists
   const virtualizer = useVirtualizer({
@@ -201,10 +227,12 @@ const LogPanel = ({ sessionId }) => {
   const clearAllLevels = () => setSelectedLevels(new Set());
 
   // Count logs by level
-  const levelCounts = parsedLogs.reduce((acc, log) => {
-    acc[log.level] = (acc[log.level] || 0) + 1;
-    return acc;
-  }, {});
+  const levelCounts = useMemo(() => {
+    return parsedLogs.reduce((acc, log) => {
+      acc[log.level] = (acc[log.level] || 0) + 1;
+      return acc;
+    }, {});
+  }, [parsedLogs]);
 
   return (
     <div className="log-panel">
