@@ -1,0 +1,3 @@
+## 2024-05-22 - API Key Visibility & Accessibility
+**Learning:** Password fields for API keys create user friction without a visibility toggle, leading to potential input errors. Additionally, standard inputs often lack explicit label associations (`htmlFor`/`id`) and ARIA definitions for modals.
+**Action:** When working with sensitive input fields, always include a visibility toggle pattern. Ensure modals have proper `role="dialog"` and `aria-labelledby` attributes. Respect the codebase's CSS-in-JS (`style jsx`) pattern for styling these interactive elements instead of relying on external utility classes.

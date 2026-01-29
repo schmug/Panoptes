@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw } from 'lucide-react';
+import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import * as api from '../api';
 
 /**
@@ -18,6 +18,7 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     litellm_key: '',
     sec_gemini_key: ''
   });
+  const [showPassword, setShowPassword] = useState({});
   const [serverStatus, setServerStatus] = useState({
     has_openai_key: false,
     has_openrouter_key: false,
@@ -90,6 +91,10 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose]);
+
+  const togglePassword = (provider) => {
+    setShowPassword(prev => ({ ...prev, [provider]: !prev[provider] }));
+  };
 
   /**
    * Tests an API key with the specified provider.
@@ -282,12 +287,12 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     keys.sec_gemini_key.trim();
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div className="modal-content card glass">
         <div className="modal-header">
           <div className="header-title">
             <Key size={20} className="accent" />
-            <h2>API Configuration</h2>
+            <h2 id="modal-title">API Configuration</h2>
           </div>
           <button
             className="close-btn"
@@ -325,73 +330,128 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
               )}
 
               <div className="form-group">
-                <label>OpenRouter API Key (Recommended)</label>
+                <label htmlFor="openrouter-key">OpenRouter API Key (Recommended)</label>
                 {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
                 <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
-                    value={keys.openrouter_key}
-                    onChange={(e) => setKeys({...keys, openrouter_key: e.target.value})}
-                  />
+                  <div className="password-wrapper">
+                    <input
+                      id="openrouter-key"
+                      type={showPassword.openrouter ? "text" : "password"}
+                      placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
+                      value={keys.openrouter_key}
+                      onChange={(e) => setKeys({...keys, openrouter_key: e.target.value})}
+                    />
+                    <button
+                      type="button"
+                      className="visibility-toggle"
+                      onClick={() => togglePassword('openrouter')}
+                      aria-label={showPassword.openrouter ? "Hide password" : "Show password"}
+                    >
+                      {showPassword.openrouter ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
                   {renderTestButton('openrouter', keys.openrouter_key)}
                 </div>
                 <span className="hint">Used for diverse model routing. Best for multi-provider access.</span>
               </div>
 
               <div className="form-group">
-                <label>OpenAI API Key</label>
+                <label htmlFor="openai-key">OpenAI API Key</label>
                 {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
                 <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
-                    value={keys.openai_key}
-                    onChange={(e) => setKeys({...keys, openai_key: e.target.value})}
-                  />
+                  <div className="password-wrapper">
+                    <input
+                      id="openai-key"
+                      type={showPassword.openai ? "text" : "password"}
+                      placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
+                      value={keys.openai_key}
+                      onChange={(e) => setKeys({...keys, openai_key: e.target.value})}
+                    />
+                    <button
+                      type="button"
+                      className="visibility-toggle"
+                      onClick={() => togglePassword('openai')}
+                      aria-label={showPassword.openai ? "Hide password" : "Show password"}
+                    >
+                      {showPassword.openai ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
                   {renderTestButton('openai', keys.openai_key)}
                 </div>
               </div>
 
               <div className="form-group">
-                <label>LiteLLM API Key</label>
+                <label htmlFor="litellm-key">LiteLLM API Key</label>
                 {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
                 <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
-                    value={keys.litellm_key}
-                    onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
-                  />
+                  <div className="password-wrapper">
+                    <input
+                      id="litellm-key"
+                      type={showPassword.litellm ? "text" : "password"}
+                      placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
+                      value={keys.litellm_key}
+                      onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
+                    />
+                    <button
+                      type="button"
+                      className="visibility-toggle"
+                      onClick={() => togglePassword('litellm')}
+                      aria-label={showPassword.litellm ? "Hide password" : "Show password"}
+                    >
+                      {showPassword.litellm ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
                   {renderTestButton('litellm', keys.litellm_key, false)}
                 </div>
                 <span className="hint">Used for LiteLLM gateway access when configured.</span>
               </div>
 
               <div className="form-group">
-                <label>Anthropic API Key</label>
+                <label htmlFor="anthropic-key">Anthropic API Key</label>
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
-                    value={keys.anthropic_key}
-                    onChange={(e) => setKeys({...keys, anthropic_key: e.target.value})}
-                  />
+                  <div className="password-wrapper">
+                    <input
+                      id="anthropic-key"
+                      type={showPassword.anthropic ? "text" : "password"}
+                      placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
+                      value={keys.anthropic_key}
+                      onChange={(e) => setKeys({...keys, anthropic_key: e.target.value})}
+                    />
+                    <button
+                      type="button"
+                      className="visibility-toggle"
+                      onClick={() => togglePassword('anthropic')}
+                      aria-label={showPassword.anthropic ? "Hide password" : "Show password"}
+                    >
+                      {showPassword.anthropic ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
                   {renderTestButton('anthropic', keys.anthropic_key)}
                 </div>
               </div>
 
               <div className="form-group">
-                <label>Sec-Gemini API Key</label>
+                <label htmlFor="sec-gemini-key">Sec-Gemini API Key</label>
                 {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
                 <div className="input-with-button">
-                  <input
-                    type="password"
-                    placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
-                    value={keys.sec_gemini_key}
-                    onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
-                  />
+                  <div className="password-wrapper">
+                    <input
+                      id="sec-gemini-key"
+                      type={showPassword.sec_gemini ? "text" : "password"}
+                      placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
+                      value={keys.sec_gemini_key}
+                      onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
+                    />
+                    <button
+                      type="button"
+                      className="visibility-toggle"
+                      onClick={() => togglePassword('sec_gemini')}
+                      aria-label={showPassword.sec_gemini ? "Hide password" : "Show password"}
+                    >
+                      {showPassword.sec_gemini ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
                   {renderTestButton('sec_gemini', keys.sec_gemini_key, false)}
                 </div>
                 <span className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
@@ -441,7 +501,10 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         .form-group { margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 8px; }
         .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
         .input-with-button { display: flex; gap: 8px; }
-        .input-with-button input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; color: var(--text-primary); font-size: 0.95rem; }
+        .password-wrapper { position: relative; flex: 1; display: flex; }
+        .password-wrapper input { width: 100%; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 36px 10px 10px; color: var(--text-primary); font-size: 0.95rem; }
+        .visibility-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
+        .visibility-toggle:hover { color: var(--text-secondary); }
         .hint { font-size: 0.75rem; color: var(--text-muted); }
 
         .key-status { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-radius: 4px; }
