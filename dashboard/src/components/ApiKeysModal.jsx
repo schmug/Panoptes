@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw } from 'lucide-react';
+import { X, Key, ShieldCheck, AlertTriangle, CheckCircle, Loader, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import * as api from '../api';
 
 /**
@@ -29,6 +29,13 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
     anthropic_key_masked: null,
     litellm_key_masked: null,
     sec_gemini_key_masked: null
+  });
+  const [showPassword, setShowPassword] = useState({
+    openai_key: false,
+    openrouter_key: false,
+    anthropic_key: false,
+    litellm_key: false,
+    sec_gemini_key: false
   });
   const [testResults, setTestResults] = useState({});
   const [testing, setTesting] = useState({});
@@ -177,6 +184,14 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
       console.error('Failed to delete key:', err);
       setError(`Failed to delete: ${err.message}`);
     }
+  };
+
+  /**
+   * Toggles visibility of the API key input.
+   * @param {string} keyName - The key name in state (e.g., 'openai_key')
+   */
+  const togglePassword = (keyName) => {
+    setShowPassword(prev => ({ ...prev, [keyName]: !prev[keyName] }));
   };
 
   /**
@@ -329,11 +344,19 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 {renderKeyStatus('openrouter', serverStatus.has_openrouter_key, serverStatus.openrouter_key_masked)}
                 <div className="input-with-button">
                   <input
-                    type="password"
+                    type={showPassword.openrouter_key ? "text" : "password"}
                     placeholder={serverStatus.has_openrouter_key ? "Enter new key to replace..." : "sk-or-v1-..."}
                     value={keys.openrouter_key}
                     onChange={(e) => setKeys({...keys, openrouter_key: e.target.value})}
                   />
+                  <button
+                    type="button"
+                    className="visibility-btn"
+                    onClick={() => togglePassword('openrouter_key')}
+                    aria-label={showPassword.openrouter_key ? "Hide API key" : "Show API key"}
+                  >
+                    {showPassword.openrouter_key ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                   {renderTestButton('openrouter', keys.openrouter_key)}
                 </div>
                 <span className="hint">Used for diverse model routing. Best for multi-provider access.</span>
@@ -344,11 +367,19 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 {renderKeyStatus('openai', serverStatus.has_openai_key, serverStatus.openai_key_masked)}
                 <div className="input-with-button">
                   <input
-                    type="password"
+                    type={showPassword.openai_key ? "text" : "password"}
                     placeholder={serverStatus.has_openai_key ? "Enter new key to replace..." : "sk-..."}
                     value={keys.openai_key}
                     onChange={(e) => setKeys({...keys, openai_key: e.target.value})}
                   />
+                  <button
+                    type="button"
+                    className="visibility-btn"
+                    onClick={() => togglePassword('openai_key')}
+                    aria-label={showPassword.openai_key ? "Hide API key" : "Show API key"}
+                  >
+                    {showPassword.openai_key ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                   {renderTestButton('openai', keys.openai_key)}
                 </div>
               </div>
@@ -358,11 +389,19 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 {renderKeyStatus('litellm', serverStatus.has_litellm_key, serverStatus.litellm_key_masked)}
                 <div className="input-with-button">
                   <input
-                    type="password"
+                    type={showPassword.litellm_key ? "text" : "password"}
                     placeholder={serverStatus.has_litellm_key ? "Enter new key to replace..." : "litellm-..."}
                     value={keys.litellm_key}
                     onChange={(e) => setKeys({...keys, litellm_key: e.target.value})}
                   />
+                  <button
+                    type="button"
+                    className="visibility-btn"
+                    onClick={() => togglePassword('litellm_key')}
+                    aria-label={showPassword.litellm_key ? "Hide API key" : "Show API key"}
+                  >
+                    {showPassword.litellm_key ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                   {renderTestButton('litellm', keys.litellm_key, false)}
                 </div>
                 <span className="hint">Used for LiteLLM gateway access when configured.</span>
@@ -373,11 +412,19 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 {renderKeyStatus('anthropic', serverStatus.has_anthropic_key, serverStatus.anthropic_key_masked)}
                 <div className="input-with-button">
                   <input
-                    type="password"
+                    type={showPassword.anthropic_key ? "text" : "password"}
                     placeholder={serverStatus.has_anthropic_key ? "Enter new key to replace..." : "sk-ant-..."}
                     value={keys.anthropic_key}
                     onChange={(e) => setKeys({...keys, anthropic_key: e.target.value})}
                   />
+                  <button
+                    type="button"
+                    className="visibility-btn"
+                    onClick={() => togglePassword('anthropic_key')}
+                    aria-label={showPassword.anthropic_key ? "Hide API key" : "Show API key"}
+                  >
+                    {showPassword.anthropic_key ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                   {renderTestButton('anthropic', keys.anthropic_key)}
                 </div>
               </div>
@@ -387,11 +434,19 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
                 {renderKeyStatus('sec_gemini', serverStatus.has_sec_gemini_key, serverStatus.sec_gemini_key_masked)}
                 <div className="input-with-button">
                   <input
-                    type="password"
+                    type={showPassword.sec_gemini_key ? "text" : "password"}
                     placeholder={serverStatus.has_sec_gemini_key ? "Enter new key to replace..." : "sg-..."}
                     value={keys.sec_gemini_key}
                     onChange={(e) => setKeys({...keys, sec_gemini_key: e.target.value})}
                   />
+                  <button
+                    type="button"
+                    className="visibility-btn"
+                    onClick={() => togglePassword('sec_gemini_key')}
+                    aria-label={showPassword.sec_gemini_key ? "Hide API key" : "Show API key"}
+                  >
+                    {showPassword.sec_gemini_key ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                   {renderTestButton('sec_gemini', keys.sec_gemini_key, false)}
                 </div>
                 <span className="hint">Enable Sec-Gemini sessions for threat intelligence tasks.</span>
@@ -455,6 +510,9 @@ const ApiKeysModal = ({ isOpen, onClose }) => {
         .test-btn.valid { background: rgba(34, 197, 94, 0.1); color: var(--success); border-color: var(--success); }
         .test-btn.invalid { background: rgba(239, 68, 68, 0.1); color: var(--error); border-color: var(--error); }
         .test-btn.testing { background: rgba(59, 130, 246, 0.1); color: var(--accent-primary); }
+
+        .visibility-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+        .visibility-btn:hover { color: var(--text-primary); }
 
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
