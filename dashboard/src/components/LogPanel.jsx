@@ -79,36 +79,84 @@ function parseLogLine(line) {
  * @returns {JSX.Element} Log panel component with filtering and search controls
  */
 const LogPanel = ({ sessionId }) => {
-  const [logs, setLogs] = useState('');
+  // Store parsed logs directly to avoid re-parsing the entire history on every update
+  const [parsedLogs, setParsedLogs] = useState([]);
+  // Buffer for incomplete lines (handled via ref to avoid unnecessary re-renders/dependency loops)
+  const pendingBufferRef = useRef('');
+
   const [searchText, setSearchText] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(new Set(SEVERITY_LEVELS));
   const [expanded, setExpanded] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [offset, setOffset] = useState(null);
+  // Use ref for offset to prevent re-creating fetchLogs (and triggering immediate re-fetch) on every update
+  const offsetRef = useRef(null);
   const scrollRef = useRef(null);
   const isMountedRef = useRef(true);
 
   // Reset logs when session changes
   useEffect(() => {
-    setLogs('');
-    setOffset(null);
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
+    offsetRef.current = null;
   }, [sessionId]);
 
   // Fetch logs from API with offset-based streaming
   const fetchLogs = useCallback(async () => {
     try {
-      const data = await api.getSessionLogs(sessionId, 500, offset);
+      const currentOffset = offsetRef.current;
+      const data = await api.getSessionLogs(sessionId, 500, currentOffset);
       if (isMountedRef.current) {
-        if (offset === null) {
+        if (currentOffset === null) {
           // Initial fetch - replace logs
-          setLogs(data.logs || '');
+          const fullLog = data.logs || '';
+
+          const lines = fullLog.split('\n');
+          let newPending = '';
+
+          // Check for incomplete last line
+          if (fullLog.length > 0 && !fullLog.endsWith('\n')) {
+             newPending = lines.pop() || '';
+          } else if (lines.length > 0 && lines[lines.length - 1] === '') {
+             lines.pop(); // Remove empty string from trailing newline
+          }
+
+          const newParsed = lines.map((line, index) => ({
+             id: index,
+             ...parseLogLine(line)
+          }));
+
+          setParsedLogs(newParsed);
+          pendingBufferRef.current = newPending;
+
         } else if (data.logs) {
           // Incremental fetch - append new logs
-          setLogs(prev => prev + data.logs);
+          const chunk = data.logs;
+          const textToParse = pendingBufferRef.current + chunk;
+          const lines = textToParse.split('\n');
+
+          let newPending = '';
+          if (textToParse.length > 0 && !textToParse.endsWith('\n')) {
+             newPending = lines.pop() || '';
+          } else if (lines.length > 0 && lines[lines.length - 1] === '') {
+             lines.pop();
+          }
+
+          if (lines.length > 0) {
+            setParsedLogs(prev => {
+                const startIdx = prev.length;
+                const newItems = lines.map((line, index) => ({
+                   id: startIdx + index,
+                   ...parseLogLine(line)
+                }));
+                return [...prev, ...newItems];
+            });
+          }
+          pendingBufferRef.current = newPending;
         }
+
         // Update offset for next fetch
         if (data.offset !== undefined) {
-          setOffset(data.offset);
+          offsetRef.current = data.offset;
         }
       }
     } catch (err) {
@@ -116,12 +164,13 @@ const LogPanel = ({ sessionId }) => {
         console.error('Failed to fetch logs', err);
       }
     }
-  }, [sessionId, offset]);
+  }, [sessionId]); // Removed offset from dependencies
 
   // Clear accumulated logs
   const clearLogs = useCallback(() => {
-    setLogs('');
-    setOffset(null);
+    setParsedLogs([]);
+    pendingBufferRef.current = '';
+    offsetRef.current = null;
   }, []);
 
   // Set up polling
@@ -142,18 +191,6 @@ const LogPanel = ({ sessionId }) => {
       clearInterval(interval);
     };
   }, [fetchLogs]);
-
-  // Parse logs using useMemo instead of useEffect to avoid setState warning
-  const parsedLogs = useMemo(() => {
-    if (!logs) {
-      return [];
-    }
-    const lines = logs.split('\n').filter(line => line.trim());
-    return lines.map((line, index) => ({
-      id: index,
-      ...parseLogLine(line),
-    }));
-  }, [logs]);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
@@ -201,10 +238,13 @@ const LogPanel = ({ sessionId }) => {
   const clearAllLevels = () => setSelectedLevels(new Set());
 
   // Count logs by level
-  const levelCounts = parsedLogs.reduce((acc, log) => {
-    acc[log.level] = (acc[log.level] || 0) + 1;
-    return acc;
-  }, {});
+  // Memoized to avoid recalculation on unrelated renders
+  const levelCounts = useMemo(() => {
+      return parsedLogs.reduce((acc, log) => {
+        acc[log.level] = (acc[log.level] || 0) + 1;
+        return acc;
+      }, {});
+  }, [parsedLogs]);
 
   return (
     <div className="log-panel">
