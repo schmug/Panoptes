@@ -199,8 +199,9 @@ const NewSession = ({ onStart }) => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Resume Session ID (Optional)</label>
+            <label htmlFor="resume-id">Resume Session ID (Optional)</label>
             <input
+              id="resume-id"
               type="text"
               placeholder="e.g. session_12345678"
               value={resumeId}
@@ -233,6 +234,7 @@ const NewSession = ({ onStart }) => {
                     key={path}
                     className={`config-item ${selectedConfigPath === path ? 'selected' : ''}`}
                     onClick={() => setSelectedConfigPath(path)}
+                    aria-current={selectedConfigPath === path ? 'true' : undefined}
                 >
                     <span>{path.split('/').pop()}</span>
                     <ChevronRight size={14} />
@@ -278,11 +280,13 @@ const NewSession = ({ onStart }) => {
                         onClick={() => setShowModelDropdown(!showModelDropdown)}
                         aria-label="Toggle model selection dropdown"
                         aria-expanded={showModelDropdown}
+                        aria-controls="model-dropdown"
+                        aria-haspopup="listbox"
                     >
                         <ChevronDown size={16} />
                     </button>
                     {showModelDropdown && (
-                        <div className="model-dropdown">
+                        <div id="model-dropdown" className="model-dropdown">
                             {availableModels.length > 0 && (
                                 <div className="model-section">
                                     <div className="model-section-header">Cloud Models</div>
@@ -338,8 +342,9 @@ const NewSession = ({ onStart }) => {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Supervisor Provider (Optional)</label>
+                <label htmlFor="supervisor-provider">Supervisor Provider (Optional)</label>
                 <select
+                  id="supervisor-provider"
                   value={providerOverrides.supervisor_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, supervisor_provider: e.target.value })}
                 >
@@ -353,8 +358,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Provider (Optional)</label>
+                <label htmlFor="subagent-provider">Subagent Provider (Optional)</label>
                 <select
+                  id="subagent-provider"
                   value={providerOverrides.subagent_provider}
                   onChange={(e) => setProviderOverrides({ ...providerOverrides, subagent_provider: e.target.value })}
                 >
@@ -368,8 +374,9 @@ const NewSession = ({ onStart }) => {
               </div>
 
               <div className="form-group">
-                <label>Subagent Model (Optional)</label>
+                <label htmlFor="subagent-model">Subagent Model (Optional)</label>
                 <input
+                  id="subagent-model"
                   type="text"
                   placeholder="Default (Settings)"
                   value={providerOverrides.subagent_model}
